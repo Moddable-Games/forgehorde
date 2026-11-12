@@ -70,7 +70,7 @@ def index(request: Request):
     return response
 
 
-for folder in ("css", "js", "img"):
+for folder in ("css", "js", "img", "fonts"):
     if (ROOT / folder).exists():
         web.mount(f"/{folder}", StaticFiles(directory=ROOT / folder), name=folder)
 

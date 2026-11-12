@@ -47,6 +47,7 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 ## Changelog
 
 #### 2026-11-12
+- Redesign across every page: a live memory gauge in the header (held models as segments, hotter near full), three distinct surfaces (page, panels, inset fields), self-hosted Instrument Sans, sentence-case labels; Chat gets a model toolbar and a fold-away system prompt, Tools a form beside the tool's details, Jobs status-striped rows, the roadmap a status column with counts, Docs a side index
 - Memory readout: footer shows memory in use, swap and models held; every job records its peak (machine, Forge and tools, Ollama, MLX, swap growth)
 - MLX against Ollama on Qwen3.5 9B 4-bit: MLX about 30% faster (33.6 against 25.8 tok/s) with a lower memory peak and no swap growth; MLX now unloads after 5 idle minutes like Ollama
 - Save as prompt on Chat and Compare: keep a system prompt under a name (`data/prompts.json`), listed under Yours, deletable; shipped prompts stay read-only

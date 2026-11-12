@@ -17,9 +17,21 @@ export async function render(view, [cid]) {
   const saved = localPick();
   modelSelect.value = state.convo?.model || saved || models[0]?.id || "";
 
-  const system = el("textarea", { id: "system", rows: 1, placeholder: "System prompt (optional): how the model behaves for the whole chat, e.g. its role, tone and rules" });
+  const system = el("textarea", { id: "system", rows: 3, placeholder: "How the model behaves for the whole chat: its role, tone and rules. Sent before every message." });
   system.value = state.convo?.system || "";
   const presets = promptTools(system, prompts);
+  // The system prompt folds away: the toolbar shows its first words.
+  const sysBox = el("div.system-box", { hidden: true }, el("label.field", {}, el("span.label", {}, "System prompt"), system),
+    presets.tools, presets.form);
+  const sysPreview = el("span.sys-preview", {});
+  const sysToggle = el("button.sys-toggle", { "aria-expanded": "false", onclick: () => {
+    sysBox.hidden = !sysBox.hidden;
+    sysToggle.setAttribute("aria-expanded", String(!sysBox.hidden));
+    if (!sysBox.hidden) system.focus();
+  } }, "System prompt", sysPreview);
+  const preview = () => (sysPreview.textContent = system.value.trim() ? system.value.trim().slice(0, 60) : "none");
+  system.addEventListener("input", preview);
+  preview();
   const think = el("select", { id: "think", "aria-label": "Reasoning" },
     el("option", { value: "off" }, "Thinking off"), el("option", { value: "on" }, "Thinking on"), el("option", { value: "default" }, "Model default"));
 
@@ -37,15 +49,17 @@ export async function render(view, [cid]) {
 
   const side = el("aside.chat-side", {},
     el("button.primary", { onclick: () => (location.hash = "#chat") }, "New chat"),
-    el("div.label", {}, "Saved"),
+    el("div.label", {}, "Saved chats"),
     convos.length ? convos.map((c) => el("a.convo-link" + (c.id === state.convo?.id ? ".on" : ""), { href: `#chat/${c.id}` },
-      c.title, el("small", {}, `${c.model.replace(/^ollama:/, "")} · ${c.messages} messages`))) : el("p.empty", {}, "Nothing saved yet."));
+      c.title, el("small", {}, `${c.model.replace(/^ollama:|^mlx:mlx-community\//, "")}, ${c.messages} messages`))) : el("p.empty", {}, "Chats you start are kept here."));
 
   view.append(el("div.chat", {}, side, el("section.chat-main", {},
-    el("div.chat-settings", {}, system, presets.tools, modelSelect, think),
-    presets.form,
+    el("div.chat-toolbar", {}, modelSelect, think, sysToggle),
+    sysBox,
     messages,
-    el("div.composer", {}, input, el("div.row", {}, sendButton, stopButton)))));
+    el("div.composer", {}, input, el("div.composer-buttons", {}, sendButton, stopButton)))));
+  if (!state.convo?.messages?.length) messages.append(el("p.empty", {},
+    "Pick a model above and send a message. Each answer shows its model and speed; Compare sends the same prompt to several models."));
 
   for (const m of state.convo?.messages || []) messages.append(bubble(m, { system: state.convo.system }));
   messages.scrollTop = messages.scrollHeight;
@@ -59,6 +73,7 @@ export async function render(view, [cid]) {
     sendButton.disabled = true;
     stopButton.disabled = false;
     input.value = "";
+    messages.querySelector(":scope > .empty")?.remove();
     messages.append(bubble({ role: "user", content: text }, { system: system.value }));
     const answer = { role: "assistant", content: "", thinking: "", model: modelSelect.value, stats: null };
     messages.append(bubble(answer));

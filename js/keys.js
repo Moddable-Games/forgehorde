@@ -1,10 +1,10 @@
 // Keys and audit: make a scoped key for an agent (shown once, kept in the
 // Keychain), revoke keys, and read the audit log of every call.
-import { el, get, send } from "./api.js";
+import { el, get, pageHead, send } from "./api.js";
 
 export async function render(view) {
   const { scopes, keys } = await get("/api/keys");
-  const name = el("input", { placeholder: "agent name, e.g. claude-code", maxlength: 40 });
+  const name = el("input", { placeholder: "e.g. rpgjs-agent", maxlength: 40 });
   const boxes = scopes.map((s) => el("label", {}, el("input", { type: "checkbox", value: s, checked: s !== "admin" ? true : null }), s));
   const shown = el("div", {});
   const make = el("button.primary", { onclick: async () => {
@@ -18,17 +18,25 @@ export async function render(view) {
     }
   } }, "Make key");
 
-  view.append(el("div", {}, el("h1", {}, "Keys"),
-    el("p.lede", {}, "Each agent gets its own key with only the scopes it needs. Forge keeps a hash; the key itself lives in the Keychain. chat: talk to models · run-tools: start tools and bench runs · read-outputs: read results and conversations · admin: keys and the audit log.")),
-    el("section.panel", {}, el("div.row", {}, name, el("div.checks", {}, boxes), make), shown),
-    el("section.panel", {}, el("div.label", {}, "Keys"), keys.length ? el("div.scroll-x", {}, el("table.list", {},
-      el("tr", {}, ["Name", "Scopes", "Created", "Last used", ""].map((h) => el("th", {}, h))),
-      keys.map((k) => el("tr", {}, el("td", {}, k.name), el("td", {}, k.scopes.join(", ")), el("td.num", {}, k.created),
-        el("td.num", {}, k.last_used || "never"),
-        el("td", {}, el("button.small", { onclick: async () => {
+  view.append(pageHead("Keys", "Each agent gets its own key with only the scopes it needs. Forge keeps a hash; the key itself lives in the Keychain."),
+    el("section.panel.stack", {},
+      el("h2", {}, "Make a key"),
+      el("div.key-form", {}, el("label.field", {}, el("span.label", {}, "Agent name"), name),
+        el("div.field", {}, el("span.label", {}, "Scopes"), el("div.checks", {}, boxes)), make),
+      el("dl.scope-list", {},
+        el("dt", {}, "chat"), el("dd", {}, "list models, chat, save prompts"),
+        el("dt", {}, "run-tools"), el("dd", {}, "start tools, bench runs and downloads"),
+        el("dt", {}, "read-outputs"), el("dd", {}, "read jobs, files, conversations and bench runs"),
+        el("dt", {}, "admin"), el("dd", {}, "make and revoke keys, read the logs")),
+      shown),
+    el("section.panel.flush", {}, el("div.panel-head", {}, el("h2", {}, "Agent keys")), keys.length ? el("div.scroll-x", {}, el("table.list", {},
+      el("thead", {}, el("tr", {}, ["Name", "Scopes", "Created", "Last used", ""].map((h) => el("th", {}, h)))),
+      el("tbody", {}, keys.map((k) => el("tr", {}, el("td", {}, el("strong", {}, k.name)), el("td", {}, k.scopes.join(", ")), el("td.when.num", {}, k.created),
+        el("td.when.num", {}, k.last_used || "never"),
+        el("td", {}, el("button.small.danger", { onclick: async () => {
           await send("DELETE", `/api/keys/${encodeURIComponent(k.name)}`);
           view.replaceChildren();
           render(view);
-        } }, "Revoke")))))) : el("p.empty", {}, "No agent keys yet.")),
+        } }, "Revoke"))))))) : el("p.empty.panel-pad", {}, "No agent keys yet. Make one above for each agent that needs Forge.")),
     el("p.lede", {}, "Every call each key makes is on the ", el("a", { href: "#logs/calls" }, "Logs page"), "."));
 }

@@ -1,46 +1,73 @@
-/* Forge design tokens. Dark is the default (a console at night); light for daylight. */
+/* Forge design tokens.
+   Three surface levels, always distinct: the page (--bg), panels raised on it
+   (--panel, --panel-2 for hover and headers), and fields set into a panel
+   (--field). Heat orange is for actions and live state only; cool blue is for
+   machine information (memory, speed). Dark is the default; light for daylight. */
 :root {
-  --bg: #121316;
-  --surface: #1a1c21;
-  --surface-2: #22252c;
-  --line: #2e323b;
-  --text: #e6e3dc;
-  --muted: #9a978f;
-  --accent: #ff8a3d;          /* forge orange: the heat in the metal */
-  --accent-ink: #1a0f06;
-  --ok: #6fcf8f;
-  --bad: #ff6b6b;
+  --bg: #17181b;            /* anvil */
+  --panel: #202227;         /* plate */
+  --panel-2: #292c33;       /* bevel */
+  --field: #111215;         /* quench: inset fields */
+  --line: #343841;
+  --line-strong: #4a4f5b;
+  --text: #ece8e0;
+  --muted: #a39f97;
+  --accent: #ff8a3d;        /* heat */
+  --accent-ink: #1d0f04;
+  --accent-soft: rgba(255, 138, 61, 0.14);
+  --cool: #8ab8d8;          /* machine readouts */
+  --cool-soft: rgba(138, 184, 216, 0.16);
+  --ok: #72d394;
+  --bad: #ff7468;
   --warn: #f2c14e;
-  --user-bubble: #2a2f3a;
-  --code-bg: #0d0e11;
+  --ok-soft: rgba(114, 211, 148, 0.13);
+  --bad-soft: rgba(255, 116, 104, 0.13);
+  --warn-soft: rgba(242, 193, 78, 0.14);
+  --user-bubble: #2d323d;
+  --code-bg: #0d0e10;
+  --code-text: #e8e6e1;
+  --field-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+  --panel-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
 
-  --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-ui: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --fs-xs: 12px;
-  --fs-s: 13px;
+  --fs-s: 13.5px;
   --fs-m: 15px;
   --fs-l: 19px;
-  --fs-xl: 26px;
+  --fs-xl: 28px;
   --gap: 16px;
-  --radius: 8px;
+  --radius: 10px;
+  --radius-s: 6px;
   color-scheme: dark;
 }
 
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
-    --bg: #f6f4ef;
-    --surface: #ffffff;
-    --surface-2: #efece5;
-    --line: #dcd8cf;
-    --text: #1d1c1a;
-    --muted: #6b675f;
-    --accent: #c4561a;
+    --bg: #e9e6df;
+    --panel: #faf9f6;
+    --panel-2: #f1eee8;
+    --field: #ffffff;
+    --line: #d8d3c9;
+    --line-strong: #bdb6a9;
+    --text: #1f1d1a;
+    --muted: #645f57;
+    --accent: #b9500f;
     --accent-ink: #ffffff;
-    --ok: #237a45;
+    --accent-soft: rgba(185, 80, 15, 0.1);
+    --cool: #2f6a91;
+    --cool-soft: rgba(47, 106, 145, 0.1);
+    --ok: #1f7a43;
     --bad: #b3261e;
     --warn: #8a6100;
-    --user-bubble: #e9e4d8;
-    --code-bg: #1b1c20;
+    --ok-soft: rgba(31, 122, 67, 0.1);
+    --bad-soft: rgba(179, 38, 30, 0.09);
+    --warn-soft: rgba(138, 97, 0, 0.1);
+    --user-bubble: #e6e0d3;
+    --code-bg: #1d1e22;
+    --code-text: #ebe8e2;
+    --field-shadow: inset 0 1px 2px rgba(60, 50, 30, 0.08);
+    --panel-shadow: 0 1px 2px rgba(60, 50, 30, 0.06);
     color-scheme: light;
   }
 }

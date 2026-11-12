@@ -45,15 +45,16 @@ export function bubble(m, { system = "" } = {}) {
       el("div.msg-actions", {}, copyButton(() => m.content), compareLink(m.content, system)));
   }
   const stats = m.stats;
-  const meta = [m.model?.replace(/^ollama:/, ""), stats?.tokens_per_s && `${stats.tokens_per_s} tok/s`,
-    stats?.tokens && `${stats.tokens} tokens`, stats?.seconds && `${stats.seconds} s`,
-    stats?.thinks_regardless && "thinks regardless of the switch"].filter(Boolean).join(" · ");
+  const speed = [stats?.tokens_per_s && `${stats.tokens_per_s} tok/s`, stats?.tokens && `${stats.tokens} tokens`,
+    stats?.seconds && `${stats.seconds} s`].filter(Boolean).join(", ");
+  const meta = el("span.meta", {}, el("span", {}, modelName(m.model)), speed ? el("span.machine", {}, speed) : null,
+    stats?.thinks_regardless ? el("span", { title: "This model opens a think block whatever the switch says; its reasoning is under Thinking" }, "thinks regardless of the switch") : null);
   return el("div.msg.assistant", {},
     m.thinking ? el("details", {}, el("summary", {}, m.content ? "Thinking" : "Thinking…"), el("div", {}, m.thinking)) : null,
     el("div.body", {}, m.content ? md(m.content) : el("span.empty", {}, m.error ? "" : "…")),
     m.error ? el("p.error", {}, m.error) : null,
     m.errorCode === "not_downloaded" ? downloadButton(m.model) : null,
-    el("div.msg-actions", {}, el("span.meta", {}, meta), m.content ? copyButton(() => m.content) : null));
+    el("div.msg-actions", {}, meta, m.content ? copyButton(() => m.content) : null));
 }
 
 // For a model not on disk yet: queue its download (a job) and go to Jobs to watch it.
@@ -67,4 +68,9 @@ function downloadButton(model) {
       e.target.replaceWith(el("p.error", {}, err.message));
     }
   } }, "Download it now");
+}
+
+// A model id as people say it: no backend prefix, no publisher.
+export function modelName(id = "") {
+  return id.replace(/^ollama:/, "").replace(/^mlx:(mlx-community\/)?/, "MLX ");
 }

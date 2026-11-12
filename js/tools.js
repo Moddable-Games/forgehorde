@@ -1,15 +1,14 @@
 // Tools: a form for each tool, built from its tool.json inputs, so a new
 // plug-in shows up here with no UI code.
-import { el, get, link, send } from "./api.js";
+import { el, get, link, pageHead, send, tabs } from "./api.js";
 import { outputs } from "./jobs.js";
 
 export async function render(view, [toolId]) {
   const tools = await get("/api/tools");
-  view.append(el("div", {}, el("h1", {}, "Tools"),
-    el("p.lede", {}, "Each tool is a plug-in folder (tools/<id>/tool.json + run.py). Runs go on the one-at-a-time queue; results land in Jobs.")));
+  view.append(pageHead("Tools", "Models wrapped as tools: fill in the form and run. Runs wait their turn on the one-at-a-time queue and stay on the Jobs page."));
   const tool = tools.find((t) => t.id === toolId) || tools[0];
-  if (!tool) return view.append(el("p.empty", {}, "No tools installed."));
-  view.append(el("div.row", {}, tools.map((t) => el("a.button" + (t.id === tool.id ? ".on" : ""), { href: `#tools/${t.id}` }, t.name))));
+  if (!tool) return view.append(el("p.empty", {}, "No tools installed. A tool is a folder in tools/ with a tool.json and a run.py (see Docs, Writing a tool)."));
+  view.append(tabs(tools.map((t) => [`#tools/${t.id}`, t.name]), `#tools/${tool.id}`));
 
   const fields = {};
   const form = el("div.tool-form", {});
@@ -27,14 +26,15 @@ export async function render(view, [toolId]) {
     }
     if (spec.default !== undefined) input.value = spec.default;
     fields[name] = { input, spec };
-    form.append(el("label.field", {}, el("span.label", {}, spec.label || name), input));
+    form.append(el("label.field", {}, el("span.label", {}, spec.label || name), input,
+      spec.help ? el("span.hint", {}, spec.help) : null));
   }
-  const result = el("div.outputs", {});
+  const result = el("div.tool-result", {});
   const run = el("button.primary", { onclick: async () => {
     const inputs = {};
     for (const [name, { input, spec }] of Object.entries(fields)) inputs[name] = spec.type === "number" ? Number(input.value) : input.value;
     run.disabled = true;
-    result.replaceChildren(el("p.lede", {}, "Queued…"));
+    result.replaceChildren(el("span.pill.warn", {}, "queued"));
     try {
       const job = await send("POST", `/api/tools/${tool.id}/run`, { inputs });
       follow(job.id, result, () => (run.disabled = false));
@@ -45,17 +45,21 @@ export async function render(view, [toolId]) {
   } }, "Run");
   form.append(el("div.row", {}, run));
 
-  view.append(el("section.panel.tool-card", {},
-    el("h2", {}, tool.name), el("p", {}, tool.summary),
-    el("p.lede", {}, `Licence: ${tool.licence || "not recorded"}. `, tool.source ? link(tool.source, "Source") : null),
-    form, result));
+  view.append(el("div.tool-layout", {},
+    el("section.panel.stack", {}, form, result),
+    el("aside.panel.tool-about", {},
+      el("h2", {}, tool.name), el("p", {}, tool.summary),
+      el("dl", {},
+        el("dt", {}, "Licence"), el("dd", {}, tool.licence || "not recorded"),
+        tool.source ? [el("dt", {}, "Source"), el("dd", {}, link(tool.source, tool.source.replace(/^https?:\/\//, "")))] : null,
+        el("dt", {}, "Runs in"), el("dd", {}, `the ${tool.runtime || "forge"} Python environment`)))));
 }
 
 function follow(jobId, box, finished) {
   const timer = setInterval(async () => {
     const job = await get(`/api/jobs/${jobId}`);
     const working = job.status === "queued" || job.status === "running";
-    box.replaceChildren(el("p.lede", {}, `${job.status}`), working && job.log.length ? el("div.log", {}, job.log.slice(-8).join("\n")) : null);
+    box.replaceChildren(el("span.pill" + (working ? ".warn" : job.status === "done" ? ".ok" : ".bad"), {}, job.status), working && job.log.length ? el("div.log", {}, job.log.slice(-8).join("\n")) : null);
     if (job.status === "done" || job.status === "failed") {
       clearInterval(timer);
       finished();

@@ -1,13 +1,12 @@
 // Jobs: everything queued, running or finished, with its files.
-import { el, get, send } from "./api.js";
+import { el, get, pageHead, send } from "./api.js";
 
 export async function render(view) {
-  const list = el("div.road", {});
-  view.append(el("div", {}, el("h1", {}, "Jobs"),
-    el("p.lede", {}, "Tool runs, bench runs and model downloads, newest first. One heavy job runs at a time.")), list);
+  const list = el("div.job-list", {});
+  view.append(pageHead("Jobs", "Tool runs, bench runs and model downloads, newest first. One heavy job runs at a time, and each records its memory peak."), list);
   const draw = async () => {
     const jobs = await get("/api/jobs");
-    list.replaceChildren(...(jobs.length ? jobs.map(card) : [el("p.empty", {}, "No jobs yet.")]));
+    list.replaceChildren(...(jobs.length ? jobs.map(card) : [el("p.empty", {}, "No jobs yet. Runs from the Tools and Bench pages appear here.")]));
     return jobs.some((j) => j.status === "running" || j.status === "queued");
   };
   let live = await draw();
@@ -22,29 +21,29 @@ function card(job) {
   const when = new Date(job.queued * 1000).toLocaleString();
   const took = job.finished && job.started ? `${(job.finished - job.started).toFixed(1)} s` : "";
   const status = { done: ".ok", failed: ".bad", running: ".warn", queued: "" }[job.status] ?? "";
-  const remove = el("button.small", { onclick: async (e) => {
+  const remove = el("button.small.danger", { onclick: async (e) => {
     await send("DELETE", `/api/jobs/${job.id}`);
     e.target.closest(".panel").remove();
   } }, "Delete");
-  return el("section.panel", {},
-    el("div.row", {}, el("h3.grow", {}, title(job)),
-      el("span.pill" + status, {}, job.status), el("span.lede.num", {}, `${when} ${took ? "· " + took : ""} · ${job.who}`),
+  return el(`section.panel.job.${job.status}`, {},
+    el("div.panel-head", {}, el("h3", {}, title(job)), el("span.pill" + status, {}, job.status),
       job.status === "done" || job.status === "failed" ? remove : null),
-    job.kind === "tool" ? el("p.lede", {}, Object.entries(job.params.inputs).map(([k, v]) => `${k}: ${String(v).slice(0, 80)}`).join(" · ")) : null,
+    el("div.meta", {}, el("span", {}, when), took ? el("span", {}, took) : null, el("span", {}, `by ${job.who}`)),
+    job.kind === "tool" ? el("p.params", {}, Object.entries(job.params.inputs).map(([k, v]) => `${k}: ${String(v).slice(0, 80)}`).join("; ")) : null,
     job.status === "running" && job.log.length ? el("div.log", {}, job.log.slice(-3).join("\n")) : null,
     job.error ? el("p.error", {}, job.error.split("\n")[0], " ", el("a", { href: "#logs" }, "Full log")) : null,
-    job.memory ? el("p.lede.num", { title: "Peak while the job ran: the whole machine, then Forge and its tool processes, Ollama and the MLX model" }, memoryLine(job.memory)) : null,
+    job.memory ? el("p.machine.small", { title: "Peak while the job ran: the whole machine, then Forge and its tool processes, Ollama and the MLX model" }, memoryLine(job.memory)) : null,
     job.status === "done" ? outputs(job) : null);
 }
 
 function memoryLine(m) {
-  const parts = [`Memory peak ${m.peak_used_gb} of ${m.total_gb} GB (from ${m.start_used_gb})`];
+  const parts = [`Memory peak ${m.peak_used_gb} of ${Math.round(m.total_gb)} GB (from ${m.start_used_gb})`];
   if (m.swap_grew_gb) parts.push(`swap +${m.swap_grew_gb} GB`);
   parts.push(`Forge and tools ${m.peak_forge_gb} GB`);
   if (m.peak_ollama_gb) parts.push(`Ollama ${m.peak_ollama_gb} GB`);
   if (m.peak_mlx_gb) parts.push(`MLX ${m.peak_mlx_gb} GB`);
   if (m.models?.length) parts.push(`loaded: ${m.models.map((x) => x.replace(/^ollama:/, "")).join(", ")}`);
-  return parts.join(" · ");
+  return parts.join(", ");
 }
 
 function title(job) {
@@ -63,10 +62,10 @@ export function outputs(job) {
   }
   for (const name of job.result?.files || []) {
     const url = `/api/outputs/${job.id}/${name}`;
-    if (/\.(wav|mp3|ogg|flac)$/i.test(name)) box.append(el("div", {}, el("div.label", {}, name), el("audio", { controls: true, src: url, preload: "none" })));
-    else if (/\.(png|jpe?g|webp|gif)$/i.test(name)) box.append(el("img", { src: url, alt: name }));
+    if (/\.(wav|mp3|ogg|flac)$/i.test(name)) box.append(el("div.output", {}, el("span.file", {}, name), el("audio", { controls: true, src: url, preload: "none" })));
+    else if (/\.(png|jpe?g|webp|gif)$/i.test(name)) box.append(el("div.output", {}, el("span.file", {}, name), el("a", { href: url, target: "_blank" }, el("img", { src: url, alt: name }))));
     else box.append(el("a", { href: url }, name));
   }
-  if (job.result?.data) box.append(el("p.lede.num", {}, Object.entries(job.result.data).map(([k, v]) => `${k}: ${v}`).join(" · ")));
+  if (job.result?.data) box.append(el("div.meta", {}, Object.entries(job.result.data).map(([k, v]) => el("span", {}, `${k.replace(/_/g, " ")}: ${v}`))));
   return box;
 }

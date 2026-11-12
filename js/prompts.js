@@ -32,7 +32,10 @@ export function promptTools(box, prompts) {
 
   picker.addEventListener("change", () => {
     const p = prompts.find((x) => x.id === picker.value);
-    if (p) box.value = p.text;
+    if (p) {
+      box.value = p.text;
+      box.dispatchEvent(new Event("input"));
+    }
     loaded = p?.mine ? p : null;
     deleteButton.hidden = !loaded;
     deleteButton.title = loaded ? `Delete your saved prompt "${loaded.name}"` : "";

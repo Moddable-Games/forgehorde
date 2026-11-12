@@ -2,8 +2,8 @@
 // one after another (each gets the whole machine, so their speeds compare),
 // nothing is saved, and "Copy all" gives the prompt and every answer as one
 // Markdown digest.
-import { el, get, stream } from "./api.js";
-import { absorb, bubble, copyButton } from "./message.js";
+import { el, get, pageHead, stream } from "./api.js";
+import { absorb, bubble, copyButton, modelName } from "./message.js";
 import { promptTools } from "./prompts.js";
 
 let abort = null;
@@ -11,17 +11,17 @@ let abort = null;
 export async function render(view) {
   const [models, prompts] = await Promise.all([get("/api/models"), get("/api/prompts")]);
   const handed = takeHanded();
-  const prompt = el("textarea", { rows: 4, placeholder: "Prompt" });
+  const prompt = el("textarea", { rows: 4, placeholder: "The message every ticked model answers" });
   prompt.value = handed.prompt || "";
-  const system = el("textarea", { rows: 1, placeholder: "System prompt (optional): how the model behaves for the whole chat, e.g. its role, tone and rules" });
+  const system = el("textarea", { rows: 1, placeholder: "Optional: how every model behaves, e.g. its role, tone and rules" });
   system.value = handed.system || "";
   const presets = promptTools(system, prompts);
   const think = el("select", { "aria-label": "Reasoning" },
     el("option", { value: "off" }, "Thinking off"), el("option", { value: "on" }, "Thinking on"), el("option", { value: "default" }, "Model default"));
   const picks = el("div.checks", {}, models.map((m) => el("label", {},
     el("input", { type: "checkbox", value: m.id, checked: m.backend === "ollama" ? true : null }),
-    `${m.backend === "mlx" ? "MLX " : ""}${m.name}`)));
-  const grid = el("div.bench-grid", {});
+    modelName(m.id))));
+  const grid = el("div.answers", {});
   const results = [];
   const run = el("button.primary", { onclick: () => go() }, "Run");
   const stop = el("button", { disabled: true, onclick: () => abort?.abort() }, "Stop");
@@ -29,12 +29,12 @@ export async function render(view) {
   copyAll.disabled = true;
 
   view.append(
-    el("div", {}, el("h1", {}, "Compare"),
-      el("p.lede", {}, "One prompt to each ticked model in turn, answers side by side. Nothing is saved; Copy all gives the prompt and every answer as one Markdown digest.")),
-    el("div.field", {}, el("span.label", {}, "Prompt"), prompt),
-    el("div.field", {}, el("span.label", {}, "System prompt"), system, presets.tools, presets.form),
-    picks,
-    el("div.row", {}, think, run, stop, copyAll),
+    pageHead("Compare", "One prompt to each ticked model in turn, answers side by side. Each model gets the machine to itself, so their speeds compare. Nothing is saved."),
+    el("section.panel.setup", {},
+      el("label.field", {}, el("span.label", {}, "Prompt"), prompt),
+      el("label.field", {}, el("span.label", {}, "System prompt"), system), presets.tools, presets.form,
+      el("div.field", {}, el("span.label", {}, "Models"), picks),
+      el("div.setup-actions", {}, run, stop, think, el("span.grow"), copyAll)),
     grid);
   prompt.focus();
 
@@ -50,13 +50,13 @@ export async function render(view) {
     const columns = chosen.map((model) => {
       const answer = { role: "assistant", content: "", thinking: "", model, stats: null };
       results.push(answer);
-      const column = el("section.panel.bench-answer", {}, el("h3", {}, model.replace(/^ollama:/, "")), el("p.lede", {}, "waiting"));
+      const column = el("section.panel.answer", {}, head(model), el("p.empty", {}, "Waiting for its turn"));
       grid.append(column);
       return { answer, column };
     });
     for (const { answer, column } of columns) {
       if (abort.signal.aborted) break;
-      const draw = () => column.replaceChildren(el("h3", {}, answer.model.replace(/^ollama:/, "")), bubble(answer));
+      const draw = () => column.replaceChildren(head(answer.model), bubble(answer));
       draw();
       let queued = false;
       try {
@@ -79,6 +79,10 @@ export async function render(view) {
     stop.disabled = true;
     copyAll.disabled = false;
   }
+}
+
+function head(model) {
+  return el("div.panel-head", {}, el("h3", {}, modelName(model)));
 }
 
 function digest(prompt, system, results) {

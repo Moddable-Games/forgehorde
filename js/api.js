@@ -76,3 +76,18 @@ export function link(href, text) {
   const external = /^https?:/.test(href);
   return el("a", { href, target: external ? "_blank" : null, rel: external ? "noopener" : null }, text || href);
 }
+
+// The head of every page: title, one line on what the page is for, and the
+// page's own actions on the right.
+export function pageHead(title, lede, ...actions) {
+  return el("header.page-head", {},
+    el("div", {}, el("h1", {}, title), lede ? el("p.lede", {}, lede) : null),
+    actions.length ? el("div.page-actions", {}, actions) : null);
+}
+
+// Tabs between views of one page: [[href, label], ...]; end = something to
+// place at the far right of the tab row.
+export function tabs(items, current, end) {
+  return el("nav.tabs", {}, items.map(([href, label]) => el("a" + (href === current ? ".on" : ""), { href }, label)),
+    end ? el("span.tabs-end", {}, end) : null);
+}

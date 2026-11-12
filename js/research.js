@@ -1,7 +1,7 @@
 // Research cards: one per repo or dataset we are weighing up, from
 // catalog/research/*.json. Licence, what it does, fit for the RPG work,
 // effort to try, and what trying it would mean.
-import { el, get, link } from "./api.js";
+import { el, get, link, pageHead } from "./api.js";
 
 const STATUS = { idea: "", reading: ".warn", trying: ".warn", adopted: ".ok", parked: "", rejected: ".bad" };
 
@@ -13,9 +13,7 @@ export async function render(view) {
   const draw = () => grid.replaceChildren(...cards.filter((c) => !filter.value || c.area === filter.value)
     .sort((a, b) => b.fit - a.fit || a.effort - b.effort).map(card));
   filter.addEventListener("change", draw);
-  view.append(el("div", {}, el("h1", {}, "Research"),
-    el("p.lede", {}, "Repos and datasets to weigh up for the RPG work, before any trial. Fit and effort are out of five; sorted by fit, then least effort. Licences were read from each repository.")),
-    el("div.row", {}, filter), grid);
+  view.append(pageHead("Research", `${cards.length} repos and datasets to weigh up for the RPG work, before any trial. Fit and effort are out of five; best fit and least effort first. Licences were read from each repository.`, filter), grid);
   draw();
 }
 
@@ -25,7 +23,7 @@ function meter(n) {
 
 function card(c) {
   return el("article.panel.card", {},
-    el("div.row", {}, el("h3.grow", {}, link(c.url, c.name)), el("span.pill" + (STATUS[c.status] ?? ""), {}, c.status)),
+    el("div.panel-head", {}, el("h3", {}, link(c.url, c.name)), el("span.pill" + (STATUS[c.status] ?? ""), {}, c.status)),
     el("p", {}, c.what),
     el("dl", {},
       el("dt", {}, "Licence"), el("dd", {}, c.licence),
@@ -34,5 +32,5 @@ function card(c) {
       el("dt", {}, "Effort"), el("dd", {}, meter(c.effort), " ", c.effort_why),
       c.needs ? [el("dt", {}, "Needs"), el("dd", {}, c.needs)] : null,
       c.checked ? [el("dt", {}, "Checked"), el("dd", {}, c.checked)] : null),
-    c.next ? el("p.lede", {}, el("strong", {}, "To try: "), c.next) : null);
+    c.next ? el("p.try", {}, el("strong", {}, "To try: "), c.next) : null);
 }

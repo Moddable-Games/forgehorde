@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Forge</title>
-<link rel="stylesheet" href="css/tokens.css?v=0.1.5">
-<link rel="stylesheet" href="css/forge.css?v=0.1.5">
-<script type="module" src="js/app.js?v=0.1.5"></script>
+<link rel="stylesheet" href="css/fonts.css?v=0.1.6">
+<link rel="stylesheet" href="css/tokens.css?v=0.1.6">
+<link rel="stylesheet" href="css/forge.css?v=0.1.6">
+<script type="module" src="js/app.js?v=0.1.6"></script>
 </head>
 <body>
 <header class="bar">
@@ -23,13 +24,17 @@
     <a href="#logs">Logs</a>
     <a href="#docs">Docs</a>
   </nav>
-  <div class="status" id="status">connecting</div>
+  <div class="gauge offline" id="gauge" title="Memory in use on this machine; blue segments are the models held">
+    <span class="gauge-label" id="gauge-label">connecting</span>
+    <span class="gauge-bar" id="gauge-bar"></span>
+    <span class="gauge-sub" id="gauge-sub"></span>
+  </div>
 </header>
 
 <main id="view" class="view"></main>
 
 <footer class="foot">
-  <span>Forge <span id="version">0.1.5</span></span>
+  <span>Forge <span id="version">0.1.6</span></span>
   <span id="queue"></span>
 </footer>
 </body>
