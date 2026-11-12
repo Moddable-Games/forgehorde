@@ -328,13 +328,15 @@ def eval_detail(name: str, c: Caller = Depends(scoped("read-outputs"))):
 
 class EvalRun(BaseModel):
     models: list[str]
+    retrieval: bool = False
 
 
 @api.post("/evals/{name}/run")
 def eval_run(name: str, body: EvalRun, c: Caller = Depends(scoped("run-tools"))):
-    """Queue a closed-book run of the set for each model (a job)."""
+    """Queue a run of the set for each model (a job): closed book, or with retrieval
+    (each question sent with the corpus passages a word search ranks top)."""
     try:
-        return evals.submit(name, body.models, c.name)
+        return evals.submit(name, body.models, c.name, body.retrieval)
     except ValueError as e:
         raise HTTPException(400, str(e))
 

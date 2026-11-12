@@ -47,8 +47,10 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 ## Changelog
 
 #### 2026-11-12
+- Eval scoring fixed: answers match as whole words ("no" was found inside "know"), replies that say they do not know or are reasoning cut off before an answer count as wrong, and every saved run is re-scored on reading; Qwen3 4B gets 1500 tokens since it reasons whatever the switch says
+- Evals compare closed book with retrieval: each question can go to the model with the four corpus passages a word search (BM25) ranks top; the board shows both scores per model, the gain, total and median time per answer, and for open-book runs how often the answer was in the passages and still missed
 - Vision tool: a local Qwen2.5-VL 7B looks at an image (caption, check against its prompt, or a question) in about 18 s
-- Moddable evaluation, closed book: Qwen3 4B 11 of 50, Qwen2.5-Coder 7B 9, MiMo-V2.6 9B 8, Qwen3.5 9B 6; the baseline retrieval has to beat
+- Moddable evaluation, re-scored strictly (whole words; "I do not know" and cut-off reasoning never count): closed book MiMo-V2.6 9B 6 of 50, Qwen2.5-Coder 7B 6, Qwen3.5 9B 5, Qwen3 4B 1 (all public games or guesses); with retrieval MiMo 44, Qwen2.5-Coder 42, Qwen3.5 41 (the word search puts the answer in the top four passages for 48 of 50)
 - Jobs page refreshes only the cards that changed: open details, scrolled reports and audio players are no longer reset every 3 seconds while a job runs
 - First voice check: 180 intros in 4 minutes, 16 flagged; names said wrong (Khepri heard as "can't bring", Amunet as "I'm a net") are the real finds; British spellings no longer count against a line
 - The Mac no longer idle-sleeps while a job runs (a sleep paused a bench model for half an hour); the display still sleeps and the lid still closes it

@@ -60,9 +60,9 @@ No key: 401. Missing scope: 403 with the scope named. Every call, allowed or not
 | `GET /api/corpus` | read-outputs | corpora: sources and the last build's manifest (documents, characters, repositories, licences, flags) |
 | `GET /api/corpus/{name}/search?q=&repo=&kind=&flagged=&limit=` | read-outputs | documents containing every word of `q`, with a snippet |
 | `GET /api/corpus/{name}/doc?id=` | read-outputs | one document: text, licence, attribution, commit |
-| `GET /api/evals` | read-outputs | evaluation sets: check result and each model's latest score |
+| `GET /api/evals` | read-outputs | evaluation sets: check result, each model's latest score per mode, and `compare` (closed book vs retrieval, gain, time taken) |
 | `GET /api/evals/{name}` | read-outputs | every question with each model's latest reply |
-| `POST /api/evals/{name}/run` | run-tools | `{models: [...]}` -> a job asking each model every question closed book |
+| `POST /api/evals/{name}/run` | run-tools | `{models: [...], retrieval: false}` -> a job asking each model every question, closed book or with the top four corpus passages (`retrieve.py`, BM25) |
 | `GET /api/research` | any | research cards (`trials`: comparison images served at `/trials/<file>`) |
 | `GET /api/roadmap` | any | the roadmap |
 | `GET /api/keys` | admin | keys (names, scopes, dates; never hashes) |

@@ -22,16 +22,43 @@ function board(set) {
   return el("section.panel.panel-pad", {},
     el("div.panel-head", {}, el("h2", {}, `${set.name}: ${set.items} questions`),
       el("span.pill" + (check ? ".bad" : ".ok"), {}, check ? `${check} fail the check` : "every quote checked")),
-    set.scores.length
+    set.compare.length
       ? el("div.scroll-x", {}, el("table.list.board", {},
-        el("thead", {}, el("tr", {}, el("th", {}, "Model"), el("th", {}, "Mode"), el("th", {}, "Right"), el("th", {}, "Run"))),
-        el("tbody", {}, set.scores.map((s) => el("tr", {},
-          el("td", {}, s.model.replace(/^ollama:/, "")),
-          el("td", {}, s.retrieval ? "with retrieval" : "closed book"),
-          el("td.num", {}, `${s.right} of ${s.of}`, el("span.score", {}, scoreBar(s.right / s.of))),
-          el("td.machine.small", {}, new Date(s.at * 1000).toLocaleString()))))))
+        el("thead", {}, el("tr", {}, el("th", {}, "Model"), el("th", {}, "Closed book"),
+          el("th", {}, "With retrieval"), el("th", {}, "Gain"), el("th", {}, "Time (closed / retrieval)"))),
+        el("tbody", {}, set.compare.map((r) => el("tr", {},
+          el("td", {}, r.model.replace(/^ollama:/, "")),
+          score(r.closed),
+          score(r.retrieval),
+          el("td.num", {}, r.gain === null ? "" : (r.gain > 0 ? "+" : "") + r.gain),
+          el("td.num.small", {}, timing(r.closed), " / ", timing(r.retrieval)))))))
       : el("p.empty", {}, "No model has run this set yet."),
-    el("p.small.muted", {}, "Scoring is strict: a reply is right only when it contains the quoted answer or an accepted wording. Read the misses below."));
+    el("p.small.muted", {}, "Closed book: the model answers from its training alone, with no Moddable material. " +
+      "With retrieval: each question is sent with the four corpus passages a word search ranks top. " +
+      "The gap between the two is what the corpus adds before any fine-tuning; a fine-tuned model will be its own row. " +
+      "Scoring is strict: a reply is right only when it contains the quoted answer or an accepted wording as whole words, " +
+      "and never when it says it does not know or is reasoning cut off before an answer. " +
+      "Closed book has no sources, so a right answer there is training or a guess: public games are in every model's training, and yes/no questions are a coin toss."));
+}
+
+function score(s) {
+  if (!s) return el("td.muted.small", {}, "not run");
+  const td = el("td.num", {}, `${s.right} of ${s.of}`, el("span.score", {}, scoreBar(s.right / s.of)));
+  const notes = [`yes/no ${s.yes_no_right} of ${s.yes_no_of}`];
+  if (s.abstained) notes.push(`said it did not know ${s.abstained}`);
+  if (s.no_answer) notes.push(`no answer ${s.no_answer}`);
+  td.append(el("span.block.small.muted", {}, notes.join("; ")));
+  if (s.found !== undefined) {
+    td.append(el("span.block.small.muted", {}, `answer in passages ${s.found}; missed anyway ${s.missed_with_answer}`));
+  }
+  td.title = `run ${new Date(s.at * 1000).toLocaleString()}`;
+  return td;
+}
+
+function timing(s) {
+  if (!s) return "-";
+  const total = s.seconds >= 90 ? `${Math.round(s.seconds / 60)} min` : `${Math.round(s.seconds)} s`;
+  return `${total} (median ${s.median} s)`;
 }
 
 function scoreBar(share) {
@@ -45,16 +72,17 @@ async function runForm(name, problems) {
   const picks = el("div.checks", {}, models.filter((m) => m.downloaded !== false).map((m) =>
     el("label", {}, el("input", { type: "checkbox", value: m.id }), " ", m.id.replace(/^ollama:/, ""))));
   const note = el("p.small.muted", {}, "Runs queue behind any other heavy job; each model is unloaded after its turn.");
-  const go = el("button", { type: "button", disabled: problems > 0, onclick: async () => {
+  const run = (retrieval) => el("button", { type: "button", disabled: problems > 0, onclick: async () => {
     const chosen = [...picks.querySelectorAll("input:checked")].map((i) => i.value);
     try {
-      const job = await send("POST", `/api/evals/${name}/run`, { models: chosen });
+      const job = await send("POST", `/api/evals/${name}/run`, { models: chosen, retrieval });
       note.replaceChildren("Queued as ", el("a", { href: "#jobs" }, job.id), ". Scores appear here when it finishes.");
     } catch (e) {
       note.replaceChildren(el("span.error", {}, e.message));
     }
-  } }, "Run closed book");
-  return el("section.panel.panel-pad.stack", {}, el("h2.label", {}, "Run the set"), picks, el("div.row", {}, go), note);
+  } }, retrieval ? "Run with retrieval" : "Run closed book");
+  return el("section.panel.panel-pad.stack", {}, el("h2.label", {}, "Run the set"), picks,
+    el("div.row", {}, run(false), run(true)), note);
 }
 
 function questions(d) {
@@ -68,8 +96,11 @@ function questions(d) {
       el("details", {}, el("summary.small.muted", {}, "Source quote"),
         el("blockquote.small", {}, q.quote), el("p.small.machine", {}, q.source)),
       Object.keys(q.replies).length ? el("ul.plain.replies", {}, Object.entries(q.replies).map(([m, r]) => el("li.small", {},
-        el("span.pill" + (r ? (r.right ? ".ok" : ".bad") : ""), {}, r ? (r.right ? "right" : "wrong") : "not asked"),
-        " ", el("span.machine", {}, m.replace(/^ollama:/, "")), r ? el("span.block", {}, r.reply || r.error || "(no reply)") : null))) : null)));
+        el("span.pill" + (r ? (r.right ? ".ok" : r.verdict === "wrong" ? ".bad" : "") : ""), {}, r ? (r.verdict || (r.right ? "right" : "wrong")) : "not asked"),
+        " ", el("span.machine", {}, m.replace(/^ollama:/, "")),
+        r ? el("span.muted", {}, ` ${r.seconds} s`) : null,
+        r && r.found !== undefined ? el("span.muted", {}, r.found ? ", answer was in the passages" : ", answer not in the passages") : null,
+        r ? el("span.block", {}, r.reply || r.error || "(no reply)") : null))) : null)));
   missesOnly.addEventListener("change", draw);
   draw();
   return el("section.stack", {},
