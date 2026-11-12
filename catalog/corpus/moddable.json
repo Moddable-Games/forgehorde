@@ -1,0 +1,26 @@
+{
+ "name": "moddable",
+ "about": "Moddable Games' own text: rulebooks, engine code and docs, tools, site content. Sources chosen by Mark, 2026-11-12.",
+ "root": "../../MODDABLE",
+ "skip_names": ["CLAUDE.md", "AGENTS.md", "auth.md", ".env", "package-lock.json"],
+ "skip_dirs": ["node_modules", "dist", "_site", ".claude", ".git", ".wrangler", "vendor"],
+ "max_chars": 200000,
+ "sources": [
+  {"repo": "moddable-rules", "kind": "rules", "include": ["games/**/*.md"],
+   "licence": "CC BY-SA 4.0 (Moddable.Games rulebooks)", "licence_line": true},
+  {"repo": "moddable-rules", "kind": "docs", "include": ["README.md", "docs/**/*.md", "llms.txt"],
+   "licence": "CC BY-SA 4.0 (Moddable.Games rulebooks)"},
+  {"repo": "moddable-engine", "kind": "code", "include": ["packages/**/*.js", "packages/**/*.mjs", "packages/**/*.ts", "js/**/*.js", "scripts/**/*.mjs"],
+   "licence": "none stated (Moddable-Games, all rights reserved)"},
+  {"repo": "moddable-engine", "kind": "docs", "include": ["README.md", "SPEC.md", "conventions.md", "packages/**/*.md"],
+   "licence": "none stated (Moddable-Games, all rights reserved)"},
+  {"repo": "moddable-tools", "kind": "code", "include": ["src/**/*.js", "public/js/**/*.js"],
+   "licence": "none stated (Moddable-Games, private repository)"},
+  {"repo": "moddable-tools", "kind": "docs", "include": ["README.md", "SPEC.md"],
+   "licence": "none stated (Moddable-Games, private repository)"},
+  {"repo": "moddable-web", "kind": "docs", "include": ["README.md", "SPEC.md", "content/**/*.md"],
+   "licence": "none stated (Moddable-Games, all rights reserved)"},
+  {"repo": "moddable-web", "kind": "code", "include": ["js/**/*.js"],
+   "licence": "none stated (Moddable-Games, all rights reserved)"}
+ ]
+}
