@@ -4,7 +4,9 @@ docs/PLUGINS.md). Scripts and recordings come from the Neon Knights project.
 
 Word error rate (WER) = word edits needed to turn what was heard into the
 script, over the script's length, after lower-casing and dropping
-punctuation. Japanese and Chinese are compared character by character.
+punctuation, with numbers, titles and British spellings evened out. Japanese
+and Chinese are compared character by character, so the same word written in
+kanji or in kana counts as a difference (a reading converter would fix that).
 """
 import difflib
 import json
@@ -71,6 +73,12 @@ def lines(which):
 
 
 ABBREVIATIONS = {"dr": "doctor", "mr": "mister", "mrs": "missus", "ms": "miz", "st": "saint", "vs": "versus", "ok": "okay"}
+# Whisper writes American spelling; the scripts are British. Same word, not an error.
+SPELLING = {"color": "colour", "colors": "colours", "pajamas": "pyjamas", "favorite": "favourite", "gray": "grey",
+            "center": "centre", "theater": "theatre", "neighbor": "neighbour", "neighbors": "neighbours", "honor": "honour",
+            "realize": "realise", "realized": "realised", "organize": "organise", "apologize": "apologise",
+            "traveling": "travelling", "jewelry": "jewellery", "meter": "metre", "meters": "metres", "tire": "tyre",
+            "tires": "tyres", "mom": "mum", "aluminum": "aluminium", "wi": "wifi", "fi": ""}
 ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
 TENS = "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()
 
@@ -94,7 +102,10 @@ def tokens(text, lang):
         text = re.sub(r"\b(\d{1,4})\b", lambda m: number_words(int(m.group(1))), text)
     text = re.sub(r"[^\w\s']", " ", text.replace("-", " "))
     words = [w.strip("'") for w in text.split() if w.strip("'")]
-    return [ABBREVIATIONS.get(w, w) for w in words] if lang == "en" else words
+    if lang != "en":
+        return words
+    words = [SPELLING.get(ABBREVIATIONS.get(w, w), ABBREVIATIONS.get(w, w)) for w in words]
+    return [w for w in words if w]
 
 
 def compare(script, heard, lang):
