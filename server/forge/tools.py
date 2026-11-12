@@ -53,6 +53,8 @@ def validate(tool, inputs):
     clean = {}
     for name, spec in tool.get("inputs", {}).items():
         value = inputs.get(name, spec.get("default"))
+        if value == "" and spec["type"] in ("image", "number"):
+            value = None   # an optional field left empty
         if value is None:
             if spec.get("required"):
                 raise ValueError(f"{name} is required")

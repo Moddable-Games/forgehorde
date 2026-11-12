@@ -32,4 +32,28 @@ for path in sorted(BENCH.glob("*.json")):
     if not ok:
         print((run.stdout + run.stderr)[-1500:])
         failed.append(task["id"])
+
+
+# The bench's own answer path (bench._answer: stream, code extraction, tests)
+# must pass a reference given as a model's reply. A suite once scored every
+# model 0 of 20 because that path broke while the references were fine.
+def pipeline_check():
+    import asyncio
+    sys.path.insert(0, str(BENCH.parents[1] / "server"))
+    from forge import backends, bench, jobs
+    task = next(json.loads(p.read_text()) for p in sorted(BENCH.glob("*.json")))
+
+    async def fake_chat(model, messages, options, think=False):
+        yield {"delta": "Here it is:\n```python\n" + task["reference"] + "\n```\n"}
+        yield {"done": {"tokens_per_s": 1.0}}
+
+    backends.chat, jobs.log = fake_chat, lambda job, line: None
+    entry = asyncio.run(bench._answer({"log": []}, "fake:model", task, {"run_tests": True}))
+    ok = not entry.get("error") and entry.get("tests", {}).get("passed")
+    print(f"{'answer path':<20} {'ok' if ok else 'FAILED: ' + str(entry.get('error') or entry.get('tests'))}")
+    return ok
+
+
+if not sys.argv[1:] and not pipeline_check():
+    failed.append("answer path")
 sys.exit(1 if failed else 0)

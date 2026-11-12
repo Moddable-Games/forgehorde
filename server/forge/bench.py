@@ -77,7 +77,7 @@ async def _answer(job, model, t, p):
             backends.absorb(answer, piece)
         entry = {"model": model, "answer": answer["content"], "thinking": answer["thinking"],
                  "stats": answer["stats"], "wall_seconds": round(time.time() - started, 1)}
-        entry["code"] = extract_code(answer)
+        entry["code"] = extract_code(answer["content"])
         if p.get("run_tests", True) and t.get("tests"):
             entry["tests"] = await run_tests(entry["code"], t["tests"])
     except Exception as e:

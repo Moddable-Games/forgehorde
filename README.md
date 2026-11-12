@@ -47,6 +47,9 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 ## Changelog
 
 #### 2026-11-12
+- SDXL images tool: prompt to PNG with the base model, the pixel-art LoRA or pixel-party, in plain, seamless (wraps at the edges, 2 x 2 check beside it) or structure mode (ControlNet Tile repaints a small layout image), with an optional cut to true 8 px pixels; weights only from the local cache
+- Bench fix: the answer path passed the whole reply where the code text belonged, so every model scored 0; the bench check now runs a reference answer through that path too
+- Optional image and number fields left empty no longer fail a tool's input check
 - Overview page (now the home page): every project (Neon Knights, the Moddable model, The House, closing engine issues) with its tools, trials, open roadmap steps, evaluation scores and open GitHub issues; the Moddable model's progress as six steps
 - Corpus page (build summary, licences, flags, search with a reader) and Evals page (scoreboard, run form, every question with each model's reply); evaluation runs are queued jobs
 - Research cards show their trial comparison images; `FORGE_DATA_DIR` and `FORGE_PORT` run a second copy beside a running one
