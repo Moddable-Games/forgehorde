@@ -47,6 +47,8 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 ## Changelog
 
 #### 2026-11-12
+- Long pages scroll instead of squashing their lower panels (the bench page showed its scoreboard and past runs as empty slivers on shorter windows)
+- Roadmap: Whisper voice checks, BiRefNet cut-outs, art clean-up tools and a local vision model; retrieval with a local embedding model and engine issues as an evaluation next; an OpenAI-compatible endpoint so any agent can use the models
 - Named ForgeHorde (folder, package, `forge-agent-*` Keychain services and `FORGE_*` settings keep their short name, so existing keys and agent configs still work)
 - SDXL images tool: prompt to PNG with the base model, the pixel-art LoRA or pixel-party, in plain, seamless (wraps at the edges, 2 x 2 check beside it) or structure mode (ControlNet Tile repaints a small layout image), with an optional cut to true 8 px pixels; weights only from the local cache
 - Bench fix: the answer path passed the whole reply where the code text belonged, so every model scored 0; the bench check now runs a reference answer through that path too

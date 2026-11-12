@@ -9,7 +9,12 @@
     {"text": "One-at-a-time heavy-job queue (16 GB machine)", "status": "done"},
     {"text": "Tool plug-in pattern (tool.json + run.py, any Python runtime); Kokoro voices as the first tool", "status": "done"},
     {"text": "Register ForgeHorde's MCP with Claude Code (one key per agent) and use it from the rpgjs project", "status": "done", "result": "Registered in the rpgjs project (local scope) as forge, with key claude-code (chat, run-tools, read-outputs). bin/forge-mcp-headers reads the key from the Keychain at each connection (Claude Code headersHelper); ~/.claude.json holds no key."},
-    {"text": "Memory and GPU readout per job (peak RAM, which model is loaded) so heavy jobs can be planned", "status": "done", "result": "Footer: memory in use, swap and models held (Ollama /api/ps, the MLX model); every job records its peak (machine, ForgeHorde and tools, Ollama, MLX, swap growth). MLX now unloads after 5 idle minutes like Ollama."}
+    {"text": "Memory and GPU readout per job (peak RAM, which model is loaded) so heavy jobs can be planned", "status": "done", "result": "Footer: memory in use, swap and models held (Ollama /api/ps, the MLX model); every job records its peak (machine, ForgeHorde and tools, Ollama, MLX, swap growth). MLX now unloads after 5 idle minutes like Ollama."},
+    {"text": "Private GitHub repo msmalley/forgehorde, with a Claude Code project folder and memory so work can start from ForgeHorde itself", "status": "now"},
+    {"text": "AGENTS.md and llms.txt at the root so any agent (Codex, Aider, Continue, Claude) finds the API, MCP and plug-in docs", "status": "next"},
+    {"text": "Provenance beside every output: a JSON file with model, licence, seed, prompt and job, carried along when art or audio is copied into a project", "status": "next"},
+    {"text": "Overnight queue: heavy jobs (bench, evals, corpus rebuild) scheduled for idle hours", "status": "later"},
+    {"text": "Score history: every bench and eval score by date, corpus size per build, charted on the Overview", "status": "next"}
    ]},
   {"title": "2. Local chat and coding assistants", "why": "Know what open models can do on this laptop before paying for anything bigger.",
    "steps": [
@@ -18,16 +23,19 @@
     {"text": "Coding bench: 20 tasks with tests, side by side, from our own repos (walk-grid, bump.sh, autotiles, cars, building-fx, the job pipeline, docs rules), each with a reference solution checked by bin/bench-check.py; \"Every task\" runs a suite with a scoreboard", "status": "done"},
     {"text": "Agentic coding test: an open model driving an editor loop on a throwaway branch (open coding assistants such as Aider, OpenHands or Continue, picked after a licence check)", "status": "next", "result": "Licence check, 2026-11-12: Aider Apache-2.0 (last release v0.86.0, August 2025), Continue Apache-2.0 (active), OpenHands MIT (now an Electron app plus Docker sandbox). Aider is the lightest fit: a terminal loop that talks to Ollama directly. Waiting for permission to install and run it on a throwaway branch."},
     {"text": "Repo question answering: index a project (rpgjs, moddable) and ask a local model about it with retrieval", "status": "later"},
-    {"text": "Bigger models on a remote GPU box (Qwen3.5 27B, 35B-A3B) behind the same API", "status": "later"}
+    {"text": "Bigger models on a remote GPU box (Qwen3.5 27B, 35B-A3B) behind the same API", "status": "later"},
+    {"text": "OpenAI-compatible endpoint served by ForgeHorde (/v1/chat/completions behind the agent keys), so Aider, Continue, Codex and Open WebUI use the local models", "status": "next"}
    ]},
   {"title": "3. A model on Moddable's own data", "why": "The route to becoming a better AI engineer: own the data, the training and the evaluation.",
    "steps": [
     {"text": "Gather and clean a corpus: Moddable docs, engine code, game rules (the rules corpus behind the board tables), issues; licence and privacy check per source", "status": "done", "result": "bin/corpus-build.py with catalog/corpus/moddable.json (sources chosen by Mark, 2026-11-12): moddable-rules, moddable-engine, moddable-tools and moddable-web, git-tracked files only, agent notes, auth files and build output left out, secret patterns checked (none found). 1,304 documents, 11.3 M characters: 570 rulebook pages, 710 code files, 24 docs. Licence per document: Moddable's own rulebooks CC BY-SA 4.0 (traditional games' rules public domain); third-party RPG systems by their folder's own licence line (CC BY 4.0, CC BY 3.0, OGL 1.0a, BRP OGL, CC BY-SA 4.0); engine, tools and web have no licence file (Moddable-Games, all rights reserved); moddable-tools is private, so anything trained on it stays private. Flagged: three mahjong files (riichi, zung-jung) restate a CC BY-NC-SA source; leave them out of any model used commercially. Output data/corpus/moddable/ (docs.jsonl + manifest.json, not committed)."},
-    {"text": "An evaluation set first: 50 questions with checked answers, run through the bench before any training", "status": "next", "result": "Set written 2026-11-12: catalog/eval/moddable.json, 50 questions (38 rulebook rules across 30 games, 12 on the engine, tools and site), each backed by a quote; bin/eval-check.py finds all 50 quotes word for word in the corpus and catches broken items (tested). bin/eval-run.py asks a model each question closed book through ForgeHorde's chat API and scores it. First runs wait until the bench suite frees the machine. For Mark to review the questions."},
-    {"text": "Retrieval baseline (embeddings + local chat) so fine-tuning has something to beat", "status": "later"},
+    {"text": "An evaluation set first: 50 questions with checked answers, run through the bench before any training", "status": "done", "result": "catalog/eval/moddable.json: 50 questions, each answer quoted from the corpus and checked word for word; approved by Mark 2026-11-12. Closed-book runs queue from the Evals page."},
+    {"text": "Retrieval baseline: a local embedding model (bge-m3 or Qwen3-Embedding) plus word search over the corpus, feeding a local chat model; scored on the same 50 questions", "status": "next"},
+    {"text": "Engine issues as an evaluation: for closed moddable-engine issues, can a model given only the issue text name the files the fixing commit changed (answer key from git history)", "status": "next"},
     {"text": "LoRA fine-tune with mlx-lm on a 4B-9B model; compare with retrieval on the evaluation set", "status": "later"},
     {"text": "Practice run on open data first (Pixel Art Atlas captions, CC0)", "status": "idea"},
-    {"text": "Serve the tuned adapter from ForgeHorde (MLX loads adapters directly)", "status": "later"}
+    {"text": "Serve the tuned adapter from ForgeHorde (MLX loads adapters directly)", "status": "later"},
+    {"text": "The House: a page of drafted bot replies waiting for Mark's approval, once the model can answer rules questions", "status": "later"}
    ]},
   {"title": "4. Existing local models as tools", "why": "Models already on this machine (27 GB in the Hugging Face cache) become buttons and MCP calls instead of one-off scripts.",
    "steps": [
@@ -37,7 +45,13 @@
     {"text": "SAM 2.1 cut-outs (click points in the UI, mask out)", "status": "done", "result": "SAM cut-out tool: transparent PNG, mask and a check image; about 2-4 s per cut on the M1 Pro, 13.5 GB machine peak. One click took a whole building; a keep click on its neon sign plus a leave-out click on the roof took the sign alone."},
     {"text": "Depth Anything V2 depth maps for parallax and elevation tests", "status": "later"},
     {"text": "SDXL + pixel-art-xl and controlnet-tile image generation (heavy: queue only)", "status": "done", "result": "Wrapped as the sdxl-image tool (image, seamless, structure; base, pixel LoRA, pixel-party): 768 px pixel-art test in 28 s load + 51 s on MPS, offline from the local cache."},
-    {"text": "Image tools need an image input field in tool.json (upload, then path to run.py)", "status": "done", "result": "image and points input types: upload in the form (or POST /api/uploads, MCP upload_image), or another job's file as job:<id>/<file>; points are clicks on the image, shift-click to leave out."}
+    {"text": "Image tools need an image input field in tool.json (upload, then path to run.py)", "status": "done", "result": "image and points input types: upload in the form (or POST /api/uploads, MCP upload_image), or another job's file as job:<id>/<file>; points are clicks on the image, shift-click to leave out."},
+    {"text": "Whisper voice check (whisper-large-v3-turbo, MIT): transcribe each voiced line and compare it with its script, as CLAP checks the beds", "status": "now"},
+    {"text": "BiRefNet cut-outs (MIT) beside SAM 2.1: whole-object background removal without clicks, compared on the same art", "status": "now"},
+    {"text": "Art clean-up tools from rpgjs normalise.mjs and check-art.mjs: find magenta left in, white fringes round complex shapes and holes cut into textures, then re-cut; first on the early buildings and noodle bars", "status": "now"},
+    {"text": "Local vision model (Qwen2.5-VL 7B through Ollama): caption the art library, check generated images against their prompt, describe rooms for the interiors directory", "status": "next"},
+    {"text": "Demucs stem separation (MIT): drums, bass and the rest from library samples for LMMS song plans", "status": "later"},
+    {"text": "Basic Pitch audio to MIDI (Apache 2.0): melodies from samples or a hum into notes for lmms-song.py", "status": "later"}
    ]},
   {"title": "5. Sprite and map pipeline research", "why": "The repos on the Research page, tried one at a time, kept only if they beat what we have.",
    "steps": [
