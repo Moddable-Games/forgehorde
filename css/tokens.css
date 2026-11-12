@@ -39,6 +39,13 @@
   --gap: 16px;
   --radius: 10px;
   --radius-s: 6px;
+  /* chart series: fixed order, checked for colour-blind separation on both surfaces */
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --series-4: #c98500;
+  --series-5: #d55181;
+  --series-6: #9085e9;
   color-scheme: dark;
 }
 
@@ -68,6 +75,12 @@
     --code-text: #ebe8e2;
     --field-shadow: inset 0 1px 2px rgba(60, 50, 30, 0.08);
     --panel-shadow: 0 1px 2px rgba(60, 50, 30, 0.06);
+    --series-1: #2a78d6;
+    --series-2: #eb6834;
+    --series-3: #1baf7a;
+    --series-4: #eda100;
+    --series-5: #e87ba4;
+    --series-6: #6250d6;
     color-scheme: light;
   }
 }

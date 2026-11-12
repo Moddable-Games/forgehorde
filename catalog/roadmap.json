@@ -10,11 +10,11 @@
     {"text": "Tool plug-in pattern (tool.json + run.py, any Python runtime); Kokoro voices as the first tool", "status": "done"},
     {"text": "Register ForgeHorde's MCP with Claude Code (one key per agent) and use it from the rpgjs project", "status": "done", "result": "Registered in the rpgjs project (local scope) as forge, with key claude-code (chat, run-tools, read-outputs). bin/forge-mcp-headers reads the key from the Keychain at each connection (Claude Code headersHelper); ~/.claude.json holds no key."},
     {"text": "Memory and GPU readout per job (peak RAM, which model is loaded) so heavy jobs can be planned", "status": "done", "result": "Footer: memory in use, swap and models held (Ollama /api/ps, the MLX model); every job records its peak (machine, ForgeHorde and tools, Ollama, MLX, swap growth). MLX now unloads after 5 idle minutes like Ollama."},
-    {"text": "Private GitHub repo msmalley/forgehorde, with a Claude Code project folder and memory so work can start from ForgeHorde itself", "status": "now"},
-    {"text": "AGENTS.md and llms.txt at the root so any agent (Codex, Aider, Continue, Claude) finds the API, MCP and plug-in docs", "status": "next"},
-    {"text": "Provenance beside every output: a JSON file with model, licence, seed, prompt and job, carried along when art or audio is copied into a project", "status": "next"},
+    {"text": "Private GitHub repo msmalley/forgehorde, with a Claude Code project folder and memory so work can start from ForgeHorde itself", "status": "done"},
+    {"text": "AGENTS.md and llms.txt at the root (also served at /AGENTS.md and /llms.txt) so any agent (Codex, Aider, Continue, Claude) finds the API, MCP, OpenAI endpoint and plug-in docs", "status": "done"},
+    {"text": "Provenance beside every output: <file>.provenance.json with tool, model, licence, inputs, seed and job; bin/forge-copy carries it into a project (and rebuilds one for older jobs)", "status": "done"},
     {"text": "Overnight queue: heavy jobs (bench, evals, corpus rebuild) scheduled for idle hours", "status": "later"},
-    {"text": "Score history: every bench and eval score by date, corpus size per build, charted on the Overview", "status": "next"}
+    {"text": "Score history: every bench and eval score by date (re-scored with today's rules), corpus size per build, charted on the Overview with a table view", "status": "done"}
    ]},
   {"title": "2. Local chat and coding assistants", "why": "Know what open models can do on this laptop before paying for anything bigger.",
    "steps": [
@@ -24,7 +24,7 @@
     {"text": "Agentic coding test: an open model driving an editor loop on a throwaway branch (open coding assistants such as Aider, OpenHands or Continue, picked after a licence check)", "status": "next", "result": "Licence check, 2026-11-12: Aider Apache-2.0 (last release v0.86.0, August 2025), Continue Apache-2.0 (active), OpenHands MIT (now an Electron app plus Docker sandbox). Aider is the lightest fit: a terminal loop that talks to Ollama directly. Waiting for permission to install and run it on a throwaway branch."},
     {"text": "Repo question answering: index a project (rpgjs, moddable) and ask a local model about it with retrieval", "status": "later"},
     {"text": "Bigger models on a remote GPU box (Qwen3.5 27B, 35B-A3B) behind the same API", "status": "later"},
-    {"text": "OpenAI-compatible endpoint served by ForgeHorde (/v1/chat/completions behind the agent keys), so Aider, Continue, Codex and Open WebUI use the local models", "status": "next"}
+    {"text": "OpenAI-compatible endpoint served by ForgeHorde (/v1/chat/completions and /v1/models behind the agent keys, streaming, reasoning kept apart), so Aider, Continue, Codex and Open WebUI use the local models", "status": "done"}
    ]},
   {"title": "3. A model on Moddable's own data", "why": "The route to becoming a better AI engineer: own the data, the training and the evaluation.",
    "steps": [

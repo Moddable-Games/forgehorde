@@ -18,6 +18,7 @@ Nothing leaves this machine; the repository's visibility (public or private)
 is recorded so a model trained on private text stays private.
 """
 import json
+import time
 import re
 import subprocess
 import sys
@@ -149,6 +150,9 @@ def build(config_path: Path):
         "flagged": {d["id"]: d["flags"] for d in docs if d.get("flags")},
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False))
+    with (out / "history.jsonl").open("a") as f:   # one line per build, for the Overview's history
+        f.write(json.dumps({"at": time.time(), "documents": manifest["documents"], "chars": manifest["chars"],
+                            "repos": {r: i["commit"] for r, i in manifest["repos"].items()}}) + "\n")
     return manifest
 
 

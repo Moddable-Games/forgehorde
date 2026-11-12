@@ -2,6 +2,7 @@
 // how far the Moddable model has come, then each project with its tools,
 // trials, open roadmap steps, evaluation scores and open issues.
 import { el, get, link, pageHead } from "./api.js";
+import { historyPanel } from "./history.js";
 
 const STATUS = { idea: "", reading: ".warn", trying: ".warn", adopted: ".ok", parked: "", rejected: ".bad",
   done: ".ok", now: ".warn", next: ".cool" };
@@ -13,6 +14,7 @@ export async function render(view) {
   view.append(running(o.running));
   view.append(el("div.projects", {}, o.projects.map((p) => project(p, names))));
   if (o.bench) view.append(bench(o.bench));
+  view.append(await historyPanel());
 }
 
 function running(jobs) {

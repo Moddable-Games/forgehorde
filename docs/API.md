@@ -104,3 +104,22 @@ curl -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
   -d '{"inputs": {"text": "Mind the trains.", "voice": "bf_emma", "treatment": "pa"}}' \
   http://127.0.0.1:8765/api/tools/kokoro-voices/run
 ```
+
+## OpenAI-compatible endpoint
+
+Tools that speak the OpenAI API (Aider, Continue, Codex, Open WebUI, the `openai` Python package) use the local models through `http://127.0.0.1:8765/v1`. The API key is a ForgeHorde key with the `chat` scope; model names are ForgeHorde ids from `GET /v1/models`.
+
+| Route | Scope | Does |
+|---|---|---|
+| `GET /v1/models` | chat | every downloaded model, OpenAI list format |
+| `POST /v1/chat/completions` | chat | messages (system, developer, user, assistant; text parts), `stream`, `temperature`, `top_p`, `max_tokens` / `max_completion_tokens`, `stop`, `seed` |
+
+```
+KEY="$(security find-generic-password -s forge-agent-<name> -w)"
+curl -H "Authorization: Bearer $KEY" -H 'content-type: application/json' http://127.0.0.1:8765/v1/chat/completions \
+  -d '{"model": "ollama:qwen3.5:9b", "messages": [{"role": "user", "content": "Hello"}]}'
+```
+
+With an OpenAI client: `OPENAI_API_BASE=http://127.0.0.1:8765/v1` (or `base_url=`), `OPENAI_API_KEY` read from the Keychain at launch, model `openai/ollama:qwen3.5:9b` for clients (such as Aider) that want a provider prefix.
+
+A thinking model's reasoning is sent apart, as `reasoning_content`, never inside `content`. Not supported yet: tools and function calling, image parts, `n` above 1, logprobs. A request using them gets a 400 naming the field. Calls are audited like every other call.

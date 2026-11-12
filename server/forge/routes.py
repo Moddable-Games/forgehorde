@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import audit, backends, bench, conversations, corpus, evals, events, jobs, keys, memory, overview, tools, uploads
+from . import audit, backends, bench, conversations, corpus, evals, events, history, jobs, keys, memory, overview, tools, uploads
 from .auth import Caller, caller, scoped
 from .config import CATALOG, DATA, VERSION
 
@@ -309,6 +309,12 @@ def corpus_doc(name: str, id: str, c: Caller = Depends(scoped("read-outputs"))):
         return corpus.document(name, id)
     except ValueError as e:
         raise HTTPException(404, str(e))
+
+
+@api.get("/history")
+def score_history(c: Caller = Depends(scoped("read-outputs"))):
+    """Every eval and bench score by date, and each corpus's size per build."""
+    return history.build()
 
 
 @api.get("/evals")

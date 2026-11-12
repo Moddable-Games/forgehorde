@@ -419,3 +419,31 @@ ul.plain.licences { font-size: var(--fs-s); margin: 8px 0 18px; }
   .rung:last-child::before { display: none; }
   .reader { position: static; max-height: none; }
 }
+
+/* Score history (Overview) */
+.history { position: relative; }
+.history-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--gap); }
+.history-chart { margin: 0; min-width: 0; }
+.history-chart svg { display: block; width: 100%; height: auto; }
+.history-chart .grid { stroke: var(--line); stroke-width: 1; }
+.history-chart .tick { fill: var(--muted); font: var(--fs-xs) var(--font-mono); font-variant-numeric: tabular-nums; }
+.history-chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.history-chart .dot { stroke: var(--panel); stroke-width: 2; }
+.history-chart .target { fill: transparent; }
+.history-chart .hit { cursor: default; outline: none; }
+.history-chart .hit:focus-visible .dot { stroke: var(--text); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; list-style: none; margin: 0; padding: 0; font-size: var(--fs-s); }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.legend .swatch { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
+.chart-tip { position: absolute; z-index: 2; pointer-events: none; padding: 4px 8px; border-radius: var(--radius-s);
+  background: var(--field); border: 1px solid var(--line-strong); color: var(--text); font-size: var(--fs-xs); white-space: nowrap; }
+.series-1 { color: var(--series-1); stroke: var(--series-1); fill: var(--series-1); }
+.series-2 { color: var(--series-2); stroke: var(--series-2); fill: var(--series-2); }
+.series-3 { color: var(--series-3); stroke: var(--series-3); fill: var(--series-3); }
+.series-4 { color: var(--series-4); stroke: var(--series-4); fill: var(--series-4); }
+.series-5 { color: var(--series-5); stroke: var(--series-5); fill: var(--series-5); }
+.series-6 { color: var(--series-6); stroke: var(--series-6); fill: var(--series-6); }
+.history-chart .line.series-1, .history-chart .line.series-2, .history-chart .line.series-3,
+.history-chart .line.series-4, .history-chart .line.series-5, .history-chart .line.series-6 { fill: none; }
+.history-chart .dot.series-1, .history-chart .dot.series-2, .history-chart .dot.series-3,
+.history-chart .dot.series-4, .history-chart .dot.series-5, .history-chart .dot.series-6 { stroke: var(--panel); }

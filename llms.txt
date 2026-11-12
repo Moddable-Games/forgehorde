@@ -1,0 +1,25 @@
+# ForgeHorde
+
+> Local console for the models and tools on one Mac: chat with local LLMs (Ollama, MLX), benchmarks and evaluations, and tool plug-ins run as queued jobs. REST, MCP and an OpenAI-compatible endpoint, all behind scoped keys (`Authorization: Bearer <key>`).
+
+Base URL: http://127.0.0.1:8765. Keys are kept in the macOS Keychain as `forge-agent-<agent>`; read one inline where it is used.
+
+## Docs
+
+- [Getting started](/docs/START.md): running it, models, pages
+- [REST API](/docs/API.md): authentication, scopes, every route, chat, jobs, the OpenAI-compatible `/v1` endpoint
+- [MCP](/docs/MCP.md): connecting an agent over streamable HTTP at `/mcp`
+- [Tool plug-ins](/docs/PLUGINS.md): `tool.json` and `run.py`, heavy and light lanes
+- [Agent notes](/AGENTS.md): layout of the code and the rules for working on it
+
+## Live
+
+- [OpenAPI reference](/api/docs): generated from the server, every route and body
+- [OpenAPI schema](/api/openapi.json)
+- [Models, OpenAI format](/v1/models): needs a key with the `chat` scope
+- [Tools](/api/tools): every plug-in with its inputs, model and licence; needs `read-outputs`
+
+## Optional
+
+- [Evaluation sets](/api/evals): closed-book and retrieval scores per model
+- [Roadmap](/api/roadmap)

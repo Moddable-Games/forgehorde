@@ -17,6 +17,7 @@ from . import audit, bench, evals, events, jobs, mcp_server, tools  # noqa: F401
 from .auth import UI_COOKIE, UI_TOKEN, identify, is_local
 from .config import ROOT, SETTINGS, VERSION
 from .routes import api
+from .openai_api import v1
 from .backends import mlx as _mlx
 
 jobs.register("download", _mlx.download)
@@ -37,11 +38,12 @@ web = FastAPI(title="ForgeHorde", version=VERSION, lifespan=lifespan, docs_url="
               openapi_url="/api/openapi.json",
               description="Local models and tools. Send `Authorization: Bearer <forge key>`; see docs/API.md.")
 web.include_router(api)
+web.include_router(v1)
 
 
 @web.middleware("http")
 async def log_calls(request: Request, call_next):
-    if not request.url.path.startswith("/api/") or request.url.path.startswith(("/api/docs", "/api/openapi")):
+    if not request.url.path.startswith(("/api/", "/v1/")) or request.url.path.startswith(("/api/docs", "/api/openapi")):
         response = await call_next(request)
         if request.url.path.startswith(("/js/", "/css/")) or request.url.path == "/":
             # ES modules import each other without ?v=, so always revalidate (cheap: ETag, 304)
@@ -78,6 +80,16 @@ for folder in ("css", "js", "img", "fonts"):
 
 if (ROOT / "docs" / "trials").exists():
     web.mount("/trials", StaticFiles(directory=ROOT / "docs" / "trials"), name="trials")
+
+
+@web.get("/llms.txt")
+def llms():
+    return FileResponse(ROOT / "llms.txt", media_type="text/plain; charset=utf-8")
+
+
+@web.get("/AGENTS.md")
+def agents():
+    return FileResponse(ROOT / "AGENTS.md", media_type="text/markdown; charset=utf-8")
 
 
 @web.get("/docs/{name}")

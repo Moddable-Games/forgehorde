@@ -22,6 +22,7 @@ voices. Every run is a job on the one-at-a-time queue.
 import asyncio
 import json
 import os
+import time
 from pathlib import Path
 
 from . import jobs, uploads
@@ -133,7 +134,21 @@ async def _run(job, outdir):
     last = stdout.decode().strip().splitlines()[-1] if stdout.strip() else "{}"
     result = json.loads(last)
     result["files"] = [f for f in result.get("files", []) if (outdir / f).is_file()]
+    write_provenance(job, tool, result, outdir)
     return result
+
+
+def write_provenance(job, tool, result, outdir):
+    """<file>.provenance.json beside every output: what made it, from what, under which
+    licence. bin/forge-copy carries it along when a file is copied into a project, so
+    art and audio in a game can always be traced back to its job."""
+    from .config import VERSION
+    base = {"made_by": f"ForgeHorde {VERSION}", "job": job["id"], "who": job["who"],
+            "made_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "tool": tool["id"], "tool_name": tool["name"],
+            "model": tool.get("model"), "licence": tool.get("licence"), "source": tool.get("source"),
+            "inputs": job["params"]["inputs"], "result": result.get("data")}
+    for name in result["files"]:
+        (outdir / f"{name}.provenance.json").write_text(json.dumps(base | {"file": name}, indent=1, ensure_ascii=False))
 
 
 jobs.register("tool", _run)

@@ -47,6 +47,10 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 ## Changelog
 
 #### 2026-11-12
+- OpenAI-compatible endpoint at /v1 (chat completions with streaming, models) behind the same keys, so Aider, Continue, Codex and Open WebUI can use the local models; reasoning is sent apart from the answer
+- AGENTS.md and llms.txt for agents, served at /AGENTS.md and /llms.txt
+- Provenance file beside every tool output (tool, model, licence, inputs, job); bin/forge-copy copies an output into a project with it
+- Score history on the Overview: every eval and bench score by date, re-scored with the current rules, plus corpus size per build
 - Eval scoring fixed: answers match as whole words ("no" was found inside "know"), replies that say they do not know or are reasoning cut off before an answer count as wrong, and every saved run is re-scored on reading; Qwen3 4B gets 1500 tokens since it reasons whatever the switch says
 - Evals compare closed book with retrieval: each question can go to the model with the four corpus passages a word search (BM25) ranks top; the board shows both scores per model, the gain, total and median time per answer, and for open-book runs how often the answer was in the passages and still missed
 - Vision tool: a local Qwen2.5-VL 7B looks at an image (caption, check against its prompt, or a question) in about 18 s
