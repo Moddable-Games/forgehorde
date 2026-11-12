@@ -1,4 +1,4 @@
-"""Forge as an MCP server (streamable HTTP at /mcp), for Claude Code and other agents.
+"""Forge as an MCP server (streamable HTTP at /mcp), for any agent with a key.
 
 Same keys, scopes and audit log as the REST API: the ASGI guard below reads
 the Bearer key before MCP sees the request, and each tool checks its scope.

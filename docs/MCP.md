@@ -2,24 +2,36 @@
 
 Forge is an MCP server over streamable HTTP at `http://127.0.0.1:8765/mcp`. It uses the same keys, scopes and audit log as the REST API.
 
-## Connect Claude Code
+## Connect an agent
 
-Make a key for the agent; `--quiet` saves it to the Keychain without printing it:
+Any MCP client that speaks streamable HTTP can connect: it needs the URL above and an `Authorization: Bearer <key>` header. Agents without MCP use the same key on the REST API (`docs/API.md`).
+
+1. Make a key for the agent, named after it. `--quiet` saves the key to the Keychain without printing it:
+
+   ```
+   bin/forge-key new <agent> chat,run-tools,read-outputs --quiet
+   ```
+
+2. Give the client the header without writing the key into its config. `bin/forge-mcp-headers <agent>` prints `{"Authorization": "Bearer ..."}` from the Keychain item `forge-agent-<agent>`:
+   - **Clients that run a command for headers** call `bin/forge-mcp-headers <agent>` each time they connect.
+   - **Clients that read headers from an environment variable** get the key at launch: `FORGE_KEY="$(security find-generic-password -s forge-agent-<agent> -w)" <client>`, with the client set to send `Authorization: Bearer $FORGE_KEY`.
+   - **Clients that only take a fixed header in a config file** would store the key in that file: prefer a narrow key (`chat` only) and revoke it when done.
+
+3. Start Forge (`bin/forge`); the tools answer only while it runs.
+
+Each agent gets its own key, so the audit log shows who did what and a key can be revoked alone (`bin/forge-key revoke <agent>`).
+
+### Example: Claude Code
+
+Claude Code runs a header command (`headersHelper`):
 
 ```
 bin/forge-key new claude-code chat,run-tools,read-outputs --quiet
-```
-
-Then add the server with a header helper, so Claude Code reads the key from the Keychain each time it connects and no config file ever holds it:
-
-```
 claude mcp add-json forge '{"type": "http", "url": "http://127.0.0.1:8765/mcp",
   "headersHelper": "/path/to/forge/bin/forge-mcp-headers claude-code"}' -s local
 ```
 
-`bin/forge-mcp-headers <name>` prints `{"Authorization": "Bearer ..."}` from the Keychain item `forge-agent-<name>`. `-s local` keeps the server to the project you run it in; `-s user` makes it available everywhere. `claude mcp get forge` shows whether it is connected.
-
-Each agent gets its own key, so the audit log shows who did what and a key can be revoked alone. Forge must be running (`bin/forge`) for the tools to answer.
+`-s local` keeps the server to the project you run it in; `-s user` makes it available everywhere. `claude mcp get forge` shows whether it is connected.
 
 ## Tools
 

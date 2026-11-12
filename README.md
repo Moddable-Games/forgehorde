@@ -52,7 +52,7 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 - Pixelbolt trial (sandboxed): its fluid steam is hard-edged pixel art that clashes with painted buildings; our building-fx steam stays
 - unfake.js trial (sandboxed): its grid detection does not suit ChatGPT building art, but its dominant-colour downscale keeps neon sharper than our area-average; comparison image in `docs/trials/`
 - Research cards keep only tools that run fully locally: the three that need a paid image, video or agent service are gone
-- Claude Code connects to Forge's MCP through a header helper that reads the agent's key from the Keychain at each connection; `forge-key new --quiet` makes a key without printing it
+- Agents connect to Forge's MCP with a key read from the Keychain at each connection (a header helper, or an environment variable at launch), never written into their config; `forge-key new --quiet` makes a key without printing it
 - Coding bench grows to 20 tasks drawn from our own tools, each with a reference solution that must pass its tests (`bin/bench-check.py`); "Every task" runs a suite and keeps a scoreboard per model; models are released between bench models so two never share the machine
 - Ambience beds tool: Stable Audio Open makes a seamless loop from a description, CLAP scores it against other everyday sounds; each tool shows what its last run cost in time and memory
 - Image inputs for tools (upload in the form, by API or MCP, or another job's output) and click points on the image; SAM cut-out as the first image tool (transparent PNG, mask, check image)

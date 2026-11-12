@@ -1,5 +1,5 @@
 #!/bin/sh
-# Header helper for MCP clients (Claude Code's "headersHelper"): prints
+# Header helper for MCP clients that run a command for their headers: prints
 # {"Authorization": "Bearer <key>"} with the agent's key read from the
 # Keychain at connection time, so the key is never written to a config file.
 #   bin/forge-mcp-headers <agent name>     (Keychain service forge-agent-<name>)
