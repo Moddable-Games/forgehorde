@@ -12,7 +12,7 @@ export async function render(view) {
   const handed = takeHanded();
   const prompt = el("textarea", { rows: 4, placeholder: "Prompt" });
   prompt.value = handed.prompt || "";
-  const system = el("textarea", { rows: 1, placeholder: "System prompt (optional)" });
+  const system = el("textarea", { rows: 1, placeholder: "System prompt (optional): how the model behaves for the whole chat, e.g. its role, tone and rules" });
   system.value = handed.system || "";
   const think = el("select", { "aria-label": "Reasoning" },
     el("option", { value: "off" }, "Thinking off"), el("option", { value: "on" }, "Thinking on"), el("option", { value: "default" }, "Model default"));

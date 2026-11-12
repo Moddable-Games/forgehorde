@@ -16,18 +16,18 @@ export async function render(view, [cid]) {
   const saved = localPick();
   modelSelect.value = state.convo?.model || saved || models[0]?.id || "";
 
-  const system = el("textarea", { id: "system", rows: 1, placeholder: "System prompt (optional)" });
+  const system = el("textarea", { id: "system", rows: 1, placeholder: "System prompt (optional): how the model behaves for the whole chat, e.g. its role, tone and rules" });
   system.value = state.convo?.system || "";
-  const presets = el("select", { "aria-label": "Saved system prompts", onchange: (e) => {
+  const presets = el("select", { "aria-label": "Saved system prompts", title: "Fills the system prompt box; sends nothing", onchange: (e) => {
     const p = prompts.find((x) => x.id === e.target.value);
     if (p) system.value = p.text;
     e.target.value = "";
-  } }, el("option", { value: "" }, "Prompts…"), prompts.map((p) => el("option", { value: p.id }, p.name)));
+  } }, el("option", { value: "" }, "Load a system prompt…"), prompts.map((p) => el("option", { value: p.id }, p.name)));
   const think = el("select", { id: "think", "aria-label": "Reasoning" },
     el("option", { value: "off" }, "Thinking off"), el("option", { value: "on" }, "Thinking on"), el("option", { value: "default" }, "Model default"));
 
   const messages = el("div.messages", { id: "messages" });
-  const input = el("textarea", { id: "input", rows: 2, placeholder: "Message (Enter sends, Shift+Enter for a new line)" });
+  const input = el("textarea", { id: "input", rows: 2, placeholder: "Your message (Enter sends, Shift+Enter for a new line)" });
   const sendButton = el("button.primary", { onclick: () => submit() }, "Send");
   const stopButton = el("button", { onclick: () => state.abort?.abort(), disabled: true }, "Stop");
   input.addEventListener("keydown", (e) => {
