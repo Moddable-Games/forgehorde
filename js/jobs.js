@@ -4,10 +4,11 @@ import { render as md } from "./md.js";
 
 export async function render(view) {
   const list = el("div.job-list", {});
-  view.append(pageHead("Jobs", "Tool runs, bench runs and model downloads, newest first. One heavy job runs at a time, and each records its memory peak."), list);
+  view.append(pageHead("Jobs", "Tool runs, bench runs, evaluations and model downloads, newest first. Two lanes: one heavy job (a big model) and one light job (image checks, small models) run at a time; the rest wait in line. Each finished job records its memory peak."), list);
   const draw = async () => {
     const jobs = await get("/api/jobs");
-    list.replaceChildren(...(jobs.length ? jobs.map(card) : [el("p.empty", {}, "No jobs yet. Runs from the Tools and Bench pages appear here.")]));
+    const places = linePlaces(jobs);
+    list.replaceChildren(...(jobs.length ? jobs.map((j) => card(j, places[j.id])) : [el("p.empty", {}, "No jobs yet. Runs from the Tools and Bench pages appear here.")]));
     return jobs.some((j) => j.status === "running" || j.status === "queued");
   };
   let live = await draw();
@@ -18,7 +19,24 @@ export async function render(view) {
   return () => clearInterval(timer);
 }
 
-function card(job) {
+// Each waiting job's place in its lane's line: oldest queued runs first.
+// Jobs from before the two lanes have no lane and count as heavy.
+function linePlaces(jobs) {
+  const places = {};
+  for (const lane of ["heavy", "light"]) {
+    jobs.filter((j) => (j.lane || "heavy") === lane && j.status === "queued")
+      .sort((a, b) => a.queued - b.queued)
+      .forEach((j, i) => { places[j.id] = `${lane} lane, ${i === 0 ? "next" : `${ordinal(i + 1)} in line`}`; });
+  }
+  return places;
+}
+
+function ordinal(n) {
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  return n + (teen ? "th" : { 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th");
+}
+
+function card(job, place) {
   const when = new Date(job.queued * 1000).toLocaleString();
   const took = job.finished && job.started ? `${(job.finished - job.started).toFixed(1)} s` : "";
   const status = { done: ".ok", failed: ".bad", running: ".warn", queued: "" }[job.status] ?? "";
@@ -29,7 +47,8 @@ function card(job) {
   return el(`section.panel.job.${job.status}`, {},
     el("div.panel-head", {}, el("h3", {}, title(job)), el("span.pill" + status, {}, job.status),
       job.status === "done" || job.status === "failed" ? remove : null),
-    el("div.meta", {}, el("span", {}, when), took ? el("span", {}, took) : null, el("span", {}, `by ${job.who}`)),
+    el("div.meta", {}, el("span", {}, when), took ? el("span", {}, took) : null, el("span", {}, `by ${job.who}`),
+      place ? el("span.line-place", {}, place) : null),
     job.kind === "tool" ? el("p.params", {}, Object.entries(job.params.inputs).map(([k, v]) => `${k}: ${String(v).slice(0, 80)}`).join("; ")) : null,
     job.status === "running" && job.log.length ? el("div.log", {}, job.log.slice(-3).join("\n")) : null,
     job.error ? el("p.error", {}, job.error.split("\n")[0], " ", el("a", { href: "#logs" }, "Full log")) : null,
@@ -51,6 +70,7 @@ function title(job) {
   if (job.kind === "tool") return job.params.tool;
   if (job.kind === "bench") return `bench: ${job.params.task}`;
   if (job.kind === "download") return `download: ${job.params.repo}`;
+  if (job.kind === "eval") return `eval: ${job.params.set}, ${job.params.models.length} models`;
   return job.kind;
 }
 
