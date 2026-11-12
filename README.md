@@ -47,6 +47,7 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 ## Changelog
 
 #### 2026-11-12
+- Save as prompt on Chat and Compare: keep a system prompt under a name (`data/prompts.json`), listed under Yours, deletable; shipped prompts stay read-only
 - Compare page: one prompt to several models side by side, with a Markdown digest to copy; Copy and Compare on every chat message
 - Models that think regardless of the switch (Qwen3 Thinking editions) have their reasoning folded into Thinking instead of the answer
 - MLX models download only on request, as a job with progress, never silently from chat

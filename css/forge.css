@@ -86,6 +86,11 @@ table.list td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical
 .chat-main { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
 .chat-settings { display: grid; grid-template-columns: 1fr auto auto auto; gap: 10px; align-items: end; }
 .chat-settings textarea { min-height: 38px; height: 38px; }
+.prompt-tools { display: flex; gap: 6px; align-items: center; }
+.prompt-save { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.prompt-save input { flex: 0 1 260px; min-width: 0; }
+.prompt-note { font-size: var(--fs-xs); color: var(--muted); }
+.field .prompt-tools { margin-top: 4px; }
 .messages { flex: 1; min-height: 120px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;
   padding: 4px 2px; }
 .msg { max-width: 80ch; }
@@ -140,6 +145,7 @@ table.list td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical
   .chat { grid-template-columns: 1fr; }
   .chat-side { max-height: 160px; }
   .chat-settings { grid-template-columns: 1fr; }
+  .prompt-tools { flex-wrap: wrap; }
   .view { padding: 14px 16px; }
 }
 

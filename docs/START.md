@@ -21,7 +21,7 @@ On a 16 GB Mac, keep to models of about 9B parameters at 4-bit. A 9B model takes
 
 | Page | What it is for |
 |---|---|
-| Chat | Talk to any local model. Pick a model, a system prompt (or a saved one), thinking on or off. Conversations are saved; you can switch model mid-chat and each answer keeps its model and speed. |
+| Chat | Talk to any local model. Pick a model, a system prompt (load a saved one, or Save as prompt to keep yours), thinking on or off. Conversations are saved; you can switch model mid-chat and each answer keeps its model and speed. |
 | Compare | One prompt to several models in turn, answers side by side; Copy all gives a Markdown digest. Every prompt in Chat has Compare and Copy. |
 | Bench | One coding task to several models in turn, answers side by side, tests run on each answer. |
 | Tools | A form for each tool plug-in, built from its manifest. Results play or show in place. |
@@ -36,7 +36,7 @@ On a 16 GB Mac, keep to models of about 9B parameters at 4-bit. A 9B model takes
 Copy `forge.example.json` to `forge.json` and change only what differs. Keys:
 
 - `host`, `port`: bind address. Keep `127.0.0.1` on a laptop.
-- `data_dir`: conversations, outputs, jobs, audit log, key hashes.
+- `data_dir`: conversations, outputs, jobs, audit log, key hashes, your saved prompts.
 - `ui_owner_on_localhost`: the local browser is the owner. Set `false` on any shared or remote install.
 - `ollama_url`: where Ollama listens.
 - `mlx_models`: MLX repos offered in the model list.

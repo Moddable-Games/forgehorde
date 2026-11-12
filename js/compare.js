@@ -4,16 +4,18 @@
 // Markdown digest.
 import { el, get, stream } from "./api.js";
 import { absorb, bubble, copyButton } from "./message.js";
+import { promptTools } from "./prompts.js";
 
 let abort = null;
 
 export async function render(view) {
-  const models = await get("/api/models");
+  const [models, prompts] = await Promise.all([get("/api/models"), get("/api/prompts")]);
   const handed = takeHanded();
   const prompt = el("textarea", { rows: 4, placeholder: "Prompt" });
   prompt.value = handed.prompt || "";
   const system = el("textarea", { rows: 1, placeholder: "System prompt (optional): how the model behaves for the whole chat, e.g. its role, tone and rules" });
   system.value = handed.system || "";
+  const presets = promptTools(system, prompts);
   const think = el("select", { "aria-label": "Reasoning" },
     el("option", { value: "off" }, "Thinking off"), el("option", { value: "on" }, "Thinking on"), el("option", { value: "default" }, "Model default"));
   const picks = el("div.checks", {}, models.map((m) => el("label", {},
@@ -30,7 +32,7 @@ export async function render(view) {
     el("div", {}, el("h1", {}, "Compare"),
       el("p.lede", {}, "One prompt to each ticked model in turn, answers side by side. Nothing is saved; Copy all gives the prompt and every answer as one Markdown digest.")),
     el("div.field", {}, el("span.label", {}, "Prompt"), prompt),
-    el("div.field", {}, el("span.label", {}, "System prompt"), system),
+    el("div.field", {}, el("span.label", {}, "System prompt"), system, presets.tools, presets.form),
     picks,
     el("div.row", {}, think, run, stop, copyAll),
     grid);

@@ -2,6 +2,7 @@
 // the model can be switched mid-conversation (each answer keeps its model).
 import { el, get, stream } from "./api.js";
 import { absorb, bubble } from "./message.js";
+import { promptTools } from "./prompts.js";
 
 let state = { convo: null, models: [], prompts: [], busy: false, abort: null };
 
@@ -18,11 +19,7 @@ export async function render(view, [cid]) {
 
   const system = el("textarea", { id: "system", rows: 1, placeholder: "System prompt (optional): how the model behaves for the whole chat, e.g. its role, tone and rules" });
   system.value = state.convo?.system || "";
-  const presets = el("select", { "aria-label": "Saved system prompts", title: "Fills the system prompt box; sends nothing", onchange: (e) => {
-    const p = prompts.find((x) => x.id === e.target.value);
-    if (p) system.value = p.text;
-    e.target.value = "";
-  } }, el("option", { value: "" }, "Load a system prompt…"), prompts.map((p) => el("option", { value: p.id }, p.name)));
+  const presets = promptTools(system, prompts);
   const think = el("select", { id: "think", "aria-label": "Reasoning" },
     el("option", { value: "off" }, "Thinking off"), el("option", { value: "on" }, "Thinking on"), el("option", { value: "default" }, "Model default"));
 
@@ -45,7 +42,8 @@ export async function render(view, [cid]) {
       c.title, el("small", {}, `${c.model.replace(/^ollama:/, "")} · ${c.messages} messages`))) : el("p.empty", {}, "Nothing saved yet."));
 
   view.append(el("div.chat", {}, side, el("section.chat-main", {},
-    el("div.chat-settings", {}, system, presets, modelSelect, think),
+    el("div.chat-settings", {}, system, presets.tools, modelSelect, think),
+    presets.form,
     messages,
     el("div.composer", {}, input, el("div.row", {}, sendButton, stopButton)))));
 

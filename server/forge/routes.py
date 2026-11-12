@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from . import audit, backends, bench, conversations, events, jobs, keys, tools
 from .auth import Caller, caller, scoped
-from .config import CATALOG, VERSION
+from .config import CATALOG, DATA, VERSION
 
 api = APIRouter(prefix="/api")
 
@@ -128,11 +128,44 @@ def conversation_delete(cid: str, c: Caller = Depends(scoped("chat"))):
     return {"deleted": cid}
 
 
+MY_PROMPTS = DATA / "prompts.json"
+
+
+def _read(path):
+    return json.loads(path.read_text()) if path.exists() else []
+
+
 @api.get("/prompts")
 def prompts(c: Caller = Depends(scoped("chat"))):
-    """Saved system prompts (catalog/prompts.json)."""
-    path = CATALOG / "prompts.json"
-    return json.loads(path.read_text()) if path.exists() else []
+    """Saved system prompts: the shipped ones (catalog/prompts.json), then
+    the ones saved here (data/prompts.json, marked mine)."""
+    return _read(CATALOG / "prompts.json") + [dict(p, mine=True) for p in _read(MY_PROMPTS)]
+
+
+class PromptIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    text: str = Field(min_length=1, max_length=20000)
+
+
+@api.post("/prompts")
+def prompt_save(body: PromptIn, c: Caller = Depends(scoped("chat"))):
+    """Save a system prompt. Saving under a name already used replaces it."""
+    name = body.name.strip()
+    mine = [p for p in _read(MY_PROMPTS) if p["name"] != name]
+    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40] or "prompt"
+    entry = {"id": f"mine-{slug}-{int(time.time())}", "name": name, "text": body.text}
+    MY_PROMPTS.write_text(json.dumps(mine + [entry], indent=1))
+    return dict(entry, mine=True)
+
+
+@api.delete("/prompts/{pid}")
+def prompt_delete(pid: str, c: Caller = Depends(scoped("chat"))):
+    """Delete a saved prompt (only ones saved here; shipped ones stay)."""
+    mine = _read(MY_PROMPTS)
+    if not any(p["id"] == pid for p in mine):
+        raise HTTPException(404, "No saved prompt with that id (shipped prompts cannot be deleted)")
+    MY_PROMPTS.write_text(json.dumps([p for p in mine if p["id"] != pid], indent=1))
+    return {"deleted": pid}
 
 
 # ---- tools and jobs -----------------------------------------------------------

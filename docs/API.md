@@ -21,7 +21,7 @@ Scopes:
 
 | Scope | Allows |
 |---|---|
-| `chat` | list models, chat, edit and delete conversations, saved prompts |
+| `chat` | list models, chat, edit and delete conversations, read and save prompts |
 | `run-tools` | start tool jobs and bench runs, delete finished jobs |
 | `read-outputs` | jobs, output files, conversations, bench runs |
 | `admin` | make and revoke keys, read the audit log |
@@ -40,7 +40,9 @@ No key: 401. Missing scope: 403 with the scope named. Every call, allowed or not
 | `GET /api/conversations/{id}` | read-outputs | one conversation with every message |
 | `PATCH /api/conversations/{id}` | chat | `{title?, system?}` |
 | `DELETE /api/conversations/{id}` | chat | delete |
-| `GET /api/prompts` | chat | saved system prompts |
+| `GET /api/prompts` | chat | saved system prompts: shipped ones, then yours (`mine: true`) |
+| `POST /api/prompts` | chat | `{name, text}` -> save a system prompt (same name replaces it) |
+| `DELETE /api/prompts/{id}` | chat | delete one of yours (shipped prompts stay: 404) |
 | `GET /api/tools` | any | tool manifests (inputs, choices, outputs, licence) |
 | `POST /api/tools/{id}/run` | run-tools | `{inputs: {...}}` -> the queued job |
 | `GET /api/jobs` | read-outputs | latest jobs |
