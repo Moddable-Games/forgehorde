@@ -1,0 +1,10 @@
+{
+ "id": "whole-tiles",
+ "title": "Art on whole tiles",
+ "language": "python",
+ "entry": "whole_tiles",
+ "notes": "prepare-transparent.py and normalise.mjs put every piece on a canvas of whole 48 px tiles, standing on its foot.",
+ "prompt": "Every object in our game sits on a canvas made of whole 48 px tiles. Write a Python function whole_tiles(width, height, tile=48) that returns (canvas_width, canvas_height, offset_x, offset_y): the canvas is the object's size rounded up to whole tiles (at least one tile each way), the object is centred horizontally (offset_x rounded down when the spare width is odd) and stands on the bottom edge (offset_y = canvas_height - height). Raise ValueError for a non-positive width, height or tile.",
+ "tests": "assert whole_tiles(48, 48) == (48, 48, 0, 0)\nassert whole_tiles(100, 50) == (144, 96, 22, 46)\nassert whole_tiles(97, 10) == (144, 48, 23, 38)\nassert whole_tiles(1, 1) == (48, 48, 23, 47)\nassert whole_tiles(64, 64, tile=32) == (64, 64, 0, 0)\nassert whole_tiles(65, 33, tile=32) == (96, 64, 15, 31)\nfor bad in [(0, 5), (5, -1), (5, 5, 0)]:\n    try:\n        whole_tiles(*bad)\n    except ValueError:\n        pass\n    else:\n        raise AssertionError(bad)\n",
+ "reference": "def whole_tiles(width, height, tile=48):\n    if width <= 0 or height <= 0 or tile <= 0:\n        raise ValueError((width, height, tile))\n    cw = -(-width // tile) * tile\n    ch = -(-height // tile) * tile\n    return (cw, ch, (cw - width) // 2, ch - height)\n"
+}

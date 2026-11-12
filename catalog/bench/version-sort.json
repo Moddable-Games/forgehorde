@@ -1,0 +1,10 @@
+{
+ "id": "version-sort",
+ "title": "Sorting versions",
+ "language": "python",
+ "entry": "sort_versions",
+ "notes": "Picking the latest release of a model or package: numeric, not alphabetical, with pre-releases first.",
+ "prompt": "Write a Python function sort_versions(versions) that returns a new list sorted from oldest to newest. A version is 'MAJOR.MINOR.PATCH' with an optional leading 'v' and an optional pre-release suffix after a hyphen ('1.2.0-beta.2'). Compare the numbers numerically; a pre-release comes before the same version without one; two pre-releases compare by their dot-separated parts, numeric parts numerically and before text parts, text parts alphabetically, and a shorter list of parts first when all shared parts are equal. Keep each string exactly as given. Raise ValueError for anything else.",
+ "tests": "vs = [\"1.10.0\", \"v1.2.0\", \"1.2.0-beta.2\", \"1.2.0-beta.10\", \"1.2.0-alpha\", \"0.9.9\", \"1.2.0-beta\", \"1.2.0-rc.1\", \"1.9.0\"]\nassert sort_versions(vs) == [\"0.9.9\", \"1.2.0-alpha\", \"1.2.0-beta\", \"1.2.0-beta.2\", \"1.2.0-beta.10\", \"1.2.0-rc.1\", \"v1.2.0\", \"1.9.0\", \"1.10.0\"], sort_versions(vs)\nassert sort_versions([\"1.0.0-1\", \"1.0.0-a\", \"1.0.0-2\"]) == [\"1.0.0-1\", \"1.0.0-2\", \"1.0.0-a\"]\nassert sort_versions([]) == []\nfor bad in [\"1.0\", \"latest\", \"1.0.0-\", \"1.0.x\"]:\n    try:\n        sort_versions([\"1.0.0\", bad])\n    except ValueError:\n        pass\n    else:\n        raise AssertionError(bad)\n",
+ "reference": "import re\n\ndef _key(v):\n    m = re.fullmatch(r\"v?(\\d+)\\.(\\d+)\\.(\\d+)(?:-([0-9A-Za-z]+(?:\\.[0-9A-Za-z]+)*))?\", v)\n    if not m:\n        raise ValueError(v)\n    nums = tuple(int(x) for x in m.group(1, 2, 3))\n    if m.group(4) is None:\n        return nums + (1, ())\n    parts = tuple((0, int(p), \"\") if p.isdigit() else (1, 0, p) for p in m.group(4).split(\".\"))\n    return nums + (0, parts)\n\ndef sort_versions(versions):\n    return sorted(versions, key=_key)\n"
+}

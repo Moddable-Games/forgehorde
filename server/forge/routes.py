@@ -243,7 +243,7 @@ def job_delete(job_id: str, c: Caller = Depends(scoped("run-tools"))):
 
 @api.get("/bench/tasks")
 def bench_tasks(c: Caller = Depends(caller)):
-    return bench.tasks()
+    return bench.public()
 
 
 class BenchRun(BaseModel):
@@ -264,6 +264,12 @@ def bench_run(body: BenchRun, c: Caller = Depends(scoped("run-tools"))):
 @api.get("/bench/runs")
 def bench_runs(c: Caller = Depends(scoped("read-outputs"))):
     return bench.runs()
+
+
+@api.get("/bench/suites")
+def bench_suites(c: Caller = Depends(scoped("read-outputs"))):
+    """Runs of every task: a scoreboard per model (tests passed, speed, time)."""
+    return bench.suites()
 
 
 @api.get("/bench/runs/{run_id}")

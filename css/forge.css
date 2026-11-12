@@ -338,3 +338,9 @@ input[type="file"]::file-selector-button { font: inherit; font-size: var(--fs-s)
   padding: 5px 12px; border-radius: var(--radius-s); border: 1px solid var(--line-strong); background: var(--panel-2);
   color: var(--text); cursor: pointer; }
 input[type="file"]::file-selector-button:hover { border-color: var(--accent); }
+
+/* ---- bench scoreboard ---- */
+.score { display: block; width: 140px; height: 8px; border-radius: 4px; background: var(--field);
+  border: 1px solid var(--line); overflow: hidden; margin-top: 6px; }
+.score i { display: block; height: 100%; background: var(--ok); }
+table.board td { vertical-align: middle; }

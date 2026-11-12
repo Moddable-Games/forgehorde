@@ -21,6 +21,15 @@ def split(model_id):
     return BACKENDS[backend], name
 
 
+async def release(model_id):
+    """Free a model's memory now (between bench models, so two never share the machine)."""
+    backend, name = split(model_id)
+    if hasattr(backend, "unload_model"):
+        await backend.unload_model(name)
+    elif hasattr(backend, "unload"):
+        await backend.unload(name)
+
+
 async def chat(model_id, messages, options=None, think=None):
     backend, name = split(model_id)
     async for piece in backend.chat(name, messages, options, think):

@@ -52,7 +52,8 @@ No key: 401. Missing scope: 403 with the scope named. Every call, allowed or not
 | `GET /api/outputs/{job}/{file}` | read-outputs | a job's file |
 | `DELETE /api/jobs/{id}` | run-tools | delete a finished job and its files |
 | `GET /api/bench/tasks` | any | coding tasks with prompts and tests |
-| `POST /api/bench/run` | run-tools | `{task, models: [...], run_tests: true, think: false}` -> job |
+| `POST /api/bench/run` | run-tools | `{task, models: [...], run_tests: true, think: false}` -> job; `task: "all"` runs every task and the job's result is a scoreboard |
+| `GET /api/bench/suites` | read-outputs | every-task runs: per model, tests passed, tok/s, time, failed tasks |
 | `GET /api/bench/runs` | read-outputs | past runs, summarised |
 | `GET /api/bench/runs/{id}` | read-outputs | a run with every answer and test output |
 | `GET /api/research` | any | research cards |

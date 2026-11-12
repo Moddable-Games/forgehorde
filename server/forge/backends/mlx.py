@@ -24,6 +24,11 @@ _idle = {"timer": None}
 KEEP_ALIVE = SETTINGS.get("mlx_keep_alive_s", 300)   # like Ollama: drop the model after 5 idle minutes
 
 
+async def unload_model(repo=None):
+    """Backend interface: release the held model now."""
+    unload()
+
+
 def unload():
     """Release the held model (runs on the MLX thread so it never races a generation)."""
     def drop():

@@ -1,0 +1,10 @@
+{
+ "id": "route-step",
+ "title": "Car route steps",
+ "language": "python",
+ "entry": "route_moves",
+ "notes": "How cars.mjs turns a road length into Studio move steps: a step is floor(32 / speed) * speed px.",
+ "prompt": "In our game a moving event advances in steps of floor(32 / speed) * speed pixels, and only these speeds exist: 0.2, 0.5, 1, 3, 5, 7, 10. Write a Python function route_moves(distance_px, speed) that returns a tuple (steps, step_px): step_px is the step size for that speed (a float rounded to 6 decimal places), steps is the smallest whole number of steps that covers distance_px (0 for a distance of 0). Raise ValueError for a speed not in the list or a negative distance.",
+ "tests": "assert route_moves(320, 1) == (10, 32.0)\nassert route_moves(300, 3) == (10, 30.0)\nassert route_moves(301, 3) == (11, 30.0)\nassert route_moves(100, 7) == (4, 28.0)\nassert route_moves(64, 0.2) == (2, 32.0)\nassert route_moves(0, 10) == (0, 30.0)\ns, px = route_moves(95, 0.5)\nassert (s, px) == (3, 32.0)\nfor bad in [(10, 2), (10, 0), (-1, 1)]:\n    try:\n        route_moves(*bad)\n    except ValueError:\n        pass\n    else:\n        raise AssertionError(bad)\n",
+ "reference": "import math\n\nSPEEDS = (0.2, 0.5, 1, 3, 5, 7, 10)\n\ndef route_moves(distance_px, speed):\n    if speed not in SPEEDS or distance_px < 0:\n        raise ValueError((distance_px, speed))\n    step = round(math.floor(32 / speed) * speed, 6)\n    return (math.ceil(round(distance_px / step, 9)), step)\n"
+}

@@ -15,7 +15,7 @@
    "steps": [
     {"text": "Ollama chat: Qwen3.5 9B (general), Qwen2.5-Coder 7B and MiMo-V2.6 9B (coding)", "status": "done"},
     {"text": "MLX chat beside Ollama on the same model (Qwen3.5 9B 4-bit) to compare speed and memory", "status": "done", "result": "2026-11-12, same prompts, thinking off: MLX 33.6 tok/s against Ollama 25.8 (about 30% faster), first token 0.37 s against 0.8 s warm, peak machine memory 14.2 GB against 16.1 GB, and Ollama pushed 4.5 GB into swap where MLX added none. MLX is the faster way to run a model Forge holds itself."},
-    {"text": "Coding bench: four tasks with tests, side by side; grow it to 20 tasks from our own repos (walk-grid, bump.sh, autotiles, the job pipeline)", "status": "now"},
+    {"text": "Coding bench: 20 tasks with tests, side by side, from our own repos (walk-grid, bump.sh, autotiles, cars, building-fx, the job pipeline, docs rules), each with a reference solution checked by bin/bench-check.py; \"Every task\" runs a suite with a scoreboard", "status": "done"},
     {"text": "Agentic coding test: an open model driving an editor loop on a throwaway branch (open coding assistants such as Aider, OpenHands or Continue, picked after a licence check)", "status": "next"},
     {"text": "Repo question answering: index a project (rpgjs, moddable) and ask a local model about it with retrieval", "status": "later"},
     {"text": "Bigger models on a remote GPU box (Qwen3.5 27B, 35B-A3B) behind the same API", "status": "later"}

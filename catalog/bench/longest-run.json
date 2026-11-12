@@ -1,0 +1,10 @@
+{
+ "id": "longest-run",
+ "title": "Longest clear walk",
+ "language": "python",
+ "entry": "longest_run",
+ "notes": "walk-auto.py gives each walking NPC the longest clear straight run near where it stands.",
+ "prompt": "Write a Python function longest_run(grid, start) where grid is a list of equal-length strings ('.' open, '#' blocked) and start is a (row, col) tuple on an open cell. Return (direction, steps): the direction among 'up', 'down', 'left', 'right' in which the character can walk furthest in a straight line from start without entering a blocked cell or leaving the grid, and how many steps that is. On a tie prefer the earlier direction in the order up, down, left, right. If every direction is 0 steps, return ('up', 0). Raise ValueError if start is outside the grid or blocked.",
+ "tests": "g = [\n    \"#..#..\",\n    \"#..#..\",\n    \"......\",\n    \"#..#..\",\n]\nassert longest_run(g, (2, 1)) == (\"right\", 4)\nassert longest_run(g, (0, 1)) == (\"down\", 3)\nassert longest_run(g, (3, 1)) == (\"up\", 3)\nassert longest_run([\"#.#\", \"###\"], (0, 1)) == (\"up\", 0)\nassert longest_run([\"...\", \"...\", \"...\"], (1, 1)) == (\"up\", 1)\nfor bad in [(0, 0), (9, 9), (-1, 0)]:\n    try:\n        longest_run(g, bad)\n    except ValueError:\n        pass\n    else:\n        raise AssertionError(bad)\n",
+ "reference": "MOVES = [(\"up\", -1, 0), (\"down\", 1, 0), (\"left\", 0, -1), (\"right\", 0, 1)]\n\ndef longest_run(grid, start):\n    rows, cols = len(grid), len(grid[0]) if grid else 0\n    r0, c0 = start\n    if not (0 <= r0 < rows and 0 <= c0 < cols) or grid[r0][c0] != \".\":\n        raise ValueError(start)\n    best = (\"up\", 0)\n    for name, dr, dc in MOVES:\n        r, c, n = r0 + dr, c0 + dc, 0\n        while 0 <= r < rows and 0 <= c < cols and grid[r][c] == \".\":\n            n += 1\n            r, c = r + dr, c + dc\n        if n > best[1]:\n            best = (name, n)\n    return best\n"
+}

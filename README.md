@@ -19,7 +19,7 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 
 - **Compare** one prompt across several models, side by side.
 - **Chat** with any Ollama or MLX model: system prompts (and saved ones), thinking on or off, saved conversations, model switching mid-chat, tokens per second on every answer.
-- **Coding bench**: one task to several models in turn, answers side by side, the task's tests run on each answer.
+- **Coding bench**: 20 tasks from our own tools; one task or all of them to several models in turn, answers side by side, the task's tests run on each answer, and a scoreboard per suite.
 - **Tools** as plug-ins (`tools/<id>/tool.json` + `run.py`), each in the Python environment that already has its model. Kokoro voices with radio, PA, vocoder and other treatments; SAM 2.1 cut-outs from clicks on an image; Stable Audio Open ambience loops checked by CLAP.
 - **Jobs**: one heavy job at a time, so models never fight over memory.
 - **Research cards** for repos and datasets under consideration (licence, what it does, fit, effort) and a **roadmap**.
@@ -47,6 +47,7 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 ## Changelog
 
 #### 2026-11-12
+- Coding bench grows to 20 tasks drawn from our own tools, each with a reference solution that must pass its tests (`bin/bench-check.py`); "Every task" runs a suite and keeps a scoreboard per model; models are released between bench models so two never share the machine
 - Ambience beds tool: Stable Audio Open makes a seamless loop from a description, CLAP scores it against other everyday sounds; each tool shows what its last run cost in time and memory
 - Image inputs for tools (upload in the form, by API or MCP, or another job's output) and click points on the image; SAM cut-out as the first image tool (transparent PNG, mask, check image)
 - Redesign across every page: a live memory gauge in the header (held models as segments, hotter near full), three distinct surfaces (page, panels, inset fields), self-hosted Instrument Sans, sentence-case labels; Chat gets a model toolbar and a fold-away system prompt, Tools a form beside the tool's details, Jobs status-striped rows, the roadmap a status column with counts, Docs a side index

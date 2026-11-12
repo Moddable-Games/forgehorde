@@ -1,0 +1,10 @@
+{
+ "id": "ndjson-reader",
+ "title": "Streaming NDJSON",
+ "language": "python",
+ "entry": "NdjsonReader",
+ "notes": "How Forge reads a chat stream: one JSON object per line, arriving in arbitrary chunks.",
+ "prompt": "Write a Python class NdjsonReader for newline-delimited JSON arriving in chunks of text that can split anywhere, even inside a line. feed(chunk) returns a list of the objects completed by that chunk (in order), keeping any unfinished line for later. Blank or whitespace-only lines are skipped. Lines may end in '\\r\\n'. close() returns the last object if text without a final newline is left over (or None if nothing is), and raises ValueError if that text is not valid JSON. feed also raises ValueError on a complete line that is not valid JSON.",
+ "tests": "r = NdjsonReader()\nassert r.feed('{\"a\": 1}\\n{\"b\"') == [{\"a\": 1}]\nassert r.feed(': 2}\\r\\n\\n  \\n{\"c\": [1,') == [{\"b\": 2}]\nassert r.feed('2]}') == []\nassert r.close() == {\"c\": [1, 2]}\nr = NdjsonReader()\nassert r.feed('{\"x\": \"y\"}\\n') == [{\"x\": \"y\"}]\nassert r.close() is None\nr = NdjsonReader()\ntry:\n    r.feed('not json\\n')\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError(\"bad line\")\nr = NdjsonReader()\nr.feed('{\"half\": ')\ntry:\n    r.close()\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError(\"bad tail\")\n",
+ "reference": "import json\n\nclass NdjsonReader:\n    def __init__(self):\n        self.buf = \"\"\n\n    def feed(self, chunk):\n        self.buf += chunk\n        *lines, self.buf = self.buf.split(\"\\n\")\n        out = []\n        for line in lines:\n            if line.strip():\n                try:\n                    out.append(json.loads(line))\n                except json.JSONDecodeError as e:\n                    raise ValueError(str(e))\n        return out\n\n    def close(self):\n        tail, self.buf = self.buf, \"\"\n        if not tail.strip():\n            return None\n        try:\n            return json.loads(tail)\n        except json.JSONDecodeError as e:\n            raise ValueError(str(e))\n"
+}

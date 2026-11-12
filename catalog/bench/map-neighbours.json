@@ -1,0 +1,10 @@
+{
+ "id": "map-neighbours",
+ "title": "Neighbouring maps",
+ "language": "python",
+ "entry": "neighbour",
+ "notes": "link-city.mjs joins the nine street maps 3 x 3 with walk-through edge pads.",
+ "prompt": "Our city is a grid of maps: a list of rows, each a list of map names or None for an empty slot. Write a Python function neighbour(grid, name, direction) returning the name of the map next to `name` in that direction ('north' is the row above, 'south' below, 'east' to the right, 'west' to the left), or None at the grid's edge or an empty slot. Raise ValueError if the name is not in the grid, appears more than once, or the direction is unknown. Rows may have different lengths; a missing cell counts as empty.",
+ "tests": "g = [[\"NW\", \"N\", \"NE\"], [\"W\", \"Centre\", \"E\"], [\"SW\", \"S\", None]]\nassert neighbour(g, \"Centre\", \"north\") == \"N\"\nassert neighbour(g, \"Centre\", \"south\") == \"S\"\nassert neighbour(g, \"Centre\", \"west\") == \"W\"\nassert neighbour(g, \"E\", \"east\") is None\nassert neighbour(g, \"E\", \"south\") is None\nassert neighbour(g, \"NW\", \"north\") is None\nassert neighbour(g, \"NW\", \"west\") is None\nassert neighbour([[\"A\", \"B\", \"C\"], [\"D\"]], \"B\", \"south\") is None\nassert neighbour([[\"A\", \"B\", \"C\"], [\"D\"]], \"A\", \"south\") == \"D\"\nfor args in [(g, \"Nowhere\", \"north\"), (g, \"Centre\", \"up\"), ([[\"A\", \"A\"]], \"A\", \"east\")]:\n    try:\n        neighbour(*args)\n    except ValueError:\n        pass\n    else:\n        raise AssertionError(args)\n",
+ "reference": "STEP = {\"north\": (-1, 0), \"south\": (1, 0), \"east\": (0, 1), \"west\": (0, -1)}\n\ndef neighbour(grid, name, direction):\n    if direction not in STEP:\n        raise ValueError(direction)\n    spots = [(r, c) for r, row in enumerate(grid) for c, v in enumerate(row) if v == name]\n    if len(spots) != 1:\n        raise ValueError(name)\n    r, c = spots[0]\n    dr, dc = STEP[direction]\n    r, c = r + dr, c + dc\n    if r < 0 or c < 0 or r >= len(grid) or c >= len(grid[r]):\n        return None\n    return grid[r][c]\n"
+}

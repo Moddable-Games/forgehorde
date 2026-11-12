@@ -1,0 +1,10 @@
+{
+ "id": "duplicate-names",
+ "title": "Duplicate character names",
+ "language": "python",
+ "entry": "duplicate_names",
+ "notes": "The roster naming rule (2026-10-22): a first name may repeat, but each repeat carries a family name or nickname.",
+ "prompt": "Our cast of game characters must never use the same whole name twice. Write a Python function duplicate_names(names) that returns the names used more than once, after normalising each name: remove accents (so 'Zoë' equals 'Zoe'), lower-case, drop full stops, collapse runs of spaces, and drop one leading title from: dr, mr, mrs, ms, miss, sir, officer, doctor, uncle, auntie. Return the normalised forms, each once, sorted alphabetically. Names that share only a first name ('Rhea' and 'Rhea Kim') are fine.",
+ "tests": "names = [\"Rhea\", \"Rhea Kim\", \"rhea\", \"Dr. Okafor\", \"Okafor\", \"Zoë  Lam\", \"Zoe Lam\", \"Uncle Lau\", \"Lau Wing\", \"Officer Diaz\", \"Mr Diaz\", \"Sir\"]\nassert duplicate_names(names) == [\"diaz\", \"okafor\", \"rhea\", \"zoe lam\"], duplicate_names(names)\nassert duplicate_names([]) == []\nassert duplicate_names([\"Ana\", \"Ana Silva\"]) == []\n",
+ "reference": "import unicodedata\n\nTITLES = {\"dr\", \"mr\", \"mrs\", \"ms\", \"miss\", \"sir\", \"officer\", \"doctor\", \"uncle\", \"auntie\"}\n\ndef _norm(name):\n    s = unicodedata.normalize(\"NFKD\", name)\n    s = \"\".join(ch for ch in s if not unicodedata.combining(ch)).lower().replace(\".\", \"\")\n    words = s.split()\n    if len(words) > 1 and words[0] in TITLES:\n        words = words[1:]\n    return \" \".join(words)\n\ndef duplicate_names(names):\n    seen, dupes = set(), set()\n    for n in names:\n        k = _norm(n)\n        (dupes if k in seen else seen).add(k)\n    return sorted(dupes)\n"
+}

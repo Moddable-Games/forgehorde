@@ -1,0 +1,10 @@
+{
+ "id": "loop-crossfade",
+ "title": "Seamless loop crossfade",
+ "language": "python",
+ "entry": "crossfade_loop",
+ "notes": "How the ambience beds loop: the model makes a few seconds extra and the tail is faded into the start.",
+ "prompt": "Write a Python function crossfade_loop(samples, body, fade) that makes a seamless loop from a list of floats. samples has at least body + fade values. Return a new list of length body: the first fade values are blended as samples[i] * r + samples[body + i] * (1 - r), where r rises linearly from 0.0 at i = 0 to 1.0 at i = fade - 1 (r = 1.0 when fade is 1); the rest are samples[i] unchanged. With fade = 0, return the first body samples. Raise ValueError if samples is too short or body or fade is negative. Do not change the input list.",
+ "tests": "import math\ns = [float(i) for i in range(10)]\nout = crossfade_loop(s, 6, 3)\nwant = [0 * 0.0 + 6 * 1.0, 1 * 0.5 + 7 * 0.5, 2 * 1.0 + 8 * 0.0, 3.0, 4.0, 5.0]\nassert len(out) == 6 and all(math.isclose(a, b) for a, b in zip(out, want)), out\nassert s == [float(i) for i in range(10)]\nassert crossfade_loop(s, 4, 0) == [0.0, 1.0, 2.0, 3.0]\nassert crossfade_loop([1.0, 2.0], 1, 1) == [1.0]\ntry:\n    crossfade_loop(s, 8, 3)\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError(\"short\")\n",
+ "reference": "def crossfade_loop(samples, body, fade):\n    if body < 0 or fade < 0 or len(samples) < body + fade:\n        raise ValueError((len(samples), body, fade))\n    out = list(samples[:body])\n    for i in range(fade):\n        r = 1.0 if fade == 1 else i / (fade - 1)\n        out[i] = samples[i] * r + samples[body + i] * (1 - r)\n    return out\n"
+}

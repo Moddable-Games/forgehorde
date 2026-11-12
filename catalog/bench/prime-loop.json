@@ -1,0 +1,10 @@
+{
+ "id": "prime-loop",
+ "title": "Prime loop length",
+ "language": "python",
+ "entry": "flicker_frames",
+ "notes": "building-fx.py gives each neon flicker a prime number of frames so neighbouring signs never fall into step.",
+ "prompt": "Neon signs in our game flicker on loops whose frame count is a prime number, so that two signs never repeat in step. Write a Python function flicker_frames(min_seconds, max_seconds, frame_ms) that returns the smallest prime number of frames n such that the loop length n * frame_ms / 1000 lies between min_seconds and max_seconds inclusive, or None if no prime fits. Raise ValueError if min_seconds > max_seconds or frame_ms is not positive.",
+ "tests": "assert flicker_frames(2.5, 5, 100) == 29\nassert flicker_frames(2.5, 5, 120) == 23\nassert flicker_frames(0.1, 0.15, 100) is None\nassert flicker_frames(0.2, 0.2, 100) == 2\nassert flicker_frames(3.6, 3.9, 100) == 37\nassert flicker_frames(2.4, 2.5, 100) is None\nfor bad in [(5, 2.5, 100), (1, 2, 0)]:\n    try:\n        flicker_frames(*bad)\n    except ValueError:\n        pass\n    else:\n        raise AssertionError(bad)\n",
+ "reference": "import math\n\ndef _prime(n):\n    return n > 1 and all(n % d for d in range(2, int(n ** 0.5) + 1))\n\ndef flicker_frames(min_seconds, max_seconds, frame_ms):\n    if min_seconds > max_seconds or frame_ms <= 0:\n        raise ValueError((min_seconds, max_seconds, frame_ms))\n    lo = math.ceil(round(min_seconds * 1000 / frame_ms, 9))\n    hi = math.floor(round(max_seconds * 1000 / frame_ms, 9))\n    for n in range(max(lo, 2), hi + 1):\n        if _prime(n):\n            return n\n    return None\n"
+}

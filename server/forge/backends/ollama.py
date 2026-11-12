@@ -67,6 +67,15 @@ class _ForcedThinking:
         return [{"replace": {"content": (self.thought + self.held).replace("<think>", ""), "thinking": ""}}]
 
 
+async def unload(model):
+    """Release a model now instead of after Ollama's 5 idle minutes."""
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            await client.post(f"{SETTINGS['ollama_url']}/api/generate", json={"model": model, "keep_alive": 0})
+    except httpx.HTTPError:
+        pass
+
+
 async def chat(model, messages, options=None, think=None):
     """Yields {"delta": text} and {"thinking": text} pieces, then one {"done": stats}.
     A {"replace": {...}} piece, rare, resets the whole answer (see _ForcedThinking)."""

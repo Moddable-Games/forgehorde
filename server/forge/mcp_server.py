@@ -145,13 +145,14 @@ async def list_conversations() -> list[dict]:
 @_logged("bench_tasks", "read-outputs")
 async def bench_tasks() -> list[dict]:
     """Coding bench tasks (prompt and tests) that run_bench can give to several models."""
-    return bench.tasks()
+    return bench.public()
 
 
 @server.tool()
 @_logged("run_bench", "run-tools")
 async def run_bench(task: str, models: list[str], run_tests: bool = True) -> dict:
-    """Queue a coding bench run: the task to each model in turn, then its tests on each answer."""
+    """Queue a coding bench run: the task to each model in turn, then its tests on each answer. task "all" runs
+    every task and returns a scoreboard (passed, tok/s, time per model) in the job's result."""
     return bench.submit(task, models, current.get().name, run_tests)
 
 

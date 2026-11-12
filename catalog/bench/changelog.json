@@ -1,0 +1,10 @@
+{
+ "id": "changelog",
+ "title": "Changelog by date",
+ "language": "python",
+ "entry": "changelog",
+ "notes": "The README changelog format every project uses: date headings, newest first, bullets.",
+ "prompt": "Write a Python function changelog(entries) where entries is a list of (date, text) tuples, date as 'YYYY-MM-DD'. Return Markdown: one heading '#### YYYY-MM-DD' per date, newest date first; under it one '- text' bullet per entry in the order given, with surrounding whitespace stripped, empty texts skipped and exact duplicates within the same date kept only once. Separate date groups with one blank line; no trailing newline. A date whose entries are all empty gets no heading. Raise ValueError for a date not in YYYY-MM-DD form.",
+ "tests": "out = changelog([\n    (\"2026-11-10\", \"First thing\"),\n    (\"2026-11-12\", \" Newest \"),\n    (\"2026-11-10\", \"Second thing\"),\n    (\"2026-11-12\", \"Newest\"),\n    (\"2026-11-11\", \"   \"),\n    (\"2026-11-12\", \"Another\"),\n])\nassert out == \"#### 2026-11-12\\n- Newest\\n- Another\\n\\n#### 2026-11-10\\n- First thing\\n- Second thing\", repr(out)\nassert changelog([]) == \"\"\ntry:\n    changelog([(\"12/11/2026\", \"x\")])\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError(\"bad date\")\n",
+ "reference": "import re\n\ndef changelog(entries):\n    groups = {}\n    for date, text in entries:\n        if not re.fullmatch(r\"\\d{4}-\\d{2}-\\d{2}\", date):\n            raise ValueError(date)\n        text = text.strip()\n        items = groups.setdefault(date, [])\n        if text and text not in items:\n            items.append(text)\n    blocks = [f\"#### {d}\\n\" + \"\\n\".join(f\"- {t}\" for t in groups[d]) for d in sorted(groups, reverse=True) if groups[d]]\n    return \"\\n\\n\".join(blocks)\n"
+}

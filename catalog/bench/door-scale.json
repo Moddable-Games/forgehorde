@@ -1,0 +1,10 @@
+{
+ "id": "door-scale",
+ "title": "Building scale from door size",
+ "language": "python",
+ "entry": "choose_scale",
+ "notes": "The scale rule (2026-10-08): buildings at whole-number scales so doors are 80-96 px.",
+ "prompt": "Buildings in our game are drawn at whole-number scales so that their door ends up between 80 and 96 pixels tall (inclusive). Write a Python function choose_scale(door_px, lo=80, hi=96) that returns the smallest whole-number scale s >= 1 for which lo <= door_px * s <= hi, or None when no whole scale fits. door_px is the door height in the source art (an int or float). Raise ValueError when door_px is not positive.",
+ "tests": "assert choose_scale(44) == 2\nassert choose_scale(22) == 4\nassert choose_scale(16) == 5\nassert choose_scale(30) == 3\nassert choose_scale(96) == 1\nassert choose_scale(80) == 1\nassert choose_scale(50) is None\nassert choose_scale(100) is None\nassert choose_scale(20.5) == 4\nassert choose_scale(10, lo=40, hi=45) == 4\nfor bad in [0, -3]:\n    try:\n        choose_scale(bad)\n    except ValueError:\n        pass\n    else:\n        raise AssertionError(bad)\n",
+ "reference": "import math\n\ndef choose_scale(door_px, lo=80, hi=96):\n    if door_px <= 0:\n        raise ValueError(door_px)\n    s = max(1, math.ceil(lo / door_px))\n    return s if door_px * s <= hi else None\n"
+}
