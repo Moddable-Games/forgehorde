@@ -47,6 +47,8 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 ## Changelog
 
 #### 2026-11-12
+- Vision tool: a local Qwen2.5-VL 7B looks at an image (caption, check against its prompt, or a question) in about 18 s
+- Moddable evaluation, closed book: Qwen3 4B 11 of 50, Qwen2.5-Coder 7B 9, MiMo-V2.6 9B 8, Qwen3.5 9B 6; the baseline retrieval has to beat
 - Jobs page refreshes only the cards that changed: open details, scrolled reports and audio players are no longer reset every 3 seconds while a job runs
 - First voice check: 180 intros in 4 minutes, 16 flagged; names said wrong (Khepri heard as "can't bring", Amunet as "I'm a net") are the real finds; British spellings no longer count against a line
 - The Mac no longer idle-sleeps while a job runs (a sleep paused a bench model for half an hour); the display still sleeps and the lid still closes it
