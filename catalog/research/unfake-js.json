@@ -3,14 +3,14 @@
  "name": "unfake.js",
  "url": "https://github.com/jenissimo/unfake.js",
  "area": "pixel cleanup",
- "licence": "MIT",
+ "licence": "MIT (links imagequant, GPL-3.0-or-later)",
  "status": "idea",
  "what": "Turns AI-made 'pixel art' into real pixel art: detects the true pixel size (including fractional grids), downscales to 1x without new colours, snaps to the grid and quantises the palette (libimagequant in WASM). Also a raster-to-vector mode. Browser tool plus library; a Python port (unfake.py) exists.",
- "fit": 5,
- "fit_why": "The exact step our normaliser (normalise.mjs) does by hand for ChatGPT art; could replace or check it.",
+ "fit": 2,
+ "fit_why": "Built for upscaled pixel art with a hidden grid; our ChatGPT building art has none (measured), and our door contract sets the scale. Its palette step could still be compared.",
  "effort": 1,
  "effort_why": "A JS library and a browser tool; wrapping it as a Forge tool is a Node script.",
  "needs": "Node (or the Python port); no model, no key.",
  "next": "Wrap as a Forge tool (image in, cleaned 1x image out) and run it on art/noodle-bars and a ChatGPT building beside normalise.mjs.",
- "checked": "2026-11-12: licence read from the repository's LICENSE (GitHub API), README read"
+ "checked": "2026-11-12: licence read from the repository's LICENSE (GitHub API), README read; 2026-11-12: imagequant 4.4.1 licence read from crates.io; ChatGPT building sheets measured for a pixel grid (none found)"
 }

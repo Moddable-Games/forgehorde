@@ -16,7 +16,7 @@
     {"text": "Ollama chat: Qwen3.5 9B (general), Qwen2.5-Coder 7B and MiMo-V2.6 9B (coding)", "status": "done"},
     {"text": "MLX chat beside Ollama on the same model (Qwen3.5 9B 4-bit) to compare speed and memory", "status": "done", "result": "2026-11-12, same prompts, thinking off: MLX 33.6 tok/s against Ollama 25.8 (about 30% faster), first token 0.37 s against 0.8 s warm, peak machine memory 14.2 GB against 16.1 GB, and Ollama pushed 4.5 GB into swap where MLX added none. MLX is the faster way to run a model Forge holds itself."},
     {"text": "Coding bench: 20 tasks with tests, side by side, from our own repos (walk-grid, bump.sh, autotiles, cars, building-fx, the job pipeline, docs rules), each with a reference solution checked by bin/bench-check.py; \"Every task\" runs a suite with a scoreboard", "status": "done"},
-    {"text": "Agentic coding test: an open model driving an editor loop on a throwaway branch (open coding assistants such as Aider, OpenHands or Continue, picked after a licence check)", "status": "next"},
+    {"text": "Agentic coding test: an open model driving an editor loop on a throwaway branch (open coding assistants such as Aider, OpenHands or Continue, picked after a licence check)", "status": "next", "result": "Licence check, 2026-11-12: Aider Apache-2.0 (last release v0.86.0, August 2025), Continue Apache-2.0 (active), OpenHands MIT (now an Electron app plus Docker sandbox). Aider is the lightest fit: a terminal loop that talks to Ollama directly. Waiting for permission to install and run it on a throwaway branch."},
     {"text": "Repo question answering: index a project (rpgjs, moddable) and ask a local model about it with retrieval", "status": "later"},
     {"text": "Bigger models on a remote GPU box (Qwen3.5 27B, 35B-A3B) behind the same API", "status": "later"}
    ]},
@@ -41,7 +41,7 @@
    ]},
   {"title": "5. Sprite and map pipeline research", "why": "The repos on the Research page, tried one at a time, kept only if they beat what we have.",
    "steps": [
-    {"text": "unfake.js against normalise.mjs on the same ChatGPT art", "status": "next"},
+    {"text": "unfake.js against normalise.mjs on the same ChatGPT art", "status": "next", "result": "Paper check, 2026-11-12 (the run itself is waiting for permission to build outside code): the four ChatGPT noodle-bar sheets have no pixel grid to recover. A grid test (edge strength folded by period) gives a lift of about 7 on a true 5x grid and 1.66 on a blurred 4.5x one, matching on both axes; the ChatGPT sheets give 1.5-1.6 with x and y disagreeing. unfake's grid recovery, its main step, has nothing to lock onto, and our scale contract (door 88-96 px) sets the size anyway. What could still help: its dominant-colour downscale and libimagequant palette against our area-average and 96-colour palette. Licence: the repository is MIT but its core links the imagequant crate (GPL-3.0-or-later), so a build shipped with Forge would be GPL; fine to run locally. The npm package named unfake is someone else's."},
     {"text": "Pixelbolt effects against building-fx.py steam and neon", "status": "next"},
     {"text": "Agent Sprite Forge's local hibit finish on an existing NPC walk (no paid video)", "status": "later"},
     {"text": "WaveFunctionCollapse on a district char-grid plan, checked for walkability", "status": "later"},

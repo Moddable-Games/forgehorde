@@ -12,5 +12,5 @@
  "effort_why": "npx, Node 20+, nothing else; has its own MCP server, which Forge could list as a tool.",
  "needs": "Node 20+.",
  "next": "Make a steam puff and a neon spark recipe and compare with building-fx.py's own steam.",
- "checked": "2026-11-12: licence read from the repository's LICENSE (GitHub API), README read"
+ "checked": "2026-11-12: licence read from the repository's LICENSE (GitHub API), README read; licence rechecked 2026-11-12 (MIT, pushed that day)"
 }
