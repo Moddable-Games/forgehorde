@@ -5,10 +5,31 @@ import { render as md } from "./md.js";
 export async function render(view) {
   const list = el("div.job-list", {});
   view.append(pageHead("Jobs", "Tool runs, bench runs, evaluations and model downloads, newest first. Two lanes: one heavy job (a big model) and one light job (image checks, small models) run at a time; the rest wait in line. Each finished job records its memory peak."), list);
+  // Only cards whose job changed are rebuilt; the rest keep their DOM, so an open
+  // details section, a scrolled report or a playing audio player is left alone.
+  const shown = new Map();   // job id -> {sig, node}
   const draw = async () => {
     const jobs = await get("/api/jobs");
     const places = linePlaces(jobs);
-    list.replaceChildren(...(jobs.length ? jobs.map((j) => card(j, places[j.id])) : [el("p.empty", {}, "No jobs yet. Runs from the Tools and Bench pages appear here.")]));
+    if (!jobs.length) {
+      shown.clear();
+      list.replaceChildren(el("p.empty", {}, "No jobs yet. Runs from the Tools and Bench pages appear here."));
+      return false;
+    }
+    const nodes = jobs.map((j) => {
+      const sig = JSON.stringify([j.status, j.log.length, j.finished, j.error, places[j.id]]);
+      const was = shown.get(j.id);
+      if (was && was.sig === sig) return was.node;
+      const node = card(j, places[j.id]);
+      if (was) was.node.replaceWith(node);
+      shown.set(j.id, { sig, node });
+      return node;
+    });
+    const ids = new Set(jobs.map((j) => j.id));
+    for (const id of [...shown.keys()]) if (!ids.has(id)) shown.delete(id);
+    // Re-order only when the list itself changed (a new job, a deleted one).
+    const current = [...list.children];
+    if (current.length !== nodes.length || nodes.some((n, i) => current[i] !== n)) list.replaceChildren(...nodes);
     return jobs.some((j) => j.status === "running" || j.status === "queued");
   };
   let live = await draw();

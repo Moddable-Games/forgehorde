@@ -47,6 +47,7 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 ## Changelog
 
 #### 2026-11-12
+- Jobs page refreshes only the cards that changed: open details, scrolled reports and audio players are no longer reset every 3 seconds while a job runs
 - First voice check: 180 intros in 4 minutes, 16 flagged; names said wrong (Khepri heard as "can't bring", Amunet as "I'm a net") are the real finds; British spellings no longer count against a line
 - The Mac no longer idle-sleeps while a job runs (a sleep paused a bench model for half an hour); the display still sleeps and the lid still closes it
 - Bench scoreboard, 20 tasks with tests: Qwen3.5 9B 10 (Ollama 26 tok/s, MLX 33 tok/s), MiMo-V2.6 9B 8, Qwen2.5-Coder 7B 5, Qwen3 4B 1
