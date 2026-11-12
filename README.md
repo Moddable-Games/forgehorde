@@ -22,7 +22,7 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 - **Coding bench**: 20 tasks from our own tools; one task or all of them to several models in turn, answers side by side, the task's tests run on each answer, and a scoreboard per suite.
 - **Tools** as plug-ins (`tools/<id>/tool.json` + `run.py`), each in the Python environment that already has its model. Kokoro voices with radio, PA, vocoder and other treatments; SAM 2.1 cut-outs from clicks on an image; Stable Audio Open ambience loops checked by CLAP.
 - **Jobs**: one heavy job at a time, so models never fight over memory.
-- **Research cards** for repos and datasets under consideration (licence, what it does, fit, effort) and a **roadmap**.
+- **Research cards** for repos and datasets under consideration (licence, what it does, fit, effort), only ones that run fully on your own machine with no paid service, and a **roadmap**.
 - **REST API** (`/api`, live reference at `/api/docs`) and **MCP** (`/mcp`), both behind per-agent keys with scopes `chat`, `run-tools`, `read-outputs`, `admin`. Keys live in the macOS Keychain; Forge stores only hashes. Every call is logged.
 
 ## Docs
@@ -47,6 +47,7 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 ## Changelog
 
 #### 2026-11-12
+- Research cards keep only tools that run fully locally: the three that need a paid image, video or agent service are gone
 - Claude Code connects to Forge's MCP through a header helper that reads the agent's key from the Keychain at each connection; `forge-key new --quiet` makes a key without printing it
 - Coding bench grows to 20 tasks drawn from our own tools, each with a reference solution that must pass its tests (`bin/bench-check.py`); "Every task" runs a suite and keeps a scoreboard per model; models are released between bench models so two never share the machine
 - Ambience beds tool: Stable Audio Open makes a seamless loop from a description, CLAP scores it against other everyday sounds; each tool shows what its last run cost in time and memory

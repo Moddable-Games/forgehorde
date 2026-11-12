@@ -43,11 +43,9 @@
    "steps": [
     {"text": "unfake.js against normalise.mjs on the same ChatGPT art", "status": "next", "result": "Paper check, 2026-11-12 (the run itself is waiting for permission to build outside code): the four ChatGPT noodle-bar sheets have no pixel grid to recover. A grid test (edge strength folded by period) gives a lift of about 7 on a true 5x grid and 1.66 on a blurred 4.5x one, matching on both axes; the ChatGPT sheets give 1.5-1.6 with x and y disagreeing. unfake's grid recovery, its main step, has nothing to lock onto, and our scale contract (door 88-96 px) sets the size anyway. What could still help: its dominant-colour downscale and libimagequant palette against our area-average and 96-colour palette. Licence: the repository is MIT but its core links the imagequant crate (GPL-3.0-or-later), so a build shipped with Forge would be GPL; fine to run locally. The npm package named unfake is someone else's."},
     {"text": "Pixelbolt effects against building-fx.py steam and neon", "status": "next"},
-    {"text": "Agent Sprite Forge's local hibit finish on an existing NPC walk (no paid video)", "status": "later"},
     {"text": "WaveFunctionCollapse on a district char-grid plan, checked for walkability", "status": "later"},
     {"text": "Atelier for agent pixel touch-ups over MCP", "status": "later"},
-    {"text": "pixelmon with our cached SDXL weights", "status": "later"},
-    {"text": "Procedura (Linux only for now) once a server exists", "status": "idea"}
+    {"text": "pixelmon with our cached SDXL weights", "status": "later"}
    ]},
   {"title": "6. Beyond this laptop", "why": "Forge should install elsewhere unchanged; only settings differ.",
    "steps": [
