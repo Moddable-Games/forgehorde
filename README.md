@@ -47,6 +47,7 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 ## Changelog
 
 #### 2026-11-12
+- unfake.js trial (sandboxed): its grid detection does not suit ChatGPT building art, but its dominant-colour downscale keeps neon sharper than our area-average; comparison image in `docs/trials/`
 - Research cards keep only tools that run fully locally: the three that need a paid image, video or agent service are gone
 - Claude Code connects to Forge's MCP through a header helper that reads the agent's key from the Keychain at each connection; `forge-key new --quiet` makes a key without printing it
 - Coding bench grows to 20 tasks drawn from our own tools, each with a reference solution that must pass its tests (`bin/bench-check.py`); "Every task" runs a suite and keeps a scoreboard per model; models are released between bench models so two never share the machine
