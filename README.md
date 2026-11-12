@@ -47,6 +47,11 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 ## Changelog
 
 #### 2026-11-12
+- Evals page: quality against time per mode (right answers against time for the set, tokens read and written on hover), token counts recorded per answer
+- Eval scoring accepts an answer's key terms in any order (a number must stand by the word it counts); Baristasaurus answer corrected to "up to 2" from the rulebook
+- Aider trial: fixed a two-bug function through the /v1 endpoint on qwen3.5:9b, tests passing after its own retry
+- Word and meaning search: a local embedding model (Qwen3-Embedding 0.6B) ranks corpus passages beside the word search, the two merged; a third eval mode, and a button to build the index
+- Engine-issues evaluation: 40 closed moddable-engine issues, each answered by the files its fix changed (from the commits citing it); issues that name their own files, sweep more than six files or touch since-moved files are left out
 - OpenAI-compatible endpoint at /v1 (chat completions with streaming, models) behind the same keys, so Aider, Continue, Codex and Open WebUI can use the local models; reasoning is sent apart from the answer
 - AGENTS.md and llms.txt for agents, served at /AGENTS.md and /llms.txt
 - Provenance file beside every tool output (tool, model, licence, inputs, job); bin/forge-copy copies an output into a project with it

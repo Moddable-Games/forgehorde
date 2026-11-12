@@ -1,0 +1,17 @@
+{
+ "id": "aider",
+ "name": "Aider",
+ "url": "https://github.com/Aider-AI/aider",
+ "area": "agentic coding",
+ "licence": "Apache 2.0 (aider-chat 0.86.2, from the package metadata)",
+ "status": "adopted",
+ "what": "A terminal coding agent that edits files in a git repository, commits each change and can run a test command after every edit, feeding failures back to the model. Talks to any OpenAI-compatible endpoint.",
+ "fit": 4,
+ "fit_why": "Driving qwen3.5:9b through ForgeHorde's /v1 endpoint, it fixed a two-bug whole_tiles function on a throwaway branch: one edit, the test run failed, a second edit, all tests passed. Two commits, about 9 minutes, 2.1k tokens sent and 1.4k received.",
+ "effort": 1,
+ "effort_why": "pip install in a Python 3.12 venv; no ForgeHorde code needed beyond the /v1 endpoint.",
+ "needs": "A ForgeHorde key with the chat scope (OPENAI_API_KEY read from the Keychain at launch), OPENAI_API_BASE=http://127.0.0.1:8765/v1, model openai/<forge model id>. Whole-file edit format suits small local models.",
+ "next": "Try it on a real small issue in a throwaway branch of one of our repos; compare qwen2.5-coder:7b (fast) with qwen3.5:9b; Continue in an editor later.",
+ "checked": "2026-11-12: licence from the installed package's metadata (Apache Software License, LICENSE.txt); installed and run under sandbox-exec with writes limited to the trial folder and private folders, the Keychain and ~/.ssh unreadable; analytics and update checks off",
+ "trials": []
+}

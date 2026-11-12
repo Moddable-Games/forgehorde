@@ -9,14 +9,16 @@ kept in data/eval/<set>-<model>[-retrieval]-<time>.json.
 
 Two modes, run on the same questions so they compare directly:
 - closed book: the model answers from what it learned in training alone;
-- with retrieval: it is first given the corpus passages a word search
-  (retrieve.py) ranks top for the question. Each reply records whether the
+- with retrieval: it is first given the corpus passages a search
+  (retrieve.py: words alone, or words and meaning, "hybrid") ranks top. Each reply records whether the
   answer was in those passages, so a miss reads as "search failed" or
   "the model had it and still missed".
 A fine-tuned model is a third column later: the same set, its own model id.
 
 Scoring is strict: a reply counts as right only when it contains the answer
-or an accepted wording as whole words ("no" is not found inside "know"), and
+or an accepted wording as whole words ("no" is not found inside "know"), or
+every key term of one in any order (numbers, names, no/not; filler words
+such as "with" and "the" may differ), and
 it is wrong whatever it contains when it says it does not know (an
 abstention) or is not an answer at all (a model that thinks regardless of the
 switch can run out of room mid-reasoning: its reasoning is not its answer).
@@ -26,9 +28,11 @@ be knowledge (public games are in every model's training) or a lucky guess
 (yes/no questions are a coin toss), so the board shows yes/no questions apart.
 Read the misses before drawing conclusions.
 """
+import asyncio
 import json
 import re
 import time
+from pathlib import Path
 
 from . import backends, corpus, jobs, retrieve
 from .config import CATALOG, DATA
@@ -37,6 +41,10 @@ SETS = CATALOG / "eval"
 RUNS = DATA / "eval"
 SYSTEM = ("Answer the question about a Moddable Games rulebook or Moddable's own software "
           "in one short sentence. If you do not know, say you do not know.")
+FILES_SYSTEM = ("You are given an issue from the Moddable Games engine repository (a JavaScript monorepo: "
+                "packages/, js/, scripts/). Name the source files that would need to change to fix it, as repository "
+                "paths, one per line. Name at most six. If you cannot tell, say you do not know.")
+FILES_OPEN_BOOK = FILES_SYSTEM.replace("If you cannot tell", "Use the passages below; if they do not help")
 OPEN_BOOK = ("Answer the question about a Moddable Games rulebook or Moddable's own software "
              "in one short sentence, using the passages below. If they do not say, say you do not know.")
 PASSAGES = 4
@@ -57,10 +65,25 @@ def contains(text: str, phrase: str) -> bool:
     return re.search(r"(?<![a-z0-9])" + re.escape(p) + r"(?![a-z0-9])", plain(text)) is not None
 
 
+def files_named(reply: str, item) -> int:
+    """How many of the item's files the reply names (full path, or a file name unique in the answer)."""
+    text = reply.replace("\\", "/")
+    names = [Path(f).name for f in item["files"]]
+    return sum(f in text or (names.count(Path(f).name) == 1 and re.search(
+        r"(?<![\w.-])" + re.escape(Path(f).name) + r"(?![\w.-])", text) is not None) for f in item["files"])
+
+
 def verdict(reply: str, item, tokens=None) -> str:
     """right, wrong, abstained or no answer."""
     if not reply.strip():
         return "no answer"
+    if "files" in item:   # a list of paths is long by nature: only the token limit means cut off
+        if tokens is not None and tokens >= LIMIT:
+            return "no answer"
+        named = files_named(reply, item)
+        if named == 0 and ABSTAIN.search(plain(reply)):
+            return "abstained"
+        return "right" if named * 2 >= len(item["files"]) else "wrong"
     if (tokens is not None and tokens >= LIMIT) or len(reply) > RAMBLE:
         return "no answer"
     if ABSTAIN.search(plain(reply)):
@@ -68,12 +91,41 @@ def verdict(reply: str, item, tokens=None) -> str:
     return "right" if is_right(reply, item) else "wrong"
 
 
+FILLER = set("a an the in on at of to with and or is are be by for its their it as".split())
+
+
+def key_terms(phrase: str):
+    """The words that carry an answer: numbers (+2, 8x8), names, no/not; filler dropped."""
+    return [w for w in re.findall(r"[+-]?[a-z0-9]+(?:x[0-9]+)?", plain(phrase)) if w not in FILLER]
+
+
+NUMBER = re.compile(r"[+-]?\d+(?:x\d+)?$")
+
+
+def has_terms(text: str, phrase: str) -> bool:
+    """Every key term of the phrase in the text as a whole word, in any order; a number
+    must stand by the word it counts ("12 suits" is not met by "4 suits of 12 each")."""
+    terms = key_terms(phrase)
+    if not terms or not all(contains(text, w) for w in terms):
+        return False
+    body = plain(text)
+    for n, w in enumerate(terms[:-1]):
+        nxt = terms[n + 1]
+        if NUMBER.match(w) and not NUMBER.match(nxt):
+            near = r"(?<![a-z0-9])" + re.escape(w) + r"(?:\W+\w+)?\W+" + re.escape(nxt) + r"(?![a-z0-9])"
+            if not re.search(near, body):
+                return False
+    return True
+
+
 def is_right(text: str, item) -> bool:
-    return any(contains(text, a) for a in [item["answer"], *item.get("accept", [])])
+    """The answer or an accepted wording, as a phrase or as all its key terms in any order
+    ("an 8x8 area with a 4x4 water block in the middle" answers "8x8 with 4x4 water in the middle")."""
+    return any(contains(text, a) or has_terms(text, a) for a in [item["answer"], *item.get("accept", [])])
 
 
 def yes_no(item) -> bool:
-    return plain(item["answer"]).split(",")[0] in ("yes", "no")
+    return "files" not in item and plain(item["answer"]).split(",")[0] in ("yes", "no")
 
 
 def rescore(run, items):
@@ -83,6 +135,8 @@ def rescore(run, items):
         if item:
             x["verdict"] = "no answer" if x.get("error") else verdict(x["reply"], item, x.get("tokens"))
             x["right"] = x["verdict"] == "right"
+            if "files" in item:
+                x["named"] = files_named(x["reply"], item)
             x["yes_no"] = yes_no(item)
     run["right"] = sum(x["right"] for x in run["results"])
     return run
@@ -92,7 +146,13 @@ def load(name):
     path = SETS / f"{name}.json"
     if not path.exists():
         raise ValueError(f"no evaluation set named {name}")
-    return json.loads(path.read_text())
+    spec = json.loads(path.read_text())
+    if spec.get("kind") == "files":   # answers shown like a quoted set's: the files, and the commits as the source
+        for item in spec["items"]:
+            item.setdefault("answer", ", ".join(item["files"]))
+            item.setdefault("quote", "Changed by " + ", ".join(item["commits"]))
+            item.setdefault("source", f"{spec.get('repo', '')}#{item['issue']}")
+    return spec
 
 
 def check(spec):
@@ -102,6 +162,13 @@ def check(spec):
     except ValueError as e:
         return {"*": str(e)}
     problems = {}
+    if spec.get("kind") == "files":
+        paths = {d["path"] for d in corpus.docs(spec["name"]) if d["repo"] == "moddable-engine"}
+        for item in spec["items"]:
+            missing = [f for f in item["files"] if f not in paths]
+            if missing:
+                problems[item["id"]] = f"not in the corpus: {', '.join(missing)}"
+        return problems
     for item in spec["items"]:
         if item["source"] not in docs:
             problems[item["id"]] = "source not in the corpus"
@@ -126,22 +193,30 @@ def runs(set_name=None):
     return out
 
 
+MODES = {"closed": "closed book", "words": "word search", "hybrid": "word and meaning search"}
+
+
+def mode_of(r):
+    """closed, words or hybrid (retrieval runs before hybrid existed were word search)."""
+    return r.get("search", "words") if r.get("retrieval") else "closed"
+
+
 def latest_by_model(set_name):
     """The newest run of each model in each mode on a set."""
     best = {}
     for r in runs(set_name):
-        key = (r["model"], bool(r.get("retrieval")))
+        key = (r["model"], mode_of(r))
         if key not in best or r["at"] > best[key]["at"]:
             best[key] = r
-    return sorted(best.values(), key=lambda r: (-r["right"], r["model"], bool(r.get("retrieval"))))
+    return sorted(best.values(), key=lambda r: (-r["right"], r["model"], mode_of(r)))
 
 
 def compare(set_name):
-    """One row per model: closed-book and retrieval scores side by side."""
+    """One row per model: closed-book, word-search and hybrid scores side by side."""
     rows = {}
     for r in latest_by_model(set_name):
-        mode = "retrieval" if r.get("retrieval") else "closed"
-        row = rows.setdefault(r["model"], {"model": r["model"], "closed": None, "retrieval": None})
+        mode = mode_of(r)
+        row = rows.setdefault(r["model"], {"model": r["model"], "closed": None, "words": None, "hybrid": None})
         took = [x.get("seconds", 0) for x in r["results"] if not x.get("error")]
         res = r["results"]
         row[mode] = {"right": r["right"], "of": r["of"], "at": r["at"], "seconds": round(sum(took), 1),
@@ -149,16 +224,20 @@ def compare(set_name):
                      "abstained": sum(x["verdict"] == "abstained" for x in res),
                      "no_answer": sum(x["verdict"] == "no answer" for x in res),
                      "yes_no_right": sum(x["right"] and x["yes_no"] for x in res),
-                     "yes_no_of": sum(x["yes_no"] for x in res)}
-        if mode == "retrieval":
+                     "yes_no_of": sum(x["yes_no"] for x in res),
+                     "tokens_out": sum(x.get("tokens") or 0 for x in res) if all(x.get("tokens") is not None for x in res) else None,
+                     "tokens_in": sum(x.get("prompt_tokens") or 0 for x in res) if all(x.get("prompt_tokens") is not None for x in res) else None,
+                     "seconds_per_right": round(sum(took) / r["right"], 1) if r["right"] else None}
+        if mode != "closed":
             got = [x for x in r["results"] if "found" in x]
-            row["retrieval"]["found"] = sum(x["found"] for x in got)
-            row["retrieval"]["missed_with_answer"] = sum(x["found"] and not x["right"] for x in got)
+            row[mode]["found"] = sum(x["found"] for x in got)
+            row[mode]["missed_with_answer"] = sum(x["found"] and not x["right"] for x in got)
     out = list(rows.values())
     for row in out:
-        c, o = row["closed"], row["retrieval"]
-        row["gain"] = o["right"] - c["right"] if c and o else None
-    return sorted(out, key=lambda r: -max((r[m] or {"right": -1})["right"] for m in ("closed", "retrieval")))
+        c = row["closed"]
+        best = max((row[m] for m in ("words", "hybrid") if row[m]), key=lambda s: s["right"], default=None)
+        row["gain"] = best["right"] - c["right"] if c and best else None
+    return sorted(out, key=lambda r: -max((r[m] or {"right": -1})["right"] for m in MODES))
 
 
 def sets():
@@ -167,8 +246,9 @@ def sets():
         spec = json.loads(p.read_text())
         out.append({"name": p.stem, "corpus": spec["name"], "about": spec.get("about", ""),
                     "items": len(spec["items"]), "problems": check(spec),
-                    "scores": [{k: r.get(k) for k in ("model", "right", "of", "at", "retrieval")}
+                    "scores": [{k: r.get(k) for k in ("model", "right", "of", "at", "retrieval")} | {"mode": mode_of(r)}
                                for r in latest_by_model(p.stem)],
+                    "modes": MODES, "embeddings": retrieve.status(spec["name"]),
                     "compare": compare(p.stem)})
     return out
 
@@ -176,14 +256,14 @@ def sets():
 def detail(name):
     spec = load(name)
     latest = latest_by_model(name)
-    label = lambda r: r["model"] + (" (retrieval)" if r.get("retrieval") else "")
+    label = lambda r: r["model"] + ("" if mode_of(r) == "closed" else f" ({MODES[mode_of(r)]})")
     replies = {label(r): {x["id"]: x for x in r["results"]} for r in latest}
     return {"name": name, "about": spec.get("about", ""), "problems": check(spec),
             "models": [label(r) for r in latest],
             "items": [item | {"replies": {m: replies[m].get(item["id"]) for m in replies}} for item in spec["items"]]}
 
 
-def submit(name, models, who, retrieval=False):
+def submit(name, models, who, retrieval=False, search="words"):
     spec = load(name)
     if problems := check(spec):
         raise ValueError(f"the set fails its check ({len(problems)} items); fix it before running")
@@ -191,16 +271,28 @@ def submit(name, models, who, retrieval=False):
         raise ValueError("choose at least one model")
     for m in models:
         backends.split(m)
+    if search not in ("words", "hybrid"):
+        raise ValueError("search is words or hybrid")
     if retrieval:
         retrieve.index(spec["name"])   # fails now, not mid-job, if the corpus is not built
-    return jobs.submit("eval", {"set": name, "models": models, "retrieval": bool(retrieval)}, who)
+        if search == "hybrid" and not retrieve.status(spec["name"])["current"]:
+            raise ValueError("hybrid search needs the embedding index: build it on the Corpus page first")
+    params = {"set": name, "models": models, "retrieval": bool(retrieval)}
+    if retrieval:
+        params["search"] = search
+    return jobs.submit("eval", params, who)
 
 
-def open_book(corpus_name, question):
+def open_book(corpus_name, question, search="words", k=PASSAGES):
     """The user message for a retrieval run, and the passages it holds."""
-    hits = retrieve.search(corpus_name, question, PASSAGES)
+    hits = retrieve.search(corpus_name, question, k, search)
     text = "\n\n".join(f"[{n}] {h['doc']}\n{h['text']}" for n, h in enumerate(hits, 1))
     return f"Passages:\n\n{text}\n\nQuestion: {question}", hits
+
+
+def doc_path(doc_id):
+    """moddable-engine/packages/x.js -> packages/x.js (corpus ids are repo/path)."""
+    return doc_id.split("/", 1)[1] if "/" in doc_id else doc_id
 
 
 async def _ask(model, question, system=SYSTEM):
@@ -209,7 +301,7 @@ async def _ask(model, question, system=SYSTEM):
                                              {"role": "user", "content": question}],
                                      {"temperature": 0, "num_predict": LIMIT}, think=False):
         backends.absorb(answer, piece)
-    return answer["content"].strip(), round(time.time() - started, 1), answer["stats"].get("tokens")
+    return answer["content"].strip(), round(time.time() - started, 1), answer["stats"]
 
 
 async def _run(job, outdir):
@@ -217,23 +309,28 @@ async def _run(job, outdir):
     spec = load(p["set"])
     RUNS.mkdir(parents=True, exist_ok=True)
     book = bool(p.get("retrieval"))
-    mode = "with retrieval" if book else "closed book"
+    search = p.get("search", "words")
+    mode = MODES[search] if book else MODES["closed"]
     board = []
     for model in p["models"]:
         results = []
         for n, item in enumerate(spec["items"], 1):
             extra = {}
             try:
+                files = spec.get("kind") == "files"
                 if book:
-                    message, hits = open_book(spec["name"], item["question"])
-                    extra = {"found": any(is_right(h["text"], item) for h in hits),
-                             "passages": [f"{h['doc']}#{h['n']}" for h in hits]}
-                    reply, seconds, tokens = await _ask(model, message, OPEN_BOOK)
+                    message, hits = await asyncio.to_thread(open_book, spec["name"], item["question"], search,
+                                                            8 if files else PASSAGES)
+                    found = (any(doc_path(h["doc"]) in item["files"] for h in hits) if files
+                             else any(is_right(h["text"], item) for h in hits))
+                    extra = {"found": found, "passages": [f"{h['doc']}#{h['n']}" for h in hits]}
+                    reply, seconds, stats = await _ask(model, message, FILES_OPEN_BOOK if files else OPEN_BOOK)
                 else:
-                    reply, seconds, tokens = await _ask(model, item["question"])
-                v = verdict(reply, item, tokens)
+                    reply, seconds, stats = await _ask(model, item["question"], FILES_SYSTEM if files else SYSTEM)
+                v = verdict(reply, item, stats.get("tokens"))
                 results.append({"id": item["id"], "right": v == "right", "verdict": v, "reply": reply,
-                                "tokens": tokens, "expected": item["answer"], "seconds": seconds} | extra)
+                                "tokens": stats.get("tokens"), "prompt_tokens": stats.get("prompt_tokens"),
+                                "expected": item["answer"], "seconds": seconds} | extra)
             except Exception as e:
                 results.append({"id": item["id"], "right": False, "verdict": "no answer", "reply": "", "error": str(e),
                                 "expected": item["answer"], "seconds": 0} | extra)
@@ -241,8 +338,9 @@ async def _run(job, outdir):
                 jobs.log(job, f"{model}: {n} of {len(spec['items'])} asked, "
                               f"{sum(r['right'] for r in results)} right so far")
         run = {"model": model, "set": p["set"], "retrieval": book, "at": time.time(), "job": job["id"],
+               **({"search": search} if book else {}),
                "right": sum(r["right"] for r in results), "of": len(results), "results": results}
-        tag = "-retrieval" if book else ""
+        tag = ("-retrieval" if search == "words" else "-hybrid") if book else ""
         name = f"{p['set']}-{model.replace(':', '_').replace('/', '_')}{tag}-{time.strftime('%Y%m%d-%H%M%S')}.json"
         (RUNS / name).write_text(json.dumps(run, indent=1, ensure_ascii=False))
         board.append({"model": model, "mode": mode, "right": run["right"], "of": run["of"]})

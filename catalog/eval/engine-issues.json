@@ -1,0 +1,565 @@
+{
+ "name": "moddable",
+ "kind": "files",
+ "about": "Closed moddable-engine issues: given only the issue, name the source files its fix changed (answer key: the commits citing the issue). Right when at least half of those files are named.",
+ "repo": "Moddable-Games/moddable-engine",
+ "items": [
+  {
+   "id": "engine-203",
+   "issue": 203,
+   "question": "Puzzle records carry camelCase variantSlug for some variants\n\n\\`api/puzzles/index.json\\` documents \\`variantSlug\\` as kebab-case, but some variant records carry camelCase there: \\`berserkChess\\`, \\`benedictChess\\`, \\`noRetreat\\`, \\`weakChess\\`, \\`kingOfTheHill\\`, \\`checklessChess\\`, \\`singleCheck\\`, \\`andernachChess\\`, \\`duckChess\\`, \\`einsteinChess\\`, and others. Other variants carry kebab (\\`almost-chess\\`, \\`anti-king-chess-2\\`). A consumer matching on \\`variantSlug\\` against a play slug (\\`king-of-the-hill\\`) misses them. moddable-tools now normalises both sides to kebab-case, but the data should be consistent at source so every consumer does not need to.",
+   "files": [
+    "scripts/generate-puzzles.mjs",
+    "scripts/normalise-puzzles.mjs"
+   ],
+   "commits": [
+    "faa2954d4"
+   ]
+  },
+  {
+   "id": "engine-200",
+   "issue": 200,
+   "question": "Every piece from the gallery: no pieces drawn in code\n\nEvery game should draw its pieces from the piece gallery, with no shapes drawn in code. Where no gallery set has a suitable piece, a new set is designed, published in the gallery, and used from there. ## Found so far (opening positions, 2026-09-28) - **Go:** declares `playstrategy-go-classic` but draws its stones as circles in code (`drawStone` in `packages/render/src/render-engine.js`). - **Hex:** almost certainly the same path; unconfirmed because its opening is empty. - **The Landlord's Game:** its frontmatter names no piece set, and its tokens are drawn by the track renderer. - **Unconfirmed:** Morris, Royal Ur, Nyout and Mancala start with pieces off the board, in hand, or as seeds, so the opening can't tell. Stern-Halma draws some gallery images and many shapes, which may be holes or pieces. - **Using the gallery:** chess, shogi, xiangqi, draughts, tafl, asalto, agon, dou-shou-qi, backgammon, the race games, halma, reversi, surakarta, fanorona, and every card, tile and dice game. ## Steps 1. **Audit mid-game.** Play several moves in every family, then compare the pieces in the state with the gallery `<image>`s drawn (`renderStateAsSvg` with the gallery). Any piece without an image is drawn in code. Turn this into a corpus test, so a new family cannot slip back. 2. **Point families at existing sets** where one fits (stones, morris men). 3. **Design sets that don't exist yet** as `mce-*` sets in `pieces/sets/`, listed in `gallery-index.json`: Landlord's tokens, mancala se...",
+   "files": [
+    "packages/render/src/render-engine.js",
+    "packages/schema/src/produce-layout-perimeter.js",
+    "packages/schema/src/produce-layout-star.js",
+    "packages/schema/src/produce-layout-triangular-points.js",
+    "packages/schema/src/produce-layout.js",
+    "scripts/gen-token-set.mjs"
+   ],
+   "commits": [
+    "d72163b23"
+   ]
+  },
+  {
+   "id": "engine-201",
+   "issue": 201,
+   "question": "CI takes ~90 minutes a push: slow suites off the push path\n\nEvery push waits about 90 minutes for CI, and every PR in a stack pays it again; an 11-PR stack is about 14 hours of CI. Working time goes on waiting. ## Where the time goes (last green run, 2026-09-27) - The fast tier takes about 5 minutes. - The slow tier runs its six suites one after another: - `puzzle-ai-ratings` took **69 minutes**, re-rating all 1,849 puzzles with AI search. - `piece-mobility-all` took **28 minutes**. - Playwright `needs: unit-tests`, so it can't start until the slow tier finishes. ## Plan 1. **Push/PR CI checks only what can break quickly:** the fast tier, Playwright in parallel (drop `needs: unit-tests`), and the generated-artefact checks. Target: about 10 minutes. 2. **Slow suites get their own workflow:** nightly, on push to `main`, and `workflow_dispatch`. Each suite is a matrix job, so the wall time is the longest suite, not the sum. It also runs on a PR that touches `packages/ai`, `packages/piece-behaviour`, `packages/plugins` or `puzzles/`. 3. **`puzzle-ai-ratings` only re-rates changed puzzles:** store each rating against its puzzle's content hash, and re-rate only what changed. The full re-rate stays nightly. 4. **Local default: `npm run test:changed`.** The fast-tier tests reachable from files changed since `dev` (`--changedSince`), minus the slow tier. `test:fast` before a push. The cost: a push no longer proves the slow suites pass. The nightly run and the `main` gate do, so a regression could surface up to a day later, but never on product...",
+   "files": [
+    "scripts/run-tests.mjs"
+   ],
+   "commits": [
+    "57e415b9d"
+   ]
+  },
+  {
+   "id": "engine-154",
+   "issue": 154,
+   "question": "Tafl and Asalto: two seats with different pieces, different moves and different win conditions (6 variants)\n\nOne of ten scoped family issues that replace #62 and #109. ## What is blocked | Variant | Board | The asymmetry | |---|---|---| | `tafl/brandubh` | 7×7 | king + 4 defenders vs 8 attackers | | `tafl/standard` (Tablut) | 9×9 | king + 8 vs 16 | | `tafl/hnefatafl` | 11×11 | king + 12 vs 24 | | `tafl/tawlbwrdd` | 11×11 Welsh | king + 12 vs 24 | | `asalto/standard` | cross-shaped | 2 Officers vs 24 Soldiers | | `asalto/royal-garrison` | larger fortress | 3 Officers vs 50 Soldiers | ## The capability, stated once **Two seats that are not mirror images.** Every plugin the engine has assumes the seats differ only in direction and colour. These do not: - **Different move generators.** Asalto's Officers jump to capture as in draughts; Soldiers advance forward or sideways and *never capture at all*. Two seats, two rule sets - **Different win conditions.** The tafl king wins by reaching a corner; the attackers win by surrounding him on four sides. Asalto's Soldiers win by immobilising the Officers; the Officers win by reducing the Soldiers below a threshold. Neither game has a symmetric objective - **A piece exempt from the general capture rule.** Tafl captures custodially between two pieces — except the king, who needs four This shape recurs. Dungeon Chess needs it (#75), and the chess family's asymmetric-army variants approximate it today with symmetric machinery. ## What already exists - Boards, thrones, corners and zones render correctly — `tafl` declares `render.zones` with `throne` ...",
+   "files": [
+    "packages/plugins/chess/src/chess-plugin.js",
+    "packages/plugins/hop/src/hop-plugin.js",
+    "packages/schema/src/produce-layout.js",
+    "packages/topologies/graph/index.js",
+    "packages/topologies/graph/src/grid-cross.js",
+    "packages/topologies/graph/src/topology-graph.js"
+   ],
+   "commits": [
+    "3d035b05e",
+    "cfed112a2"
+   ]
+  },
+  {
+   "id": "engine-152",
+   "issue": 152,
+   "question": "Pachisi and Chaupar: cross-and-circle tracks, four seats, cowrie throws\n\nOne of ten scoped family issues that replace #62 and #109. ## What is blocked Four variants across two families: - `pachisi/standard` — six cowrie shells, grace rolls on 0, 1 or 6 mouths up - `pachisi/seven-shell` — seven shells, a different named-throw table - `pachisi/two-player` — each seat runs **two opposite arms** - `chaupar/standard` — three long dice, no grace rolls, no castle squares, and **super-pieces immune to capture by smaller groups** ## Why it is one issue and not two Chaupar is Pachisi's board with a different randomiser and no castles. Built separately they would be the same plugin twice, which is the failure #74 exists to prevent. ## What to build 1. **The cross-and-circle route.** Four arms joined into one circuit, each seat entering and leaving at a *different* point, and a home column only its owner may enter. This is the branching per-seat route from the Royal Ur issue, so take that first 2. **Castle squares** — safe cells where a piece cannot be sent home 3. **A non-uniform randomiser declared in frontmatter.** Six cowries are not a d6: the distribution is binomial and the value table is named per throw. The engine must not assume any randomiser is uniform, and the shape must be declarable rather than coded per game 4. **Stack size per cell**, for Chaupar's super-pieces: a group of *n* pieces on a cell is immune to a group smaller than *n*. No cell records how many pieces it holds ## `two-player` is the interesting one One seat owning two arms means tw...",
+   "files": [
+    "packages/plugins/race/src/race-plugin.js"
+   ],
+   "commits": [
+    "445c9f16c",
+    "235d8ad30"
+   ]
+  },
+  {
+   "id": "engine-159",
+   "issue": 159,
+   "question": "Chess on more than one board, and on boards that join to themselves (9 variants)\n\nOne of ten scoped issues that replace #62 and #109. ## What is blocked ### Multiple boards (6) | Variant | Shape | |---|---| | `alice` | two boards; a piece transfers to the matching square on the other after **every** move, and the move is legal only if that square is vacant | | `gygax` | three stacked 12×8 boards with movement between realms | | `raumschach` | five stacked 5×5 boards, plus a Unicorn that slides triagonally | | `tandem-chess` | two boards, four players in two teams, captured pieces **passed to a partner** to drop on the other board | | `delirious-bughouse` | tandem plus relay capture, dice and a worst-move rule | | `stupidhouse` | tandem, but a received piece lands on a **random** empty square | `alice` declares `layers: 2` today, which describes how to draw it rather than how to play it. ### Boards that join to themselves (3) | Variant | The seam | Measured behaviour | |---|---|---| | `klein-bottle-chess` | rank seam with a half-twist | the rank seam is right; the **file** wrap also carries a row mirror it should not have | | `mobius-strip-chess` | rank seam carries the twist, files wrap normally | the twist is on the wrong axis | | `spherical-chess` | ranks and files meet at poles — no edges, no corners | `wrapCoords` handles cylinder and torus; a pole is a different join | ## Why these are one issue Both halves are the same question asked twice: **the engine assumes one connected board with a fixed neighbour relation.** A stack of boards and a self-joined...",
+   "files": [
+    "js/play-cells.js",
+    "packages/plugins/chess/src/chess-plugin.js",
+    "packages/topologies/grid/src/topology-grid.js"
+   ],
+   "commits": [
+    "42a0de384",
+    "049a347af",
+    "037b942fb"
+   ]
+  },
+  {
+   "id": "engine-155",
+   "issue": 155,
+   "question": "Private per-seat state: the capability behind nine variants in five families\n\nOne of ten scoped issues that replace #62 and #109. **This one is a capability, not a family**, and it is the only cross-family entry in the set — which is why it is filed separately rather than inside any of them. ## The engine assumption being broken Both players read the same state slice. There is no per-seat view, so there is nowhere to put a fact one player knows and the other does not. Fog of war (`darkChess`, `fogOfWar`) is not a counterexample: it hides *whether a cell is occupied*. What is missing is **occupied, visible, and of unknown identity** — and, for the card games, **held privately off the board**. ## What it unblocks | Family | Variant | The hidden thing | |---|---|---| | go | `phantom-go` | the opponent's stones entirely | | xiangqi | `jieqi` | piece identity until first move | | xiangqi | `banqi` | 32 pieces face down on half a xiangqi board | | chess | `kriegspiel` | the opponent's pieces, with a referee announcing legality | | lattaque | `standard`, `aviation`, `dover-patrol`, `tri-tactics` | every piece's rank | | nukes | `asymmetric-powers` | a Power Card per seat | Nine variants, five families, one capability — which is why building it inside any one of them would be the mistake #88 records. ## What has to be decided before any of it is built These are decisions, not implementation details, and they are why this carries `needs-decision`: 1. **Where the seat boundary lives.** Does `getState()` take a seat and return a filtered slice, or does the slice ...",
+   "files": [
+    "packages/core/src/state-store.js"
+   ],
+   "commits": [
+    "e7174fa04"
+   ]
+  },
+  {
+   "id": "engine-160",
+   "issue": 160,
+   "question": "Shogi's remaining twelve: piece sets at scale, per-move transformation, and two non-square boards\n\nOne of ten scoped issues that replace #62 and #109. Shogi is the widest single-family gap: 12 of 24 variants. ## Three groups, in the order worth doing them ### 1. Rules the engine does not have (5) — smallest, do first | Variant | The rule | |---|---| | `hasami-shogi` | custodial capture, one piece type, no drops, no promotion. Measured capturing **11 times by displacement against 2 custodially** — it plays as ordinary shogi | | `annan-shogi` | a piece moves using the move of the **allied piece behind it** | | `kyoto-shogi` | every piece flips to its alternate face after each move | | `mortal-shogi` | captured pieces demote along a ranking chain rather than returning to base form | | `wa-shogi` | an animal piece set with its own movement (also touches group 2) | `hasami-shogi` is the one to start on: `piece-behaviour` already has custodial capture and `tafl` will need it too, so the rule exists and the wiring does not. ### 2. Very large boards and piece sets (5) — one problem, five times over | Variant | Board | Piece types a side | |---|---|---| | `dai-shogi` | 15×15 | 65 pieces | | `tenjiku-shogi` | 16×16 | plus Fire Demons that burn adjacent enemies | | `maka-dai-dai-shogi` | 19×19 | ~50 types | | `tai-shogi` | 25×25 | ~177 types | | `taikyoku-shogi` | 36×36 | 402 pieces | `piece-behaviour` has `compose`/`fromConfig`, and #109 recorded the real question correctly: **wiring 50+ piece types per variant from frontmatter to the shogi plugin has never been tested at scale.** P...",
+   "files": [
+    "js/create-rules.js",
+    "packages/plugins/draughts/src/draughts-plugin.js",
+    "packages/plugins/shogi/src/shogi-plugin.js",
+    "packages/render/src/render-engine.js",
+    "packages/schema/src/produce-layout.js",
+    "packages/topologies/grid/src/topology-grid.js"
+   ],
+   "commits": [
+    "b781b7e57",
+    "0377e51bd",
+    "c10b2e215"
+   ]
+  },
+  {
+   "id": "engine-172",
+   "issue": 172,
+   "question": "Shogi plugin is grid-only, which is what blocks Hex Shogi 91\n\nSplit out of #160, where it was filed as \"a non-square board\" and assumed to need renderer or topology work. It needs neither. The hex topology exists, the renderer draws it, and `hex-shogi-91` resolves its frontmatter and builds a board. What it cannot do is generate a move. ## Measured ``` hex-shogi-91 board = sparse map of 40 axial keys (\"-5,5\", \"-4,5\", ...) _cols = 9, _rows = undefined legal moves = 0 ``` The variant declares `topology: { type: hex, shape: hexagonal, radius: 5 }` and a setup in axial coordinates. The board is built correctly. Move generation then addresses cells as integer indices through `rowCol(i)` and returns nothing, because no axial key is an integer index. ## The actual gap `packages/plugins/shogi/src/shogi-plugin.js` carries **30** references to `rowCol`, `_cols`, `config.cols` and `config.rows`. `packages/plugins/chess/src/chess-plugin.js` carries **4** — chess went through the topology-agnostic reconciliation and asks the topology for `rays()`, `leapTargets()` and `getAllCells()` instead of computing rows and columns itself. Shogi did not. So this is the same piece of work chess has already had done to it, and chess is the worked example rather than a thing to invent. Places that assume a rectangle, roughly in the order they bite: - move generation's `rowCol` arithmetic - promotion zone tests, which are written as a row comparison - drop legality (`noDropLastRank`, `noDropSecondRank`, the nifu file scan) - the internal fallback topology, which bu...",
+   "files": [
+    "packages/plugins/shogi/src/evaluate.js",
+    "packages/plugins/shogi/src/shogi-plugin.js",
+    "packages/plugins/xiangqi/src/evaluate.js"
+   ],
+   "commits": [
+    "71e594fba"
+   ]
+  },
+  {
+   "id": "engine-174",
+   "issue": 174,
+   "question": "Area moves: the Lion's double move, igui, and hook movers — one capability under three variants\n\nSplit out of #160, which reached the point where the remaining large shogi variants all want the same thing. ## It is already wrong in a variant that reports playable `chu-shogi` plays today, and its Lion is declared as a plain 24-offset leaper: ```yaml lion: type: leaper offsets: [[-2,-2],[-2,-1], ... 24 of them ] ``` The reach is right. Everything else about the piece is missing. Its own file says: > The Lion makes up to **two moves per turn**, independently in any direction (even changing direction after the first). It may: move or capture to any square within a 5x5 area; capture a piece, then move or capture again as a King; move to an adjacent empty square and return (passing the turn); hop over a square. So the Lion cannot capture twice, cannot take the middle piece on a hop, and cannot pass by stepping out and back. Chu Shogi is playable and is playing a different game, which is worse than being on the unsupported list, because nothing says so. This is the first thing to fix and the reason this issue is not just \"large variants later\". ## The same capability, three more times Extended Betza spells it `a` - \"an `xxxK` move optionally followed by a `yyyK` move, not necessarily in the same direction\", with `a3K` up to three king steps and square brackets grouping what chains. The corpus's own reading guide, in `games/shogi/content/rulebook.md`, is the specification. | Wants it | For | |---|---| | `chu-shogi` | Lion `KNAD` + double move | | `tenjiku-shogi` | Lion and Lion ...",
+   "files": [
+    "packages/piece-behaviour/src/piece-definitions.js"
+   ],
+   "commits": [
+    "22804c9f2",
+    "e2ef1aed0"
+   ]
+  },
+  {
+   "id": "engine-162",
+   "issue": 162,
+   "question": "Go and Xiangqi: pre-placed stones, alternate scoring, team play, and four regional variants\n\nOne of ten scoped issues that replace #62 and #109. Two families, seven variants, grouped because both are small and neither fills a session alone. ## Go (3 of 4; `phantom-go` is on #155) | Variant | What is missing | |---|---| | `sunjang` | sixteen pre-placed stones are **not applied — the board starts empty** — and prisoners-ignored scoring is not modelled | | `tibetan` | twelve pre-placed stones not applied; delayed captures and its scoring not modelled | | `rengo` | pair play with partners alternating turns; plays as an ordinary two-player game | **Pre-placed stones should be nearly free.** Every other family declares its opening position in frontmatter and the go plugin starts empty by construction. That is one setup path, and it fixes two variants. Do it first and measure what is left — the remaining gap may be scoring alone. `rengo` is teams: four seats, two ownerships, turn order alternating within a pair. That is the same team model `tandem-chess` needs (#159) and worth building once. It is the larger half of this issue. ## Xiangqi (4 of 6; `jieqi` is on #155, `san-kwo-ki` is #26) | Variant | What is missing | |---|---| | `janggi` | palace diagonals, the Korean elephant move, and the bikjang rule | | `manchu-plus` | the Banner — one piece combining chariot, cannon and horse — is not a modelled piece type | | `quang-trung` | pawn promotion as an alternate win condition | | `yang-qi` | FIDE pieces substituted in, and the cannon extended to diagonals | **Three of these ...",
+   "files": [
+    "packages/piece-behaviour/src/piece-definitions.js",
+    "packages/plugins/xiangqi/src/xiangqi-plugin.js"
+   ],
+   "commits": [
+    "e9c1f5b9e",
+    "92a1c8f3d",
+    "b3b583f09"
+   ]
+  },
+  {
+   "id": "engine-170",
+   "issue": 170,
+   "question": "Rollerball plays as ordinary chess on a ring-shaped board: forward does not rotate\n\nRollerball is marked `playable: true` and cannot be played. Measured from the opening position, White has **five legal moves in total**: ``` king d2 -> g2 {castle: true, rookFrom: 39, rookTo: 40} rook e2 -> f2, g2 rook e1 -> f1, g1 ``` Zero pawn moves, zero bishop moves, and a castling move in a game that has no castling. ## Why the pawns are stuck The board is a 7x7 grid with the centre 3x3 removed. White's pawns start on c1 and c2. Standard chess pawns advance toward rank 7, so: - `c2` advances to `c3`, which is one of the nine voids - `c1` advances to `c2`, which is its own pawn Neither has anywhere to go, and neither ever will until one of them is captured. ## The actual rule Rollerball's board is a racetrack and play runs **mostly clockwise**. Its pieces are defined relative to the direction of travel, not to a fixed side of the board, and the direction of travel depends on which of the four zones - North, East, South, West - the piece currently stands in: - **Pawn**: \"moves and captures forward straight or diagonally\", where forward is clockwise around the ring. Promotes to Rook or Bishop on reaching the starting square of the opposing pawns. - **Rook**: slides forward or sideways, may move exactly one square backward, and gets one rebound on the corners of the outer ring. - **Bishop**: slides forward diagonally with one rebound off the external or internal ring sides, and may move one square diagonally backward. - **Second win condition**: the King reaching the opponen...",
+   "files": [
+    "packages/piece-behaviour/index.js",
+    "packages/piece-behaviour/src/piece-definitions.js",
+    "packages/plugins/chess/src/chess-plugin.js"
+   ],
+   "commits": [
+    "fbf7f93f0",
+    "2f76e5b29",
+    "8e002f7c5",
+    "3d30b8edd",
+    "f89b5a89c"
+   ]
+  },
+  {
+   "id": "engine-171",
+   "issue": 171,
+   "question": "Congo: the river, the castles and the pieces that depend on them\n\nCongo is `playable: true` and plays without six of its rules. All six are now declared in `approximations:` on the variant, so the page no longer overstates what it does; this issue is the engine work behind them. ## 1. The river (rank 4) A non-Crocodile piece that moves into rank 4 drowns and is removed, unless its owner moves it out again on their very next turn. Two things are missing. A grid in tile mode has no terrain at all: `riverAfterRow` and `palaces` are destructured in `topology-grid.js` and then used only by `intersectionLayout`, so a squares board can mark a cell **absent** but not **present and different**. And drowning needs a per-piece countdown that survives a turn - the shape already used by `_kingStreak` in the draughts plugin. The rendering half is solved: `render.zones.cells` assigns arbitrary cell types on a squares board, `dou-shou-qi` has used it for a river all along, and Congo's diagram now draws one. It is the *play* that has no river. ## 2. Lion confined to its castle The Lion moves as a king but may never leave its own 3x3 castle - c1-e3 for White, c5-e7 for Black - except to take a facing Lion. The xiangqi plugin already has exactly this in `inPalace()`: a shared column range plus a per-seat row range. The chess plugin has no confinement primitive at all. This should not be copied across - a zone confinement is not xiangqi knowledge, and duplicating it would be the fourth reader of the same idea. It wants to be a parametric primitive both plugins...",
+   "files": [
+    "packages/piece-behaviour/index.js",
+    "packages/piece-behaviour/src/piece-definitions.js",
+    "packages/plugins/chess/src/chess-plugin.js"
+   ],
+   "commits": [
+    "a050011d4",
+    "9c6343769",
+    "f89b5a89c",
+    "a1327bfaa",
+    "74b8c24be"
+   ]
+  },
+  {
+   "id": "engine-161",
+   "issue": 161,
+   "question": "Draughts' remaining seven: stacking, four capture rules, and one graph board\n\nOne of ten scoped issues that replace #62 and #109. Seven variants, one family, and the smallest well-defined batch in the set — a good candidate for a single session. | Variant | What is missing | Size | |---|---|---| | `diagonal` | setup along the anti-diagonal rather than in ranks | **frontmatter only.** Verify and mark playable; there may be no work here at all | | `thai` | flying kings constrained to stop **immediately behind** the captured piece | small: a constraint on an existing slide | | `frisian` | capture orthogonally **and** diagonally, plus a three-move king limit | small: a direction set and a counter | | `dameo` | move a whole row of pieces as a unit | new move type: a group move | | `bashni` | column stacking — captured pieces are carried **beneath** the capturer | a cell holds an ordered stack | | `lasca` | the same stacking on a 7×7 board | falls out of `bashni` | | `alquerque` | 5×5 point-and-line board, not a square grid | the `graph` provider, which plays (morris) | ## The order that gets the most for the least 1. **`diagonal`** — measure first. #109 listed it as \"config only\" and it has never been tested against current capabilities. It may already work 2. **`thai` and `frisian`** — both are constraints on capture generation the plugin already performs. Neither needs new state 3. **`alquerque`** — the `graph` provider plays now that morris does, so this is a matter of pointing the draughts plugin at a non-grid topology. **If the plugin cannot do that, t...",
+   "files": [
+    "js/game-play.js",
+    "packages/plugins/draughts/src/draughts-plugin.js",
+    "packages/plugins/shogi/src/shogi-plugin.js",
+    "packages/render/src/render-engine.js",
+    "packages/schema/src/produce-layout.js",
+    "packages/topologies/grid/src/topology-grid.js"
+   ],
+   "commits": [
+    "500aa3dcc",
+    "ac699f787",
+    "c10b2e215",
+    "bf063a995"
+   ]
+  },
+  {
+   "id": "engine-158",
+   "issue": 158,
+   "question": "Six chess variants declare config the engine never reads, and play the wrong game silently\n\nOne of ten scoped issues that replace #62 and #109. **Start here: this is the cheapest sixth of the whole gap and the only entry where the games are already reachable.** ## The shared failure Each of these six loads, generates legal moves and reaches a terminal position. None of them throws. Each one plays a *different game from the one its frontmatter describes*, because a key the variant declares is read nowhere — so the board or the rule it asks for silently does not happen. That is worse than a variant that fails to load, and it is the class of bug that #68 (declared-but-never-consumed config) exists to catch. | Variant | Declares | What actually happens | |---|---|---| | `crazy-38s` | `missing_squares` | played on a full rectangle, not the 38-square shaped board | | `flip-chess` | `missing_squares` | same | | `romanchenkos-chess` | `voids` for the broken columns | six pieces **start on void squares** and moves are generated into them | | `s-chess` | `hand`, gating | the Hawk and Elephant never enter: gating on a back-rank piece's first move is not modelled | | `xiang-fu` | pieces, but no `drops` | pieces are fully declared; the drop-in-first-two-ranks rule and captures-to-hand never happen | | `ultima` | seven piece types as `{ type: rider, dirs: all }` | every piece moves like a queen and **none of the seven distinct capture mechanics exist** | ## Three distinct fixes, not six 1. **`missing_squares` is an alias nobody implemented.** `voids` is the supported key and `con...",
+   "files": [
+    "packages/plugins/chess/src/chess-plugin.js",
+    "packages/plugins/chess/src/variants/index.js",
+    "packages/plugins/chess/src/variants/ultima.js",
+    "packages/plugins/shogi/src/shogi-plugin.js",
+    "packages/plugins/xiangqi/src/xiangqi-plugin.js",
+    "packages/topologies/grid/src/topology-grid.js"
+   ],
+   "commits": [
+    "e9c1f5b9e",
+    "82d6a7016",
+    "7c2ac0834",
+    "32de0a1c0",
+    "037b942fb"
+   ]
+  },
+  {
+   "id": "engine-169",
+   "issue": 169,
+   "question": "Bao la kiswahili: four rows and a stocking phase\n\nSplit out of #163, which is closed on Pallanguzhi. This is the half that needs decisions before it needs code, and #163's own guidance was to split it rather than leave both open. ## Measured as it stands ``` mancala/bao 16 pits, 8 seeds, 0 legal moves ``` Its frontmatter declares `rows: 4, cols: 8`, and the pit topology reads `cols` and ignores `rows` — so it builds the ordinary two-row board of 16 pits, and the setup `0,0,0,0,0,0,0,0,2,2,2,2,2,2,2,2;0;…` puts eight seeds on it. The board it plays is not the board it declares, and the opening position has no move at all, so nothing can start. ## The two questions, unchanged from #163 **1. Is a four-row board a pit topology with more pits, or a different arrangement?** Not the same question as \"does `rows` get read\". Bao's sowing runs a circuit through the inner and outer rows in a particular order, and the inner row is where captures happen. A two-row circuit with extra cells in it is not that. Whatever shape is chosen has to answer where the circuit goes and which row a pit is in, because the capture rule asks. **2. Is the stocking phase a game phase or a setup step?** Chess's placement phase exists, is exercised end to end, and was itself broken until recently: `placement-chess` and `sittuyin` were both listed playable while their placement phase did nothing, and a stranding bug in it was only found this month (#166). Read `packages/plugins/chess/src/chess-plugin.js` around `placementPieces` and `leavesRestPlaceable` befor...",
+   "files": [
+    "js/create-state.js",
+    "packages/play/src/serialise.js",
+    "packages/plugins/mancala/src/mancala-plugin.js",
+    "packages/schema/src/produce-layout.js",
+    "packages/topologies/pit/src/topology-pit.js"
+   ],
+   "commits": [
+    "5d9e131ba"
+   ]
+  },
+  {
+   "id": "engine-167",
+   "issue": 167,
+   "question": "Xiang Fu: eight of its sixteen pieces have no artwork\n\nSurfaced by the engine#158 work on 2026-09-06. Xiang Fu's rules are now complete — `drops`, `dropZone` and `demotionMap: {champion: pupil}` are all read and verified — and it stays `playable: false` for one reason: half its pieces are invisible. `mce-xiangqi-fairy` carries no glyph for three of the variant's seven types: | Type | Symbol | Set key wanted | Present | |---|---|---|---| | Mahout | M/m | wM / bM | no | | Crossbow | W/w | wW / bW | no | | Champion | G/g | wG / bG | no | | Pupil | U/u | wU / bU | yes, but see below | | Chariot, Bishop, Cannon, Horse | R B C N | wR wB wC wN | yes | Measured by `piece-artwork-during-play`: **8 `<image>` elements for 16 occupied cells.** The renderer already warns (`[render] Piece set 'mce-xiangqi-fairy' cannot draw N symbol(s)`), so it is not silent, but the board shows eight empty squares. The set is a simple template — a disc with a Chinese character — so adding three is mechanical once the characters are decided. What is not decided is **which characters**, and that is the part not to guess at. Two things to settle together: 1. **The three missing characters.** Sourced from pychess.org/variants/xiangfu, which is where the rest of this variant's rules were transcribed from. 2. **The Pupil's symbol.** The variant's own piece table writes the Champion as **+G** and the Pupil as **G** — shogi-style promoted notation — and the rules body's FEN uses `+g` for the four Champions while `engine.setup` uses plain `g`. The frontmatter currentl...",
+   "files": [
+    "packages/render/src/render-engine.js"
+   ],
+   "commits": [
+    "a969e6145",
+    "6b9c7259a"
+   ]
+  },
+  {
+   "id": "engine-163",
+   "issue": 163,
+   "question": "Mancala: Bao's four rows and Pallanguzhi's skip-one relay capture\n\nOne of ten scoped issues that replace #62 and #109. The smallest: two variants, on a family that plays 6 of 8. | Variant | What is missing | |---|---| | `pallanguzhi` | the skip-one relay capture — skip an empty pit, take the pit **beyond** it — is not expressible in the current mancala plugin configuration | | `bao` | four rows and a separate stocking phase. The board shape and the turn structure both differ from every other variant in the family | ## `pallanguzhi` first This is a configuration-expressiveness problem, not a missing capability. The plugin already models sowing, capture-on-count and store cells; what it cannot say is \"the capture target is offset from the landing pit\". If that becomes a declarable offset rather than an implied adjacency, the variant is data — and the same generalisation likely covers relay rules in variants not yet in the corpus. Worth checking whether any *playable* variant is silently approximating this today. The family went from 0 to 6 playable quickly, and `unsupported-corpus.test.js` only catches a variant that is declared **and** playable, not one that is playable and quietly wrong. ## `bao` is a different game wearing the family's name Four rows rather than two, and a stocking phase before ordinary play. The engine does not model it \"rather than modelling it badly\", which was the right call — but it means this is a plugin extension, not a config entry, and it is most of the work in this issue. Two questions to settle before building: 1...",
+   "files": [
+    "packages/plugins/mancala/src/mancala-plugin.js"
+   ],
+   "commits": [
+    "92ca924b8"
+   ]
+  },
+  {
+   "id": "engine-168",
+   "issue": 168,
+   "question": "Fifty-one boards render a piece their set cannot draw, and one does it silently\n\nFound on 2026-09-06 while making Alquerque playable (#161). Not caused by that work; surfaced by it. ## The counted part `npm run boards:export` emits 51 `[render] Piece set … cannot draw N symbol(s)` warnings across the corpus. The renderer already tells you, so this half is visible — just never acted on: | Set | Boards affected | Shape of the gap | |---|---|---| | `mce-fairy-complete` | ~40 | fairy pieces: ferz, khon, chancellor, amazon, archbishop, alfil, wazir, lancer, kheshig, grasshopper, antiking, centurion… | | `mce-4player` | 2 | all 24 seat-prefixed symbols (`rK`, `yK`, `gK`, `bK`, …) | | `mce-lattaque` | 4 | not in the gallery at all — those boards render with no pieces | | `mce-xiangqi-fairy` | 1 | Xiang Fu's Mahout, Crossbow and Champion (tracked separately as #167) | ## The silent part, which is the reason to file this The warning walks the declared **vocabulary**. A symbol that appears in a **setup** but has no vocabulary entry never reaches it, falls back to `w<X>`/`b<X>`, and when that key is absent draws as some other piece rather than as nothing. Tafl is the clear case. Its setup is `3bbb3/4b4/4w4/b3w3b/bbwwKwwbb/…` — 16 attackers, 8 defenders, 1 King — and all four tafl boards render **17 black stones and 8 white**. The King, the one piece the entire game is about protecting, is drawn as an ordinary attacker. No warning is emitted. `playstrategy-go-classic` has `bS`, `wS` and `display`. There is no king in it, so this is an artwork gap and not a declaratio...",
+   "files": [
+    "packages/render/src/render-engine.js"
+   ],
+   "commits": [
+    "6b9c7259a"
+   ]
+  },
+  {
+   "id": "engine-109",
+   "issue": 109,
+   "question": "Variant gap tracker: measured each session, see the latest comment for current counts\n\n## Summary 224 variants exist in moddable-rules across the 6 playable families. 169 are playable. **55 are not.** This issue tracks all of them, grouped by the mechanic that blocks them. Reversi is complete (3/3). ## The gap by family | Family | In rules | Playable | Gap | |--------|----------|----------|-----| | Chess | 154 | 136 | 18 | | Shogi | 24 | 5 | 19 | | Draughts | 20 | 13 | 7 | | Xiangqi | 9 | 3 | 6 | | Go | 14 | 9 | 5 | | Reversi | 3 | 3 | 0 | | **Total** | **224** | **169** | **55** | --- ## Tier 0 — Config only (no engine work) Variants that should work with existing framework capabilities. Likely just need frontmatter plugin config and a playability manifest entry. **First action: test each and add to manifest if they work.** ### Chess (estimate ~20 of the 54) Many chess variants are pure combinations of existing rules (different board sizes, fairy pieces defined via compose, alternate win conditions). Needs re-triage against current capabilities. ### Shogi - `dobutsu` — 3x4, simplified piece set (likely works) - `annan-shogi` — piece borrows movement from piece behind it (needs annan hook) - `hasami-shogi` — custodian capture on grid (piece-behaviour has custodian) - `mortal-shogi` — pieces die after N moves ### Xiangqi - `janggi` — Korean chess, slightly different movement rules (no river crossing restriction for some pieces) - `manchu-plus` — asymmetric armies - `quang-trung` — Vietnamese variant, different initial setup - `yang-qi` — different piece set ### ...",
+   "files": [
+    "packages/play/src/rules.js",
+    "packages/schema/src/unsupported.js",
+    "scripts/gen-playability-manifest.mjs"
+   ],
+   "commits": [
+    "f9fc69147",
+    "6822495db"
+   ]
+  },
+  {
+   "id": "engine-62",
+   "issue": 62,
+   "question": "Every topology provider should be playable, not just grid\n\n## The intent, stated plainly Every topology provider is meant to be playable. Chess is the anomaly, not hex: it strayed from the framework because moddable-chess already had a large body of working code, so MCE was imported whole rather than re-expressed (see #57). That was a pragmatic call about one family. It should not be mistaken for the architecture. This issue exists because that intent is not written down anywhere, and its absence has caused real mis-sequencing. #58 was originally framed as \"add hex play\", as though hex were new ground. It is not new ground; it is the original design being honoured for the second provider. ## Current state per provider | Provider | Renders | Plays | Notes | |---|---|---|---| | `grid` | Yes | **Yes** | go, draughts, xiangqi, shogi on the generic path; chess via MCE | | `hex` | Yes | No | Movement primitives exist and appear untested. See #58 | | `track` | Yes | No | backgammon, pachisi, senet, royal-ur, nyout, the race family | | `pit` | Yes | No | the mancala family | | `graph` | Yes | No | morris, alquerque, agon, point-and-line boards | | `tableau` | Yes | No | card games, plus the RPG reference surface in #31 | One of six plays. Five render polished boards for families that cannot be played. ## Why the stubs were deleted, and what that implies #53 Phase 1 removed eight plugins: backgammon, big2, hex (the connection game, not the topology), mancala, morris, race, reversi, halma. They were deleted because they were stubs with isolate...",
+   "files": [
+    "packages/play/src/bootstrap-plugins.js",
+    "packages/play/src/play.js",
+    "packages/plugins/mancala/index.js",
+    "packages/plugins/mancala/src/mancala-plugin.js",
+    "scripts/gen-family-defaults.mjs"
+   ],
+   "commits": [
+    "9a6497e99"
+   ]
+  },
+  {
+   "id": "engine-149",
+   "issue": 149,
+   "question": "A connection board should show which edges belong to which player\n\nRaised by Mark while playing 11×11 Hex: > UX seems off / hard to figure out which player has to go in which direction as the entire frame is wooden whereas original game has two sides in black and two sides in white? Not sure how that works in Y game though? He is right on both halves, including the doubt. ## What ships `hexBoardOps` in `packages/schema/src/produce-layout.js` draws the whole border in one colour: ```js const borderColor = colors.border ... els.push({ op: 'element', tag: 'g', attrs: { fill: 'none', stroke: borderColor, ... }, children: borderLines }) ``` So a Hex board gives the player no indication of which pair of sides they are trying to join. Every published Hex set colours them, because the game is unreadable otherwise. This is the same class of problem as morris being unclickable: the board renders correctly and cannot be played from. ## Why this is not a quick fix **The schema layer must not know it is drawing Hex.** `produce-layout.js` opens with \"not game knowledge. No game names, no hardcoded positions, no cultural text\", and the purity guard enforces it. Which edges belong to which player is exactly game knowledge: the hex plugin holds it, in `connectionTargets`, and the renderer never runs the plugin. **Y genuinely is different, as Mark suspected.** On a rhombus each player owns one opposing pair of the four sides. On the Y triangle **both players need all three sides** — `connectionTargets` returns `[['left','right','base'], ['left','right','base'...",
+   "files": [
+    "packages/plugins/hex/src/bridge-policy.js",
+    "packages/plugins/hex/src/hex-plugin.js"
+   ],
+   "commits": [
+    "7a0f4a520"
+   ]
+  },
+  {
+   "id": "engine-148",
+   "issue": 148,
+   "question": "Hex plays near-randomly at expert, and the evaluator built for it is called zero times\n\nMark, playing 11×11 at `difficulty=expert`, reports the AI still looks random. It is, and the two-distance connection evaluator added for hex has nothing to do with how it plays. ## Measured Instrumenting a real `createAI(...).pickMove()` on the standard board: | | simulated moves in the budget | evaluator called | |---|---|---| | medium (800 ms) | 19,584 | **0** | | expert (3,000 ms) | 74,218 | **0** | The evaluator is only consulted from `truncatedValue`, which runs when a rollout hits `maxRolloutDepth`. Hex declares `maxRolloutDepth: 400` and a rollout fills a 121-cell board well inside that, so **every rollout terminates naturally and the evaluator never fires.** What actually decides the move is random playouts. At expert that is roughly **600 complete rollouts spread over 121 root moves — about five per candidate.** Five random playouts is noise, and noise is what it looks like on screen. The 6/6 result against a random opponent that closed the earlier hex work came from MCTS plus the backpropagation fix, not from the evaluator. That should have been caught at the time by asking whether the evaluator was reached, and it was not. ## What has been done Win detection was doing **two full flood fills of the whole board on every ply of every rollout** — 27% of the profile. A connection is completed by placing a stone, so only the player who just placed one can have completed it; the slice now records `lastPlayer` and `checkWin` tests one player instead of two. `connects` als...",
+   "files": [
+    "packages/plugins/hex/src/bridge-policy.js",
+    "packages/plugins/hex/src/hex-plugin.js"
+   ],
+   "commits": [
+    "7a0f4a520"
+   ]
+  },
+  {
+   "id": "engine-145",
+   "issue": 145,
+   "question": "The manifest freshness check is intermittently red, and it is a CI gate\n\n## Summary `variant-count-guard.test.js` ends with a freshness check that regenerates the playability manifest and compares it to the committed file. It takes **34 seconds** and has failed twice today under load, passing on every retry with no input change. An intermittently-red gate is worse than a slow one. It trains everyone to re-run rather than investigate, which is the same habit that let the 176-warning config guard, the empty `start-position-canon`, and four red CI script gates all sit unremarked. ## Two observations **1. The generator disagreed with itself.** Running `gen-playability-manifest.mjs` by hand reported: ``` Total: 181/182 playable chess/progressive flagged unplayable Total: 182/182 playable three consecutive runs after it, no input change ``` **2. The freshness test failed in a batch and passed alone.** ``` jest js/ play.test sdk-consumer variant-count-guard issue-regressions serialise functions-only -> FAIL packages/play/__tests__/variant-count-guard.test.js (36.85 s) 1 failed, 835 passed same command, re-run twice -> 836 passed, 836 total ``` ## Likely cause The generator plays each variant to a ply limit to decide whether it is playable. `chess/progressive` grows its move count exponentially — each turn plays one more move than the last — so the work per ply is not constant, and the probe is plausibly wall-clock sensitive rather than deterministic. Under parallel jest load it gets less CPU and crosses a threshold. That is a hypothesis, not a diagnosis....",
+   "files": [
+    "scripts/gen-playability-manifest.mjs",
+    "scripts/lib/probe-rng.mjs",
+    "scripts/playability-matrix.mjs"
+   ],
+   "commits": [
+    "4489e072c",
+    "06865f4c2",
+    "2e3573b79"
+   ]
+  },
+  {
+   "id": "engine-143",
+   "issue": 143,
+   "question": "Make `unsupported` a key the engine reads, so \"not playable\" carries a reason\n\n## Summary The draughts rulebook records, in prose, which variants the plugin cannot play and what each would need: ```yaml unsupported: bashni: \"column stacking: captured pieces are carried beneath the capturer rather than removed\" lasca: \"column stacking on a 7×7 board\" dameo: \"linear movement of whole rows of pieces\" alquerque: \"5×5 point-and-line board rather than a square grid\" frisian: \"mixed orthogonal and diagonal capture with a three-move king limit\" thai: \"flying kings constrained to stop immediately behind the captured piece\" diagonal: \"pieces set up along the anti-diagonal rather than in ranks\" ``` `unsupported` is read by nothing in either repo. It cascades onto 20 draughts variants and produced 20 of the 44 entries in the #139 unclaimed-key ratchet, which is how it surfaced at all. The information is good and someone took care to write it. It just has no effect. ## Why it matters All seven appear in the list of variants that \"already play\" (#141). They load, generate legal moves, and reach terminal positions — while ignoring the mechanic that defines them. Nothing stops a future pass from reading that as seven free wins and flipping them to `playable: true`. This session very nearly did. Two mancala variants are now in the same position: `bao` and `pallanguzhi` carry an `unsupported` string written for the same reason, equally inert. Meanwhile #141 identifies fourteen more variants in this state with nothing recorded at all. ## Suggested fix 1. Read `unsupported...",
+   "files": [
+    "packages/schema/index.js",
+    "packages/schema/src/unsupported.js"
+   ],
+   "commits": [
+    "ccd88d832"
+   ]
+  },
+  {
+   "id": "engine-122",
+   "issue": 122,
+   "question": "Every two-player shogi renders both armies pointing the same way, and the test that was supposed to catch it generates zero shogi cases\n\nReported as \"how did every single shogi manage to get through with them all pointing in the same direction? Seems only 4 player shogi has the shogi pieces pointing in the correct directions.\" Confirmed, and the answer to \"how did it get through\" is worse than the bug: **the visual test suite generates no shogi cases at all.** ## Root cause: double rotation The renderer is doing exactly what the corpus tells it. The corpus is wrong. Rendering `games/shogi/content/variants/standard.md` produces 40 `<image>` elements, 20 of them wrapped in `rotate(180 ...)`. Owner resolution is correct: `piece.type` arrives as a bare FEN character, so the fallback at `render-engine.js:385` returns `white` for uppercase and `black` for lowercase, and the hub's `pieceRotations {white:0, black:180}` lands on the right pieces. But `1XX.svg` is already `0XX.svg` rotated 180 degrees in the asset files. In `pieces/sets/kahu-shogi-kanji-red-wood/`, `0FU.svg` and `1FU.svg` carry identical glyph geometry and identical inner transforms; only the root matrix differs, with the scale negated and a compensating translation: ``` 0FU.svg matrix( 1.4552374,0,0, 1.4552374, -0.18814644,-376.85066) 1FU.svg matrix(-1.4552374,0,0,-1.4552374, 52.176146, 437.23754) ``` The other two shogi asset families bake it in more explicitly still. `playstrategy-shogi-2kanji/1FU.svg` is `0FU.svg` plus an extra `rotate(180 20.994 25)` wrapper. `mce-shogi-fairy/wK.svg` is a wedge with the apex up, `bK.svg` the same wedge with the ape...",
+   "files": [
+    "js/create.js",
+    "js/game-play.js",
+    "packages/play/src/default-seat.js",
+    "packages/play/src/variant-registry.js",
+    "packages/plugins/chess/src/chess-plugin.js",
+    "packages/render/src/render-engine.js"
+   ],
+   "commits": [
+    "f88fe7a4b",
+    "889d5a1fd",
+    "7192ae4f3",
+    "8a577146f",
+    "45ce19042",
+    "c5d74f54f"
+   ]
+  },
+  {
+   "id": "engine-68",
+   "issue": 68,
+   "question": "Config validation: catch declared-but-never-consumed config across the whole corpus\n\nFollows the pattern recorded in https://github.com/Moddable-Games/moddable-engine/issues/65#issuecomment-5139871876. Five separate bugs on 2026-07-30 were one bug: config declared, never consumed, no error, board renders perfectly. ## The hard part is knowing what each consumer actually reads A validator is only as good as its notion of \"valid\". Three ways to get that, and the choice matters: **1. Hand-maintained key lists per plugin.** Each plugin exports `configKeys: [...]`. Simple, and it is itself a declaration that can go stale. Add a config read without updating the list and validation passes wrongly. **This cures the disease with the disease.** Rejected as the primary mechanism. **2. Static analysis of `config.x` accesses.** Fragile in JS: destructuring, computed keys, spread, and forwarding into helpers all defeat it. **3. Record what is actually read, at runtime, during a real game.** Wrap the config each plugin receives in a `Proxy` whose `get` trap records the key. Play the variant. The recorded set is what the plugin genuinely consumes, observed rather than claimed. **Option 3 is the one to build**, because it cannot go stale. It is evidence, not a second declaration. And it fits the existing harness exactly: `visual-loop.test.js` already instantiates every registered variant, generates moves and advances two plies. Bolt the recorder onto that run and every variant yields its read-set for free. ## Two tiers, and today's bugs split across both **Tier 1: unknown key...",
+   "files": [
+    "packages/core/src/player-system.js",
+    "packages/play/index.js",
+    "packages/play/src/variant-flags.js",
+    "packages/plugins/chess/src/chess-plugin.js",
+    "packages/schema/src/produce-layout.js"
+   ],
+   "commits": [
+    "9958a2c63",
+    "a62b699dd",
+    "ea06f6c29"
+   ]
+  },
+  {
+   "id": "engine-78",
+   "issue": 78,
+   "question": "Surface parity imported MCE's hardcoding: presentation values must be data, and type lists must be open sets\n\nRaised by Mark on `EFFECT_COLORS` being hardcoded. It is one instance of a class, and the class was created by how surface parity was specified, including by me. ## Why this happened **Parity with MCE was the target, so MCE's limitations came along with its features.** MCE is a chess engine; a hardcoded list of three effect colours is entirely reasonable there because chess has three effects. The engine is not a chess engine, and the same list is a ceiling. Mark's framing from the outset was that the engine should do things MCE structurally could not. Using MCE as the specification quietly inverts that: **parity is a floor, and we have been treating it as the definition of done.** ## Instances visible in the current batch All from the surface work just landed. Listing what is checkable rather than speculating. | Item | Current | Problem | |---|---|---| | `EFFECT_COLORS` | Hardcoded map | Raised by Mark. Cannot be themed or extended | | `paintEffect()` effect types | **immune, petrified, poison** | **A closed enumeration.** This is the same shape as the `drop / place / duck` list fixed in #76, recurring one layer up. An effect type outside the three renders nothing, silently | | Capture burst | 8 particles, 400ms | Baked constants | | Slide animation | 220ms cubic ease-out | Baked, and see below | | Piece set picker | auto, mce-fairy-complete, mce-standard, cburnett | Four hardcoded entries. ops#29 recorded **96 sets** available | ### Two of these are parity gaps, not just har...",
+   "files": [
+    "js/play-overlays.js",
+    "js/play-shared.js"
+   ],
+   "commits": [
+    "e3ae92d42"
+   ]
+  },
+  {
+   "id": "engine-72",
+   "issue": 72,
+   "question": "Runtime piece composition (absorptionChess)\n\n## Problem Absorption chess creates piece types at runtime that did not exist at game start. A rook that captures a knight becomes rook+knight (chancellor). Capture a bishop next and it's rook+bishop+knight (amazon). The possible set is combinatorial (2^4 non-trivial ability combinations), so frontmatter cannot express it. This is NOT a #71 problem (custom piece definitions from frontmatter). Frontmatter-defined pieces are static and known at load time. Absorption produces types dynamically during play. ## Current state MCE handles this via: - `pieceData[sq].ab` — bitmask of abilities (knight=1, bishop=2, rook=4, queen=R+B=6, amazon=R+B+N=7) - `typeForAbilities()` — maps bitmask to registered piece types (a=archbishop, c=chancellor, m=amazon) - Custom piece registrations for 'a', 'c', 'm' with compound movement - `mutateBoard()` to change the piece type after capture The chess-plugin cannot replicate this because: 1. It has no compound piece type registry 2. `getLegalMoves` generates moves based on `pieceConfigs[type]`, which only has standard types 3. No mechanism for a piece to move \"like X and Y combined\" ## What's needed A runtime piece composition system that: - Stores ability bitmask per square (like MCE's `pieceData`) - Generates moves as the UNION of constituent piece movements - Integrates with legality checking (check detection must know compound attacks) - Works with the existing `afterMove` mechanism for triggering the mutation ## Harvester evidence 19/20 applicat...",
+   "files": [
+    "js/game-play.js",
+    "packages/plugins/chess/src/variants/absorption-chess.js"
+   ],
+   "commits": [
+    "62b1d49f1"
+   ]
+  },
+  {
+   "id": "engine-74",
+   "issue": 74,
+   "question": "Shared components: chess consumes component-dice and topologies/hex, never local copies\n\n## The homes already exist As the port reaches variants needing dice and hex, the question is where those live. They already have homes, built for exactly this: | Need | Home | State | |---|---|---| | Dice | `packages/component-dice/` — `standard-dice.js`, `dice-expression.js` | Built | | Seeded RNG | `packages/core/src/rng.js` + `xorshift.js` | Built | | Hex topology | `packages/topologies/hex/` — beside `grid`, `graph`, `pit`, `tableau`, `track`, with `registry.js` | Built | MCE was self-contained, so anything chess needed had to be built inside chess. **That constraint is the reason these components were pulled out into the engine in the first place, and it expires the moment a variant runs on the generic plugin.** The risk now is not that shared modules are missing. It is that chess reimplements them locally out of habit, and nobody notices until there are two hex implementations disagreeing about neighbour ordering. ## Dice: this is a correctness rule, not a tidiness rule `createStandardDice(config)` already has the right shape: ```js function roll(rng) { const results = [] for (let i = 0; i < count; i++) results.push(rng.nextInt(1, faces)) return results } ``` **The RNG is injected, not ambient.** No `Math.random()`. That single decision is what makes three separate things work: - **Replay** — a game is reproducible from its seed plus its move list - **The parity harness** — both engines can be given the same seed and compared - **Network play, later** — both clients de...",
+   "files": [
+    "packages/plugins/chess/src/chess-plugin.js",
+    "packages/plugins/chess/src/variants/index.js"
+   ],
+   "commits": [
+    "13d08586a",
+    "0138b2552"
+   ]
+  },
+  {
+   "id": "engine-73",
+   "issue": 73,
+   "question": "Visibility and hidden information: one capability serving four families, or three capabilities pretending to be one\n\nSpec written ahead of the port reaching it. **Read before building anything, because \"visibility\" is not one thing.** ## The consumers | Variant | Family | Status | |---|---|---| | `darkChess` | chess | MCE port target, blocked | | `fogOfWar` | chess | MCE port target, blocked | | `kriegspiel` | chess | Documented, never implemented. #60 | | `phantom-go` | go | #56 Wave 3 | | `jieqi` | xiangqi | #56 Wave 3 | Only the first two are on the current port. **The other three should not be precluded by the design**, which is the entire reason for specifying before building. ## They need three different things This is the finding. A cell-visibility mask, which is what MCE implements and what an obvious design would produce, serves only the first group. ### 1. Positional fog — `darkChess`, `fogOfWar` Some cells are hidden. What differs is only which: - **`darkChess`** — you see squares occupied by your own pieces, nothing else - **`fogOfWar`** — you see your own pieces **plus every square one of them can legally move to** A boolean mask per cell per player expresses both. MCE already does exactly this: `visibility(g, side)` returns the visible set. ### 2. Hidden identity — `jieqi` Pieces begin **face down**. You can see that a piece occupies a square and which side owns it. You cannot see **what it is** until it moves and reveals. A cell mask cannot express this. The cell is visible; its *contents* are partially known. ### 3. Referee-mediated — `kriegspiel`, `phantom-go` You cannot se...",
+   "files": [
+    "js/game-play.js",
+    "packages/play/src/play.js",
+    "packages/plugins/chess/src/chess-plugin.js",
+    "packages/plugins/chess/src/variants/index.js"
+   ],
+   "commits": [
+    "d03e39027",
+    "4ddd2ff4c"
+   ]
+  },
+  {
+   "id": "engine-66",
+   "issue": 66,
+   "question": "Xiangqi palace does not render: left behind in the ops migration, and the decoration vocabulary cannot express it\n\nReported from the play page: the xiangqi palace is not drawn, and pieces can be moved through the palace area freely because nothing is there. The move-legality half is fine. #53 Phase 3 made `inPalace()` read bounds from config, so the plugin enforces palace confinement correctly. **This is purely the render.** ## Cause `moddable-rules/games/xiangqi/content/rulebook.md` declares: ```yaml render: boardStyle: xiangqi river: true palace: true # ← legacy boolean, nothing reads it ops: - op: cells - op: grid-lines split: topRow: 4 bottomRow: 5 decorations: - type: gap rows: [4, 5] - type: texts items: - text: \"楚 河\" position: river-left - text: \"漢 界\" position: river-right ``` **There is no palace op and no palace decoration.** The only mention of the palace is the bare `palace: true` flag. Compare the river, which is fully expressed in the ops model: `grid-lines` gets a `split` so the lines break at the river, a `gap` decoration opens the rows, and `texts` places 楚河漢界. The river was migrated. The palace was not, and `palace: true` is now a dead flag sitting next to `river: true`, which is also dead but harmless because the river's real implementation replaced it. Compare shogi, which expresses its equivalent region features explicitly: ```yaml decorations: - type: markers at: [[2,2],[2,6],[6,2],[6,6]] - type: tint region: { rows: [0, 2] } ``` ## Why it was dropped rather than ported The palace is **two diagonal line segments** in each 3×3 palace, corner to corner. Look at the deco...",
+   "files": [
+    "packages/schema/src/produce-layout.js"
+   ],
+   "commits": [
+    "f304afa4d"
+   ]
+  },
+  {
+   "id": "engine-77",
+   "issue": 77,
+   "question": "Failure modes from the MCE absorption, and how to make each one mechanical\n\nRetrospective on the port. Four distinct failure classes recurred, each more than twice. Writing them down as prose would be the fifth mistake, so each is paired with an enforcement that does not depend on anyone remembering it. --- ## 1. Fail-silent defaults **Four instances, all in one session, all the same shape: bad input produced plausible-looking nothing rather than an error.** | Where | What happened | |---|---| | `movesOwnPiece` | An action omitting the flag **skipped check filtering entirely**, permitting a move that leaves your own king in check | | `enPassantTarget` | Changed from reset-on-action to inherit-on-action, leaving a stale en passant window open after a drop | | `halfmoveClock` | Same change, silently altering when the fifty-move draw fires | | `buildCellFill(undefined, {})` | Returned `null` for a malformed config, so the comparison page rendered a blank board instead of reporting the error | The last one cost a whole debugging cycle and a screenshot round trip, because **a blank board is indistinguishable from a board with no pieces.** Those two states need opposite responses and looked identical. ### Rule **Config resolution failures throw. They never return empty, null, or a default.** Where a default genuinely is correct, it points at the strict option: filter rather than skip, reset rather than inherit, reject rather than accept. ### Enforcement - A `resolveOrThrow` helper for config lookup, used by the render and action paths - A test per resolver...",
+   "files": [
+    "js/game-play.js",
+    "js/play-shared.js",
+    "packages/plugins/chess/src/variants/index.js"
+   ],
+   "commits": [
+    "f4300e3cd",
+    "f892ac9d8"
+   ]
+  },
+  {
+   "id": "engine-80",
+   "issue": 80,
+   "question": "Consolidate play into one page: a single game picker across all families, two-sidebar layout, no navigation chain\n\nRaised by Mark. Reaching a game currently means a board or diagram selection, then a click through to the play page, then another control to switch engines. It should be one interface that shows and switches between all games, with the two-sidebar layout used everywhere. ## Why now rather than later **Half the current navigation chain is scaffolding scheduled for deletion.** The engine toggle exists only for the MCE transition (#57). Once MCE is removed it disappears entirely. Consolidating now means designing for the post-MCE world rather than building a permanent home for a temporary control. **It is also a prerequisite for team testing.** ops#86 proposes a `dev` preview so the team can play without a production deploy. A team member landing on that preview needs to reach any of 103 variants across five families from one control. Right now reaching a non-chess family effectively requires knowing URL parameters, which means the four families nobody has seen would stay unseen even after being deployed. **And the layout work is already done.** `game-play.js` is family-agnostic and the two-sidebar layout landed in `e0f413a`. What is fragmented is navigation, not presentation. ## What this is not **The board studio stays separate.** Boards, Pieces, Tiles and Create are design tools with a different purpose. This is about collapsing the path *to play*, not merging the studio into the play surface. ## Proposed shape **One page. One game picker. Everything else in the sidebars.** -...",
+   "files": [
+    "js/game-play.js",
+    "js/play-shared.js",
+    "packages/play/src/embed.js",
+    "scripts/gen-playability-manifest.mjs"
+   ],
+   "commits": [
+    "679ad3f03"
+   ]
+  },
+  {
+   "id": "engine-70",
+   "issue": 70,
+   "question": "Work order 3: resolve divergences, close the gates, then start the port\n\nFollows #69, now closed. Self-contained. Work top to bottom. This batch closes every open question standing between here and the #57 chess port, then starts it. **Read `.moddable/parity-protocol.md` in moddable-ops before P1.** It was updated 2026-07-31 with anti-drift mechanisms and now carries the authority for both open divergences. --- ## P1 — Resolve the two divergences The authority is established and the specific tests are written up in the protocol file and in https://github.com/Moddable-Games/moddable-engine/issues/69#issuecomment-5140541480. Nothing here needs judgement, only checking implementations against cited rules. ### racingKings Authority: `games/chess/content/variants/racing-kings.md` - **\"No move may give check (to either King).\"** Stronger than ordinary chess. Giving check to the **opponent** is also illegal. An implementation filtering only self-check generates a larger move set from move one, and that is the likely cause of a divergence within 10 plies - **\"If White reaches rank 8, Black gets one more move; if Black also reaches rank 8, the game is a draw.\"** Verify separately, since it will not appear within 10 plies ### antichess Authority: `games/chess/content/variants/antichess.md` - **\"The King has no royal status.\"** An implementation still filtering moves that expose its own king generates a smaller move set immediately. Likely cause - Pawns may promote to King, in addition to the usual pieces - Stalemate is a **win** for the stalemated player **...",
+   "files": [
+    "js/game-play.js",
+    "js/play-shared.js",
+    "packages/plugins/chess/src/chess-plugin.js",
+    "packages/plugins/chess/src/variants/five-check.js",
+    "packages/plugins/chess/src/variants/three-check.js"
+   ],
+   "commits": [
+    "c3b19a4a7",
+    "58e768399"
+   ]
+  },
+  {
+   "id": "engine-71",
+   "issue": 71,
+   "question": "Variant registries should hold functions only: everything declarative comes from frontmatter\n\nThe natural endpoint of #53, which intended this and delivered half of it. ## The duplication, measured Take `capablanca.js` against `capablanca.md`: | Field | In variant JS | In frontmatter | Status | |---|---|---|---| | `setup` | `'rnabqkbcnr/...'` | `engine.setup` | **duplicated** | | `rows`, `cols` | `8`, `10` | `engine.topology.rows/cols` | **duplicated** | | `title` | `'Capablanca Chess'` | `title` | **duplicated** | | `label`, `description`, `rule` | present | `title`, `special`, `win` | **overlapping** | | `promotionChoices` | present | absent | JS only | | `pieces` (movement) | present | absent, except `glinski.md` | JS only | | `vocabulary` | present | present for xiangqi | partly duplicated | | `openingBook` | present | absent | JS only | | surface, render ops, decorations | absent | present | frontmatter only | **The starting position exists in two places.** So do the board dimensions and the title. `start-position-canon.test.js` exists specifically to assert they agree, which is a consistency guard over duplication rather than its elimination. ## #53 Phase 6 intended exactly this > **Phase 6: Variant registries eliminate frontmatter duplication.** Read from moddable-rules at test time. Registry holds gameplay parameters only. What shipped was the canon test: 35 tests verifying every variant's setup and piece symbols against moddable-rules. Valuable, and not the same thing. The duplication remained, guarded. ## `setup-only.js` is the proof Four variants were added...",
+   "files": [
+    "js/game-play.js",
+    "packages/plugins/chess/src/chess-plugin.js",
+    "packages/plugins/chess/src/variants/five-check.js",
+    "packages/plugins/chess/src/variants/three-check.js"
+   ],
+   "commits": [
+    "58e768399",
+    "986932bc2"
+   ]
+  },
+  {
+   "id": "engine-105",
+   "issue": 105,
+   "question": "Add api/stats.json — emit stats during build\n\n## Context moddable-tools now serves a universal `/api/stats` endpoint that aggregates stats from all 4 ecosystem projects. Rules already emits `api/stats.json` during its build (`build-api.mjs`). Engine currently has no equivalent — tools falls back to parsing the nested index files, which is fragile and requires knowledge of the response structure. ## Current state - `api/index.json` has hardcoded `count` fields that are already stale (puzzle count says 1,557, actual is 1,876) - `variant-report.mjs` already computes cross-project stats but only outputs to console - No build step updates counts automatically ## What to add A script (or addition to the existing build process) that generates `api/stats.json`: ```json { \"generated\": \"2026-08-09\", \"pieces\": 115, \"boards\": 333, \"boardFamilies\": 33, \"tiles\": 7, \"puzzles\": 1876, \"puzzlesByType\": { \"standard\": 1118, \"variants\": 758 }, \"playableVariants\": 133, \"playableFamilies\": 6 } ``` This file gets deployed alongside the other api/ files and consumed by: - `tools.moddable.games/api/stats` (universal stats endpoint) - `moddable-web` build process (marketing page numbers) ## Bonus Also fix `api/index.json` stale counts (puzzle count 1,557 should be 1,876) — or better, have the build script update those too. ## Data flow ``` engine build → api/stats.json → tools fetches at request time → /api/stats serves combined → web fetches at build time → marketing pages ```",
+   "files": [
+    "scripts/build-discovery.mjs"
+   ],
+   "commits": [
+    "3d4ff2ef3"
+   ]
+  },
+  {
+   "id": "engine-103",
+   "issue": 103,
+   "question": "Auto-generate sitemap.xml from game/variant data\n\n## Problem sitemap.xml is a static file (95 lines). bump.sh only updates version query strings. New game families/variants don't appear in the sitemap. ## Solution Add a sitemap generator to bump.sh or a build script that reads game families and variants from data output and generates sitemap.xml dynamically with all playable URLs.",
+   "files": [
+    "scripts/build-discovery.mjs"
+   ],
+   "commits": [
+    "3d4ff2ef3"
+   ]
+  },
+  {
+   "id": "engine-100",
+   "issue": 100,
+   "question": "Shogi and xiangqi: getLegalMoves returns empty at game start\n\n## Problem Both families create successfully but `game.getLegalMoves()` returns `[]` from the initial position: - `createGameForFamily('shogi')` → state created, board populated, but `getLegalMoves()` → `[]` - `createGameForFamily('xiangqi')` → same ## Likely cause Both plugins require variant frontmatter to be loaded (via `setRulesReader` or variant registration) before they can resolve their piece movement definitions. Without registered variants, the plugins create the board layout but can't compute legal moves because the movement rules aren't defined. The chess and draughts plugins work because they have hardcoded fallback movement rules in their plugin code. Shogi and xiangqi delegate entirely to frontmatter-driven definitions. ## Impact - moddable-tools conformance test fails for both families - MCP clients can create games but can't play them ## Expected `getLegalMoves()` should return valid moves for the default starting position of each family without requiring external frontmatter loading. ## Source Discovered by moddable-tools conformance test (commit 6deac35).",
+   "files": [
+    "packages/play/src/play.js"
+   ],
+   "commits": [
+    "6d5b415f0"
+   ]
+  },
+  {
+   "id": "engine-99",
+   "issue": 99,
+   "question": "Reversi: no default definition — createGameForFamily fails without explicit opts.definition\n\n## Problem `createGameForFamily('reversi')` throws: ``` No default definition for family: \"reversi\". Provide a definition via opts.definition. ``` Chess, draughts, go, shogi, and xiangqi all work without an explicit definition because they have entries in `DEFAULT_DEFINITIONS`. Reversi was added as a plugin (PR #93) but its default frontmatter definition wasn't registered in the play kit's defaults map. ## Impact - moddable-tools conformance test fails for reversi - Any MCP client calling `play_create_game({family:'reversi'})` gets an error - Reversi was advertised as playable in the playability manifest ## Expected `createGameForFamily('reversi')` should produce a standard 8x8 reversi game with the default starting position (4 pieces in the center). ## Source Discovered by moddable-tools conformance test (commit 6deac35).",
+   "files": [
+    "packages/play/src/play.js"
+   ],
+   "commits": [
+    "6d5b415f0"
+   ]
+  }
+ ]
+}

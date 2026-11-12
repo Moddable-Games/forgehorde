@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import audit, backends, bench, conversations, corpus, evals, events, history, jobs, keys, memory, overview, tools, uploads
+from . import audit, backends, bench, conversations, corpus, evals, events, history, jobs, keys, memory, overview, retrieve, tools, uploads
 from .auth import Caller, caller, scoped
 from .config import CATALOG, DATA, VERSION
 
@@ -311,6 +311,15 @@ def corpus_doc(name: str, id: str, c: Caller = Depends(scoped("read-outputs"))):
         raise HTTPException(404, str(e))
 
 
+@api.post("/corpus/{name}/embed")
+def corpus_embed(name: str, c: Caller = Depends(scoped("run-tools"))):
+    """Queue the embedding index for a corpus (heavy job), for hybrid search."""
+    try:
+        return retrieve.submit_index(name, c.name)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
 @api.get("/history")
 def score_history(c: Caller = Depends(scoped("read-outputs"))):
     """Every eval and bench score by date, and each corpus's size per build."""
@@ -335,6 +344,7 @@ def eval_detail(name: str, c: Caller = Depends(scoped("read-outputs"))):
 class EvalRun(BaseModel):
     models: list[str]
     retrieval: bool = False
+    search: str = "words"
 
 
 @api.post("/evals/{name}/run")
@@ -342,7 +352,7 @@ def eval_run(name: str, body: EvalRun, c: Caller = Depends(scoped("run-tools")))
     """Queue a run of the set for each model (a job): closed book, or with retrieval
     (each question sent with the corpus passages a word search ranks top)."""
     try:
-        return evals.submit(name, body.models, c.name, body.retrieval)
+        return evals.submit(name, body.models, c.name, body.retrieval, body.search)
     except ValueError as e:
         raise HTTPException(400, str(e))
 

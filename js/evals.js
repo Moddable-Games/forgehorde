@@ -2,6 +2,7 @@
 // model, a form to queue a run, and every question with each model's reply,
 // so misses can be read rather than just counted.
 import { el, get, pageHead, send } from "./api.js";
+import { qualityPanel } from "./eval-charts.js";
 
 export async function render(view, [name]) {
   const sets = await get("/api/evals");
@@ -13,7 +14,8 @@ export async function render(view, [name]) {
   const d = await get(`/api/evals/${set.name}`);
   const problems = Object.keys(d.problems).length;
   view.append(pageHead("Evals", d.about),
-    el("div.eval-top", {}, board(set), await runForm(set.name, problems)),
+    el("div.eval-top", {}, board(set), await runForm(set.name, problems, { ...set.embeddings, corpus: set.corpus })),
+    set.compare.length ? await qualityPanel(set.compare, set.items) : el("span"),
     questions(d));
 }
 
@@ -25,17 +27,20 @@ function board(set) {
     set.compare.length
       ? el("div.scroll-x", {}, el("table.list.board", {},
         el("thead", {}, el("tr", {}, el("th", {}, "Model"), el("th", {}, "Closed book"),
-          el("th", {}, "With retrieval"), el("th", {}, "Gain"), el("th", {}, "Time (closed / retrieval)"))),
+          el("th", {}, "Word search"), el("th", {}, "Word and meaning search"), el("th", {}, "Gain"),
+          el("th", {}, "Time (closed / words / both)"))),
         el("tbody", {}, set.compare.map((r) => el("tr", {},
           el("td", {}, r.model.replace(/^ollama:/, "")),
           score(r.closed),
-          score(r.retrieval),
+          score(r.words),
+          score(r.hybrid),
           el("td.num", {}, r.gain === null ? "" : (r.gain > 0 ? "+" : "") + r.gain),
-          el("td.num.small", {}, timing(r.closed), " / ", timing(r.retrieval)))))))
+          el("td.num.small", {}, timing(r.closed), " / ", timing(r.words), " / ", timing(r.hybrid)))))))
       : el("p.empty", {}, "No model has run this set yet."),
     el("p.small.muted", {}, "Closed book: the model answers from its training alone, with no Moddable material. " +
-      "With retrieval: each question is sent with the four corpus passages a word search ranks top. " +
-      "The gap between the two is what the corpus adds before any fine-tuning; a fine-tuned model will be its own row. " +
+      "Word search: each question is sent with the four corpus passages a word search (BM25) ranks top. " +
+      "Word and meaning search: the same, ranked by word search and a local embedding model together. " +
+      "Gain is the better search over closed book: what the corpus adds before any fine-tuning; a fine-tuned model will be its own row. " +
       "Scoring is strict: a reply is right only when it contains the quoted answer or an accepted wording as whole words, " +
       "and never when it says it does not know or is reasoning cut off before an answer. " +
       "Closed book has no sources, so a right answer there is training or a guess: public games are in every model's training, and yes/no questions are a coin toss."));
@@ -58,7 +63,8 @@ function score(s) {
 function timing(s) {
   if (!s) return "-";
   const total = s.seconds >= 90 ? `${Math.round(s.seconds / 60)} min` : `${Math.round(s.seconds)} s`;
-  return `${total} (median ${s.median} s)`;
+  const tokens = s.tokens_out == null ? "" : `, ${Math.round(s.tokens_out / 1000 * 10) / 10}k tokens out`;
+  return `${total} (median ${s.median} s${tokens})`;
 }
 
 function scoreBar(share) {
@@ -67,22 +73,35 @@ function scoreBar(share) {
   return i;
 }
 
-async function runForm(name, problems) {
+async function runForm(name, problems, embeddings) {
   const models = await get("/api/models").catch(() => []);
   const picks = el("div.checks", {}, models.filter((m) => m.downloaded !== false).map((m) =>
     el("label", {}, el("input", { type: "checkbox", value: m.id }), " ", m.id.replace(/^ollama:/, ""))));
   const note = el("p.small.muted", {}, "Runs queue behind any other heavy job; each model is unloaded after its turn.");
-  const run = (retrieval) => el("button", { type: "button", disabled: problems > 0, onclick: async () => {
+  const run = (retrieval, search, label) => el("button", { type: "button",
+    disabled: problems > 0 || (search === "hybrid" && !embeddings.current), onclick: async () => {
     const chosen = [...picks.querySelectorAll("input:checked")].map((i) => i.value);
     try {
-      const job = await send("POST", `/api/evals/${name}/run`, { models: chosen, retrieval });
+      const job = await send("POST", `/api/evals/${name}/run`, { models: chosen, retrieval, search });
       note.replaceChildren("Queued as ", el("a", { href: "#jobs" }, job.id), ". Scores appear here when it finishes.");
     } catch (e) {
       note.replaceChildren(el("span.error", {}, e.message));
     }
-  } }, retrieval ? "Run with retrieval" : "Run closed book");
+  } }, label);
+  const index = embeddings.current
+    ? el("p.small.muted", {}, `Embedding index: ${embeddings.built.passages} passages with ${embeddings.model}.`)
+    : el("p.small", {}, el("span.muted", {}, "Word and meaning search needs the embedding index (a heavy job, a few minutes). "),
+      el("button.ghost", { type: "button", onclick: async (e) => {
+        try {
+          const job = await send("POST", `/api/corpus/${embeddings.corpus}/embed`, {});
+          e.target.replaceWith(el("span", {}, "Queued as ", el("a", { href: "#jobs" }, job.id)));
+        } catch (err) {
+          note.replaceChildren(el("span.error", {}, err.message));
+        }
+      } }, "Build it"));
   return el("section.panel.panel-pad.stack", {}, el("h2.label", {}, "Run the set"), picks,
-    el("div.row", {}, run(false), run(true)), note);
+    el("div.row", {}, run(false, "words", "Run closed book"), run(true, "words", "Run with word search"),
+      run(true, "hybrid", "Run with word and meaning search")), index, note);
 }
 
 function questions(d) {

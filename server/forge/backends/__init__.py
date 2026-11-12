@@ -8,9 +8,10 @@ BACKENDS = {ollama.NAME: ollama, mlx.NAME: mlx}
 
 
 async def all_models():
+    """Chat models only: embedding models (used by retrieval, not for talking to) are left out."""
     out = []
     for backend in BACKENDS.values():
-        out += await backend.models()
+        out += [m for m in await backend.models() if "embed" not in m["id"].lower()]
     return out
 
 
