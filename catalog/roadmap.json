@@ -54,7 +54,7 @@
     {"text": "Basic Pitch audio to MIDI (Apache 2.0): melodies from samples or a hum into notes for lmms-song.py", "status": "later"},
     {"text": "Apply art-check repairs to the in-game buildings: review the repaired copies, then rebuild and upload the master sheets (pieces keep their Studio settings)", "status": "next"},
     {"text": "Voice check for Japanese and Chinese by reading, not spelling (a kana reading for both sides, e.g. fugashi + UniDic), so kanji against kana stops counting as an error", "status": "later"},
-    {"text": "Re-record the lines the voice check flags (names spelt for the voice, e.g. Kepri for Khepri), then check again", "status": "next"}
+    {"text": "Re-record the lines the voice check flags (names spelt for the voice, e.g. Kepri for Khepri), then check again", "status": "done", "result": "2026-11-12: rpgjs speak-intros.py reads an optional say field (Kokoro inline phonemes, kana for misread kanji). Nine intros re-recorded and uploaded to Studio (36 placements); flagged intros 16 -> 10, the rest Whisper's own spelling (Toby, Brand), the cyborg treatment (Corbin) or kanji against kana."}
    ]},
   {"title": "5. Sprite and map pipeline research", "why": "The repos on the Research page, tried one at a time, kept only if they beat what we have.",
    "steps": [
