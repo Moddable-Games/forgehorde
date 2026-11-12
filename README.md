@@ -41,12 +41,13 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 | `tools/` | Tool plug-ins |
 | `catalog/` | Research cards, roadmap, bench tasks, saved prompts (JSON) |
 | `docs/` | The guides above, also shown in the UI |
-| `bin/` | `forge` (start), `forge-key` (keys), `forge-mcp-headers` (agent key from the Keychain), `corpus-build.py` (text corpus with licences), `bench-check.py`, `roadmap-format.py` |
+| `bin/` | `forge` (start), `forge-key` (keys), `forge-mcp-headers` (agent key from the Keychain), `corpus-build.py` (text corpus with licences), `eval-check.py` and `eval-run.py` (evaluation sets), `bench-check.py`, `roadmap-format.py` |
 | `data/` | Conversations, outputs, jobs, audit log, key hashes (not in git) |
 
 ## Changelog
 
 #### 2026-11-12
+- Moddable evaluation set: 50 questions on the rulebooks, engine, tools and site, each answer backed by a quote checked word for word against the corpus; a runner scores a model closed book
 - Corpus builder: Moddable's rulebooks, engine, tools and site as 1,304 documents, each with its source, commit, repository visibility and licence (per game for third-party rulebooks), secrets checked, non-commercial sources flagged
 - Pixelbolt trial (sandboxed): its fluid steam is hard-edged pixel art that clashes with painted buildings; our building-fx steam stays
 - unfake.js trial (sandboxed): its grid detection does not suit ChatGPT building art, but its dominant-colour downscale keeps neon sharper than our area-average; comparison image in `docs/trials/`
