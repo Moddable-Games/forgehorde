@@ -34,10 +34,10 @@
     {"text": "Kokoro voices with the Neon Knights treatments", "status": "done"},
     {"text": "Stable Audio Open ambience beds, checked by CLAP", "status": "next"},
     {"text": "ACE-Step and MusicGen music sketches", "status": "later"},
-    {"text": "SAM 2.1 cut-outs (click points in the UI, mask out)", "status": "next"},
+    {"text": "SAM 2.1 cut-outs (click points in the UI, mask out)", "status": "done", "result": "SAM cut-out tool: transparent PNG, mask and a check image; about 2-4 s per cut on the M1 Pro, 13.5 GB machine peak. One click took a whole building; a keep click on its neon sign plus a leave-out click on the roof took the sign alone."},
     {"text": "Depth Anything V2 depth maps for parallax and elevation tests", "status": "later"},
     {"text": "SDXL + pixel-art-xl and controlnet-tile image generation (heavy: queue only)", "status": "later"},
-    {"text": "Image tools need an image input field in tool.json (upload, then path to run.py)", "status": "next"}
+    {"text": "Image tools need an image input field in tool.json (upload, then path to run.py)", "status": "done", "result": "image and points input types: upload in the form (or POST /api/uploads, MCP upload_image), or another job's file as job:<id>/<file>; points are clicks on the image, shift-click to leave out."}
    ]},
   {"title": "5. Sprite and map pipeline research", "why": "The repos on the Research page, tried one at a time, kept only if they beat what we have.",
    "steps": [

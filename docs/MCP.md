@@ -22,6 +22,7 @@ Each agent gets its own key, so the audit log shows who did what and a key can b
 | `list_models` | chat | local models and their ids |
 | `chat(model, message, system?, conversation_id?, temperature?, think?)` | chat | one message, the whole answer back; saves the conversation and returns its id |
 | `list_tools` | run-tools | tool plug-ins with their inputs and allowed choices |
+| `upload_image(data_base64)` | run-tools | an image for a tool's image input; returns `{id}` |
 | `run_tool(tool_id, inputs_json)` | run-tools | queue a tool job; returns the job |
 | `get_job(job_id)` | read-outputs | status, log, result |
 | `read_output(job_id, name)` | read-outputs | text files as text; other files as a local path and REST URL |
@@ -36,5 +37,7 @@ A call without the scope fails with the reason ("this key lacks the 'run-tools' 
 1. `list_models`, then `chat` with `ollama:qwen3.5:9b` for a second opinion from a local model.
 2. `list_tools`, then `run_tool("kokoro-voices", "{\"text\": \"...\", \"voice\": \"bf_lily\", \"treatment\": \"city\"}")`.
 3. `get_job` every few seconds until `done`; `read_output` for the file.
+
+An image tool: `upload_image` (or pass `job:<job id>/<file>` from an earlier job), then `run_tool("sam-cutout", "{\"image\": \"<id>\", \"points\": [[200, 345, 1]]}")`.
 
 Heavy jobs run one at a time, so a job may wait in the queue behind another.

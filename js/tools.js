@@ -12,8 +12,22 @@ export async function render(view, [toolId]) {
 
   const fields = {};
   const form = el("div.tool-form", {});
+  const pickers = {};   // image input name -> its click stage (for a points input)
   for (const [name, spec] of Object.entries(tool.inputs || {})) {
     let input;
+    if (spec.type === "image") {
+      const field = imageInput(spec, (url) => pickers[name]?.show(url));
+      fields[name] = { spec, value: field.value };
+      form.append(field.node);
+      continue;
+    }
+    if (spec.type === "points") {
+      const stage = pointsInput(spec);
+      pickers[spec.image] = stage;
+      fields[name] = { spec, value: stage.value };
+      form.append(stage.node);
+      continue;
+    }
     if (spec.choices) {
       input = el("select", {}, spec.choices.map((c) => typeof c === "object"
         ? el("option", { value: c.value }, c.label) : el("option", { value: c }, c)));
@@ -25,14 +39,17 @@ export async function render(view, [toolId]) {
       input = el("input", { type: "text", maxlength: spec.max_length });
     }
     if (spec.default !== undefined) input.value = spec.default;
-    fields[name] = { input, spec };
+    fields[name] = { spec, value: () => (spec.type === "number" ? Number(input.value) : input.value) };
     form.append(el("label.field", {}, el("span.label", {}, spec.label || name), input,
       spec.help ? el("span.hint", {}, spec.help) : null));
   }
   const result = el("div.tool-result", {});
   const run = el("button.primary", { onclick: async () => {
     const inputs = {};
-    for (const [name, { input, spec }] of Object.entries(fields)) inputs[name] = spec.type === "number" ? Number(input.value) : input.value;
+    for (const [name, { value }] of Object.entries(fields)) {
+      const v = value();
+      if (v !== null && v !== undefined) inputs[name] = v;
+    }
     run.disabled = true;
     result.replaceChildren(el("span.pill.warn", {}, "queued"));
     try {
@@ -53,6 +70,70 @@ export async function render(view, [toolId]) {
         el("dt", {}, "Licence"), el("dd", {}, tool.licence || "not recorded"),
         tool.source ? [el("dt", {}, "Source"), el("dd", {}, link(tool.source, tool.source.replace(/^https?:\/\//, "")))] : null,
         el("dt", {}, "Runs in"), el("dd", {}, `the ${tool.runtime || "forge"} Python environment`)))));
+}
+
+// An image input: pick a file, it uploads at once (POST /api/uploads) and the
+// field's value is the upload id.
+function imageInput(spec, onImage) {
+  let id = null;
+  const status = el("span.hint", {}, spec.help || "");
+  const file = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif" });
+  file.addEventListener("change", async () => {
+    const f = file.files[0];
+    if (!f) return;
+    id = null;
+    status.textContent = `Uploading ${f.name}…`;
+    try {
+      const r = await fetch("/api/uploads", { method: "POST", credentials: "same-origin",
+        headers: { "content-type": f.type || "application/octet-stream" }, body: f });
+      const body = await r.json();
+      if (!r.ok) throw new Error(body.detail || r.statusText);
+      id = body.id;
+      status.textContent = `${f.name}, ${(f.size / 1e6).toFixed(2)} MB, uploaded`;
+      onImage(URL.createObjectURL(f));
+    } catch (e) {
+      status.textContent = `Upload failed: ${e.message}`;
+    }
+  });
+  return { node: el("label.field", {}, el("span.label", {}, spec.label || "Image"), file, status), value: () => id };
+}
+
+// A points input: click the image to keep that part, shift-click to leave
+// something out. Points are in the image's own pixels.
+function pointsInput(spec) {
+  const points = [];
+  const img = el("img", { alt: "Click to place points" });
+  const marks = el("div.pick-marks", {});
+  const stage = el("div.pick-stage", { hidden: true }, img, marks);
+  const count = el("span.hint", {}, "Pick an image first.");
+  const clear = el("button.small", { type: "button", onclick: () => { points.length = 0; draw(); } }, "Clear clicks");
+  const draw = () => {
+    marks.replaceChildren(...points.map(([x, y, keep]) => {
+      const dot = el("span.pick-dot" + (keep ? ".keep" : ".drop"), { title: keep ? "keep" : "leave out" });
+      dot.style.left = `${(x / img.naturalWidth) * 100}%`;
+      dot.style.top = `${(y / img.naturalHeight) * 100}%`;
+      return dot;
+    }));
+    const keep = points.filter((p) => p[2]).length;
+    count.textContent = points.length ? `${keep} to keep, ${points.length - keep} to leave out` : (spec.help || "Click the object.");
+  };
+  stage.addEventListener("click", (e) => {
+    const r = img.getBoundingClientRect();
+    const x = Math.round(((e.clientX - r.left) / r.width) * img.naturalWidth);
+    const y = Math.round(((e.clientY - r.top) / r.height) * img.naturalHeight);
+    if (points.length < (spec.max || 50)) points.push([x, y, e.shiftKey || e.altKey ? 0 : 1]);
+    draw();
+  });
+  return {
+    node: el("div.field", {}, el("span.label", {}, spec.label || "Points"), stage, el("div.row", {}, count, clear)),
+    value: () => points.map((p) => [...p]),
+    show(url) {
+      img.src = url;
+      stage.hidden = false;
+      points.length = 0;
+      img.onload = draw;
+    },
+  };
 }
 
 function follow(jobId, box, finished) {

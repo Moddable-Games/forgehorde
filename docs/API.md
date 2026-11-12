@@ -32,7 +32,7 @@ No key: 401. Missing scope: 403 with the scope named. Every call, allowed or not
 
 | Method and path | Scope | Does |
 |---|---|---|
-| `GET /api/status` | any | version, you and your scopes, model and tool counts, the queue |
+| `GET /api/status` | any | version, you and your scopes, model and tool counts, the queue, memory (in use, swap, models held) |
 | `GET /api/models` | chat | `[{id, backend, name, size_gb, params, quant}]`; ids look like `ollama:qwen3.5:9b` or `mlx:mlx-community/Qwen3.5-9B-4bit` |
 | `POST /api/models/download` | run-tools | `{model: "mlx:<repo>"}` -> a download job (MLX only; chat never downloads by itself) |
 | `POST /api/chat` | chat | streams NDJSON (below) |
@@ -44,9 +44,11 @@ No key: 401. Missing scope: 403 with the scope named. Every call, allowed or not
 | `POST /api/prompts` | chat | `{name, text}` -> save a system prompt (same name replaces it) |
 | `DELETE /api/prompts/{id}` | chat | delete one of yours (shipped prompts stay: 404) |
 | `GET /api/tools` | any | tool manifests (inputs, choices, outputs, licence) |
-| `POST /api/tools/{id}/run` | run-tools | `{inputs: {...}}` -> the queued job |
+| `POST /api/uploads` | run-tools | the image's bytes as the body (PNG, JPEG, WebP, GIF, up to 25 MB) -> `{id}` for an image input |
+| `GET /api/uploads/{id}` | read-outputs | an uploaded image |
+| `POST /api/tools/{id}/run` | run-tools | `{inputs: {...}}` -> the queued job; image inputs take an upload id or `job:<job id>/<file>` |
 | `GET /api/jobs` | read-outputs | latest jobs |
-| `GET /api/jobs/{id}` | read-outputs | status (`queued`, `running`, `done`, `failed`), log, result |
+| `GET /api/jobs/{id}` | read-outputs | status (`queued`, `running`, `done`, `failed`), log, result, `memory` (peaks while it ran) |
 | `GET /api/outputs/{job}/{file}` | read-outputs | a job's file |
 | `DELETE /api/jobs/{id}` | run-tools | delete a finished job and its files |
 | `GET /api/bench/tasks` | any | coding tasks with prompts and tests |

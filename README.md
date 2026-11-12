@@ -20,7 +20,7 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 - **Compare** one prompt across several models, side by side.
 - **Chat** with any Ollama or MLX model: system prompts (and saved ones), thinking on or off, saved conversations, model switching mid-chat, tokens per second on every answer.
 - **Coding bench**: one task to several models in turn, answers side by side, the task's tests run on each answer.
-- **Tools** as plug-ins (`tools/<id>/tool.json` + `run.py`), each in the Python environment that already has its model. First tool: Kokoro voices with radio, PA, vocoder and other treatments.
+- **Tools** as plug-ins (`tools/<id>/tool.json` + `run.py`), each in the Python environment that already has its model. Kokoro voices with radio, PA, vocoder and other treatments; SAM 2.1 cut-outs from clicks on an image.
 - **Jobs**: one heavy job at a time, so models never fight over memory.
 - **Research cards** for repos and datasets under consideration (licence, what it does, fit, effort) and a **roadmap**.
 - **REST API** (`/api`, live reference at `/api/docs`) and **MCP** (`/mcp`), both behind per-agent keys with scopes `chat`, `run-tools`, `read-outputs`, `admin`. Keys live in the macOS Keychain; Forge stores only hashes. Every call is logged.
@@ -47,6 +47,7 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 ## Changelog
 
 #### 2026-11-12
+- Image inputs for tools (upload in the form, by API or MCP, or another job's output) and click points on the image; SAM cut-out as the first image tool (transparent PNG, mask, check image)
 - Redesign across every page: a live memory gauge in the header (held models as segments, hotter near full), three distinct surfaces (page, panels, inset fields), self-hosted Instrument Sans, sentence-case labels; Chat gets a model toolbar and a fold-away system prompt, Tools a form beside the tool's details, Jobs status-striped rows, the roadmap a status column with counts, Docs a side index
 - Memory readout: footer shows memory in use, swap and models held; every job records its peak (machine, Forge and tools, Ollama, MLX, swap growth)
 - MLX against Ollama on Qwen3.5 9B 4-bit: MLX about 30% faster (33.6 against 25.8 tok/s) with a lower memory peak and no swap growth; MLX now unloads after 5 idle minutes like Ollama

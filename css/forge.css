@@ -322,3 +322,19 @@ table.list td pre { margin-top: 6px; max-width: 900px; }
   * { transition: none !important; }
 }
 .panel-pad { padding: 14px 18px; }
+
+/* ---- image click picker (points inputs) ---- */
+.pick-stage { position: relative; display: inline-block; max-width: 100%; cursor: crosshair; line-height: 0;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-s); overflow: hidden;
+  background: repeating-conic-gradient(var(--panel-2) 0 25%, var(--field) 0 50%) 0 0 / 16px 16px; }
+.pick-stage img { max-width: 100%; max-height: 520px; display: block; user-select: none; -webkit-user-drag: none; }
+.pick-marks { position: absolute; inset: 0; pointer-events: none; }
+.pick-dot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
+  border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); }
+.pick-dot.keep { background: var(--ok); }
+.pick-dot.drop { background: var(--bad); }
+input[type="file"] { padding: 6px; cursor: pointer; }
+input[type="file"]::file-selector-button { font: inherit; font-size: var(--fs-s); font-weight: 500; margin-right: 10px;
+  padding: 5px 12px; border-radius: var(--radius-s); border: 1px solid var(--line-strong); background: var(--panel-2);
+  color: var(--text); cursor: pointer; }
+input[type="file"]::file-selector-button:hover { border-color: var(--accent); }

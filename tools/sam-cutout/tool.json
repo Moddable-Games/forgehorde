@@ -1,0 +1,23 @@
+{
+ "id": "sam-cutout",
+ "name": "SAM cut-out",
+ "summary": "Cut an object out of an image with Meta's Segment Anything 2.1: click on the object (and shift-click on anything it should leave out), get a transparent PNG, the mask and a check image. The same model behind the layered NPC walks.",
+ "category": "image",
+ "runtime": "audio",
+ "entry": "run.py",
+ "heavy": true,
+ "inputs": {
+  "image": {"type": "image", "label": "Image", "required": true,
+            "help": "PNG, JPEG, WebP or GIF up to 25 MB. Transparent areas are shown to the model on mid grey."},
+  "points": {"type": "points", "label": "Clicks", "image": "image", "min": 1, "max": 40,
+             "help": "Click the object to keep it; shift-click to leave something out."},
+  "trim": {"type": "choice", "label": "Canvas", "default": "trim",
+           "choices": [{"value": "trim", "label": "Trim to the object"}, {"value": "full", "label": "Keep the full image size"}]},
+  "keep": {"type": "choice", "label": "Mask", "default": "best",
+           "choices": [{"value": "best", "label": "SAM's best guess"}, {"value": "largest", "label": "The largest of its three guesses"}, {"value": "smallest", "label": "The smallest of its three guesses"}]}
+ },
+ "outputs": ["image"],
+ "model": "facebook/sam2.1-hiera-large",
+ "licence": "Apache 2.0 (SAM 2.1 code and weights)",
+ "source": "https://huggingface.co/facebook/sam2.1-hiera-large"
+}

@@ -4,11 +4,11 @@ import re
 import shutil
 import time
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import audit, backends, bench, conversations, events, jobs, keys, memory, tools
+from . import audit, backends, bench, conversations, events, jobs, keys, memory, tools, uploads
 from .auth import Caller, caller, scoped
 from .config import CATALOG, DATA, VERSION
 
@@ -170,6 +170,24 @@ def prompt_delete(pid: str, c: Caller = Depends(scoped("chat"))):
 
 
 # ---- tools and jobs -----------------------------------------------------------
+
+@api.post("/uploads")
+async def upload(request: Request, c: Caller = Depends(scoped("run-tools"))):
+    """An image for a tool's image input: send the file's bytes as the body.
+    Returns {id}; pass the id as the input's value."""
+    try:
+        return uploads.save(await request.body())
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@api.get("/uploads/{uid}")
+def upload_get(uid: str, c: Caller = Depends(scoped("read-outputs"))):
+    try:
+        return FileResponse(uploads.resolve(uid))
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+
 
 @api.get("/tools")
 def tool_list(c: Caller = Depends(caller)):

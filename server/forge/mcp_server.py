@@ -4,6 +4,7 @@ Same keys, scopes and audit log as the REST API: the ASGI guard below reads
 the Bearer key before MCP sees the request, and each tool checks its scope.
 Documented in docs/MCP.md.
 """
+import base64
 import functools
 import json
 import time
@@ -11,7 +12,7 @@ import time
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-from . import audit, backends, bench, conversations, events, jobs, tools
+from . import audit, backends, bench, conversations, events, jobs, tools, uploads
 from .auth import current, identify
 from .config import VERSION
 
@@ -19,7 +20,8 @@ server = MCPServer(
     name="forge",
     version=VERSION,
     instructions=("Forge runs local AI models on Mark's machine. Use list_models then chat to talk to a local "
-                  "LLM; list_tools then run_tool to start a tool job (voices, and more as they are added), "
+                  "LLM; list_tools then run_tool to start a tool job (voices, image cut-outs, and more as they are added; "
+                  "upload_image first for a tool that takes an image), "
                   "then get_job until it is done and read_output for its files. Heavy jobs run one at a time."),
 )
 
@@ -96,6 +98,15 @@ async def run_tool(tool_id: str, inputs_json: str = "{}") -> dict:
     """Queue a tool job. inputs_json is a JSON object of the tool's inputs (see list_tools). Returns the job;
     poll get_job until status is done or failed."""
     return tools.submit(tool_id, json.loads(inputs_json), current.get().name)
+
+
+@server.tool()
+@_logged("upload_image", "run-tools")
+async def upload_image(data_base64: str) -> dict:
+    """Upload an image (PNG, JPEG, WebP or GIF, base64, up to 25 MB) for a tool's image input. Returns {id}:
+    pass the id as that input's value in run_tool. A file another job made can be passed instead as
+    "job:<job id>/<file>" without uploading."""
+    return uploads.save(base64.b64decode(data_base64, validate=True))
 
 
 @server.tool()
