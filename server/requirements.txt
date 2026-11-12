@@ -1,7 +1,8 @@
 fastapi==0.162.5
 httpx==0.28.1
 mcp==2.3.0
-mlx==0.32.4
 mlx-lm==0.32.2
+mlx==0.32.4
+psutil==7.2.2
 pydantic==2.14.3
 uvicorn==0.54.0

@@ -20,6 +20,32 @@ NAME = "mlx"
 _pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="mlx")
 _loaded = {"repo": None, "model": None, "tokenizer": None}
 _busy = threading.Lock()
+_idle = {"timer": None}
+KEEP_ALIVE = SETTINGS.get("mlx_keep_alive_s", 300)   # like Ollama: drop the model after 5 idle minutes
+
+
+def unload():
+    """Release the held model (runs on the MLX thread so it never races a generation)."""
+    def drop():
+        if _loaded["repo"]:
+            _loaded.update(repo=None, model=None, tokenizer=None)
+            gc.collect()
+            try:
+                import mlx.core as mx
+                mx.clear_cache()
+            except Exception:
+                pass
+    _pool.submit(drop)
+
+
+def _touch():
+    """Restart the idle countdown after each answer."""
+    if _idle["timer"]:
+        _idle["timer"].cancel()
+    if KEEP_ALIVE > 0:
+        _idle["timer"] = threading.Timer(KEEP_ALIVE, unload)
+        _idle["timer"].daemon = True
+        _idle["timer"].start()
 
 
 async def models():
@@ -69,7 +95,11 @@ class NotDownloaded(RuntimeError):
 
 def folder_gb(repo):
     folder = Path.home() / ".cache" / "huggingface" / "hub" / ("models--" + repo.replace("/", "--"))
-    return round(sum(f.stat().st_size for f in folder.rglob("*") if f.is_file()) / 1e9, 2) if folder.exists() else 0.0
+    if not folder.exists():
+        return 0.0
+    # huggingface_hub 2.x links blobs to a shared store: count each real file once
+    real = {f.resolve() for f in folder.rglob("*") if f.is_file()}
+    return round(sum(f.stat().st_size for f in real) / 1e9, 2)
 
 
 def _complete(repo):
@@ -117,6 +147,7 @@ async def chat(repo, messages, options=None, think=None):
             _generate(repo, messages, options or {}, think, emit)
         except Exception as e:
             emit({"error": str(e)})
+        _touch()
         emit(None)
 
     loop.run_in_executor(_pool, run)

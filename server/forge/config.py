@@ -23,6 +23,7 @@ DEFAULTS = {
     "ollama_url": "http://127.0.0.1:11434",
     # MLX models (Hugging Face repo ids) offered beside the Ollama ones.
     "mlx_models": ["mlx-community/Qwen3.5-9B-4bit"],
+    "mlx_keep_alive_s": 300,              # unload the MLX model after this many idle seconds (0 = keep)
     # Python interpreters tools can ask for by name (tool.json "runtime").
     "runtimes": {
         "forge": str(ROOT / ".venv" / "bin" / "python"),

@@ -47,6 +47,8 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 ## Changelog
 
 #### 2026-11-12
+- Memory readout: footer shows memory in use, swap and models held; every job records its peak (machine, Forge and tools, Ollama, MLX, swap growth)
+- MLX against Ollama on Qwen3.5 9B 4-bit: MLX about 30% faster (33.6 against 25.8 tok/s) with a lower memory peak and no swap growth; MLX now unloads after 5 idle minutes like Ollama
 - Save as prompt on Chat and Compare: keep a system prompt under a name (`data/prompts.json`), listed under Yours, deletable; shipped prompts stay read-only
 - Compare page: one prompt to several models side by side, with a Markdown digest to copy; Copy and Compare on every chat message
 - Models that think regardless of the switch (Qwen3 Thinking editions) have their reasoning folded into Thinking instead of the answer

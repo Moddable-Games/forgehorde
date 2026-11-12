@@ -4,6 +4,7 @@
  "ui_owner_on_localhost": true,
  "ollama_url": "http://127.0.0.1:11434",
  "mlx_models": ["mlx-community/Qwen3.5-9B-4bit"],
+ "mlx_keep_alive_s": 300,
  "runtimes": {
   "forge": ".venv/bin/python",
   "audio": "/Applications/MAMP/htdocs/rpgjs/tools/audio/.venv/bin/python"

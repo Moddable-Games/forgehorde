@@ -38,9 +38,11 @@ async function status() {
     box.textContent = `${s.models} models · ${s.tools} tools · ${s.ollama ? "Ollama up" : "Ollama down"}`;
     document.getElementById("version").textContent = s.version;
     const q = s.queue;
-    document.getElementById("queue").textContent = q.length
+    const m = s.memory;
+    const held = m.loaded.length ? ` · held: ${m.loaded.map((x) => `${x.name.replace(/^ollama:|^mlx:mlx-community\//, "")} ${x.gb} GB`).join(", ")}` : "";
+    document.getElementById("queue").textContent = (q.length
       ? `${q.filter((j) => j.status === "running").length} running, ${q.filter((j) => j.status === "queued").length} queued`
-      : "queue empty";
+      : "queue empty") + ` · memory ${m.used_gb} of ${m.total_gb} GB${m.swap_gb ? `, swap ${m.swap_gb} GB` : ""}${held}`;
   } catch (e) {
     box.className = "status bad";
     box.textContent = e.message.includes("Bearer") ? "not signed in: open Forge from 127.0.0.1" : "server unreachable";

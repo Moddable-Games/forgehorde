@@ -33,7 +33,18 @@ function card(job) {
     job.kind === "tool" ? el("p.lede", {}, Object.entries(job.params.inputs).map(([k, v]) => `${k}: ${String(v).slice(0, 80)}`).join(" · ")) : null,
     job.status === "running" && job.log.length ? el("div.log", {}, job.log.slice(-3).join("\n")) : null,
     job.error ? el("p.error", {}, job.error.split("\n")[0], " ", el("a", { href: "#logs" }, "Full log")) : null,
+    job.memory ? el("p.lede.num", { title: "Peak while the job ran: the whole machine, then Forge and its tool processes, Ollama and the MLX model" }, memoryLine(job.memory)) : null,
     job.status === "done" ? outputs(job) : null);
+}
+
+function memoryLine(m) {
+  const parts = [`Memory peak ${m.peak_used_gb} of ${m.total_gb} GB (from ${m.start_used_gb})`];
+  if (m.swap_grew_gb) parts.push(`swap +${m.swap_grew_gb} GB`);
+  parts.push(`Forge and tools ${m.peak_forge_gb} GB`);
+  if (m.peak_ollama_gb) parts.push(`Ollama ${m.peak_ollama_gb} GB`);
+  if (m.peak_mlx_gb) parts.push(`MLX ${m.peak_mlx_gb} GB`);
+  if (m.models?.length) parts.push(`loaded: ${m.models.map((x) => x.replace(/^ollama:/, "")).join(", ")}`);
+  return parts.join(" · ");
 }
 
 function title(job) {

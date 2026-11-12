@@ -15,7 +15,7 @@ import time
 import traceback
 import uuid
 
-from . import events
+from . import events, memory
 from .config import DATA
 
 JOBS = DATA / "jobs"
@@ -70,6 +70,7 @@ async def worker():
         outdir = OUTPUTS / job_id
         outdir.mkdir(parents=True, exist_ok=True)
         events.record("info", job["kind"], "started", job=job_id)
+        watch = memory.Watch()
         try:
             job["result"] = await _runners[job["kind"]](job, outdir)
             job["status"] = "done"
@@ -77,10 +78,13 @@ async def worker():
             job["status"], job["error"] = "failed", str(e)
             job["trace"] = traceback.format_exc(limit=5)
         job["finished"] = time.time()
+        job["memory"] = await watch.result()
         _write(job)
         took = f"{job['finished'] - job['started']:.1f} s"
         if job["status"] == "done":
-            events.record("info", job["kind"], f"done in {took}", job=job_id)
+            m = job["memory"]
+            events.record("info", job["kind"], f"done in {took}; memory peak {m['peak_used_gb']} of {m['total_gb']} GB"
+                          + (f", swap grew {m['swap_grew_gb']} GB" if m["swap_grew_gb"] else ""), job=job_id)
         else:
             events.record("error", job["kind"], f"failed after {took}: {job['error'][:200]}",
                           detail="\n".join(job["log"][-40:]) + "\n\n" + job.get("trace", ""), job=job_id)

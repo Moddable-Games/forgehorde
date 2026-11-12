@@ -9,12 +9,12 @@
     {"text": "One-at-a-time heavy-job queue (16 GB machine)", "status": "done"},
     {"text": "Tool plug-in pattern (tool.json + run.py, any Python runtime); Kokoro voices as the first tool", "status": "done"},
     {"text": "Register Forge's MCP with Claude Code (one key per agent) and use it from the rpgjs project", "status": "next"},
-    {"text": "Memory and GPU readout per job (peak RAM, which model is loaded) so heavy jobs can be planned", "status": "next"}
+    {"text": "Memory and GPU readout per job (peak RAM, which model is loaded) so heavy jobs can be planned", "status": "done", "result": "Footer: memory in use, swap and models held (Ollama /api/ps, the MLX model); every job records its peak (machine, Forge and tools, Ollama, MLX, swap growth). MLX now unloads after 5 idle minutes like Ollama."}
    ]},
   {"title": "2. Local chat and coding assistants", "why": "Know what open models can do on this laptop before paying for anything bigger.",
    "steps": [
     {"text": "Ollama chat: Qwen3.5 9B (general), Qwen2.5-Coder 7B and MiMo-V2.6 9B (coding)", "status": "done"},
-    {"text": "MLX chat beside Ollama on the same model (Qwen3.5 9B 4-bit) to compare speed and memory", "status": "now"},
+    {"text": "MLX chat beside Ollama on the same model (Qwen3.5 9B 4-bit) to compare speed and memory", "status": "done", "result": "2026-11-12, same prompts, thinking off: MLX 33.6 tok/s against Ollama 25.8 (about 30% faster), first token 0.37 s against 0.8 s warm, peak machine memory 14.2 GB against 16.1 GB, and Ollama pushed 4.5 GB into swap where MLX added none. MLX is the faster way to run a model Forge holds itself."},
     {"text": "Coding bench: four tasks with tests, side by side; grow it to 20 tasks from our own repos (walk-grid, bump.sh, autotiles, the job pipeline)", "status": "now"},
     {"text": "Agentic coding test: an open model driving an editor loop on a throwaway branch (open coding assistants such as Aider, OpenHands or Continue, picked after a licence check)", "status": "next"},
     {"text": "Repo question answering: index a project (rpgjs, moddable) and ask a local model about it with retrieval", "status": "later"},

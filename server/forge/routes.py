@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import audit, backends, bench, conversations, events, jobs, keys, tools
+from . import audit, backends, bench, conversations, events, jobs, keys, memory, tools
 from .auth import Caller, caller, scoped
 from .config import CATALOG, DATA, VERSION
 
@@ -24,7 +24,8 @@ async def status(c: Caller = Depends(caller)):
     return {"version": VERSION, "you": {"name": c.name, "scopes": sorted(c.scopes)},
             "ollama": any(m["backend"] == "ollama" for m in models),
             "models": len(models), "tools": len(tools.listing()),
-            "queue": [{"id": j["id"], "kind": j["kind"], "status": j["status"]} for j in queue]}
+            "queue": [{"id": j["id"], "kind": j["kind"], "status": j["status"]} for j in queue],
+            "memory": await memory.now()}
 
 
 @api.get("/models")
