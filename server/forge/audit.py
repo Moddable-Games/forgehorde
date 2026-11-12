@@ -1,4 +1,4 @@
-"""Every call to Forge, from the UI, the REST API or MCP, is logged here.
+"""Every call to ForgeHorde, from the UI, the REST API or MCP, is logged here.
 
 One JSON line per call in data/audit.jsonl: when, who (key name), through
 what (rest, mcp, ui), what (path or tool), the outcome and how long it took.

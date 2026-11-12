@@ -96,6 +96,6 @@ def start():
     _queue = asyncio.Queue()
     for job in listing(limit=10_000):
         if job["status"] in ("queued", "running"):
-            job["status"], job["error"] = "failed", "Forge stopped before this job finished"
+            job["status"], job["error"] = "failed", "ForgeHorde stopped before this job finished"
             _write(job)
     return asyncio.create_task(worker())

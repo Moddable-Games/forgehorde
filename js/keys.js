@@ -18,7 +18,7 @@ export async function render(view) {
     }
   } }, "Make key");
 
-  view.append(pageHead("Keys", "Each agent gets its own key with only the scopes it needs. Forge keeps a hash; the key itself lives in the Keychain."),
+  view.append(pageHead("Keys", "Each agent gets its own key with only the scopes it needs. ForgeHorde keeps a hash; the key itself lives in the Keychain."),
     el("section.panel.stack", {},
       el("h2", {}, "Make a key"),
       el("div.key-form", {}, el("label.field", {}, el("span.label", {}, "Agent name"), name),
@@ -37,6 +37,6 @@ export async function render(view) {
           await send("DELETE", `/api/keys/${encodeURIComponent(k.name)}`);
           view.replaceChildren();
           render(view);
-        } }, "Revoke"))))))) : el("p.empty.panel-pad", {}, "No agent keys yet. Make one above for each agent that needs Forge.")),
+        } }, "Revoke"))))))) : el("p.empty.panel-pad", {}, "No agent keys yet. Make one above for each agent that needs ForgeHorde.")),
     el("p.lede", {}, "Every call each key makes is on the ", el("a", { href: "#logs/calls" }, "Logs page"), "."));
 }

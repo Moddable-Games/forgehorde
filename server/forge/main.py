@@ -1,4 +1,4 @@
-"""Forge: one local console for every model and tool we try.
+"""ForgeHorde: one local console for every model and tool we try.
 
     bin/forge            start (http://127.0.0.1:8765)
 
@@ -32,7 +32,7 @@ async def lifespan(app):
     worker.cancel()
 
 
-web = FastAPI(title="Forge", version=VERSION, lifespan=lifespan, docs_url="/api/docs", redoc_url=None,
+web = FastAPI(title="ForgeHorde", version=VERSION, lifespan=lifespan, docs_url="/api/docs", redoc_url=None,
               openapi_url="/api/openapi.json",
               description="Local models and tools. Send `Authorization: Bearer <forge key>`; see docs/API.md.")
 web.include_router(api)

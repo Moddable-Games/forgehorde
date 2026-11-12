@@ -1,11 +1,11 @@
-"""Queue an evaluation run on the Forge server on this machine and follow it.
+"""Queue an evaluation run on the ForgeHorde server on this machine and follow it.
 
     .venv/bin/python bin/eval-run.py <set> <model id> [<model id> ...]
     e.g. bin/eval-run.py moddable ollama:qwen3.5:9b mlx:mlx-community/Qwen3.5-9B-4bit
 
-The run is a job in Forge's queue (one heavy job at a time); scores appear on
+The run is a job in ForgeHorde's queue (one heavy job at a time); scores appear on
 the Evals page and in data/eval/. Signs in with the owner cookie, so it only
-works on the machine Forge runs on.
+works on the machine ForgeHorde runs on.
 """
 import sys
 import time

@@ -1,4 +1,4 @@
-/* Forge design tokens.
+/* ForgeHorde design tokens.
    Three surface levels, always distinct: the page (--bg), panels raised on it
    (--panel, --panel-2 for hover and headers), and fields set into a panel
    (--field). Heat orange is for actions and live state only; cool blue is for

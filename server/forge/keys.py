@@ -3,7 +3,7 @@
 A key is made once (bin/forge-key or the Keys page), shown once, and saved in
 the macOS Keychain under service `forge-agent-<name>` so the agent's owner can
 read it back with `security find-generic-password -s forge-agent-<name> -w`.
-Forge itself keeps only a SHA-256 hash and the scopes in data/keys.json, so
+ForgeHorde itself keeps only a SHA-256 hash and the scopes in data/keys.json, so
 the data folder never holds a usable key.
 
 Scopes:
@@ -51,9 +51,9 @@ def create(name, scopes, keychain=True):
     key = PREFIX + secrets.token_urlsafe(32)
     if keychain:
         # The key reaches the Keychain as an argument to `security` (visible to
-        # local `ps` for that instant); Forge never writes it to a file or log.
+        # local `ps` for that instant); ForgeHorde never writes it to a file or log.
         subprocess.run(["security", "add-generic-password", "-a", "forge", "-s", f"forge-agent-{name}",
-                        "-l", f"Forge agent key: {name}", "-w", key, "-U"], check=True, capture_output=True)
+                        "-l", f"ForgeHorde agent key: {name}", "-w", key, "-U"], check=True, capture_output=True)
     keys[name] = {"hash": _hash(key), "scopes": sorted(scopes), "created": time.strftime("%Y-%m-%d %H:%M"),
                   "keychain": f"forge-agent-{name}" if keychain else None, "last_used": None}
     _save(keys)

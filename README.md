@@ -1,4 +1,4 @@
-# Forge
+# ForgeHorde
 
 A local console for open models and the tools built on them: chat with local LLMs, compare coding models on the same task, run model tools (voices first, images and audio next), and give agents the same access through a REST API and an MCP server, with scoped keys and an audit log.
 
@@ -23,7 +23,7 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 - **Tools** as plug-ins (`tools/<id>/tool.json` + `run.py`), each in the Python environment that already has its model. Kokoro voices with radio, PA, vocoder and other treatments; SAM 2.1 cut-outs from clicks on an image; Stable Audio Open ambience loops checked by CLAP.
 - **Jobs**: one heavy job at a time, so models never fight over memory.
 - **Research cards** for repos and datasets under consideration (licence, what it does, fit, effort), only ones that run fully on your own machine with no paid service, and a **roadmap**.
-- **REST API** (`/api`, live reference at `/api/docs`) and **MCP** (`/mcp`), both behind per-agent keys with scopes `chat`, `run-tools`, `read-outputs`, `admin`. Keys live in the macOS Keychain; Forge stores only hashes. Every call is logged.
+- **REST API** (`/api`, live reference at `/api/docs`) and **MCP** (`/mcp`), both behind per-agent keys with scopes `chat`, `run-tools`, `read-outputs`, `admin`. Keys live in the macOS Keychain; ForgeHorde stores only hashes. Every call is logged.
 
 ## Docs
 
@@ -47,6 +47,7 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 ## Changelog
 
 #### 2026-11-12
+- Named ForgeHorde (folder, package, `forge-agent-*` Keychain services and `FORGE_*` settings keep their short name, so existing keys and agent configs still work)
 - SDXL images tool: prompt to PNG with the base model, the pixel-art LoRA or pixel-party, in plain, seamless (wraps at the edges, 2 x 2 check beside it) or structure mode (ControlNet Tile repaints a small layout image), with an optional cut to true 8 px pixels; weights only from the local cache
 - Bench fix: the answer path passed the whole reply where the code text belonged, so every model scored 0; the bench check now runs a reference answer through that path too
 - Optional image and number fields left empty no longer fail a tool's input check
@@ -58,12 +59,12 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 - Pixelbolt trial (sandboxed): its fluid steam is hard-edged pixel art that clashes with painted buildings; our building-fx steam stays
 - unfake.js trial (sandboxed): its grid detection does not suit ChatGPT building art, but its dominant-colour downscale keeps neon sharper than our area-average; comparison image in `docs/trials/`
 - Research cards keep only tools that run fully locally: the three that need a paid image, video or agent service are gone
-- Agents connect to Forge's MCP with a key read from the Keychain at each connection (a header helper, or an environment variable at launch), never written into their config; `forge-key new --quiet` makes a key without printing it
+- Agents connect to ForgeHorde's MCP with a key read from the Keychain at each connection (a header helper, or an environment variable at launch), never written into their config; `forge-key new --quiet` makes a key without printing it
 - Coding bench grows to 20 tasks drawn from our own tools, each with a reference solution that must pass its tests (`bin/bench-check.py`); "Every task" runs a suite and keeps a scoreboard per model; models are released between bench models so two never share the machine
 - Ambience beds tool: Stable Audio Open makes a seamless loop from a description, CLAP scores it against other everyday sounds; each tool shows what its last run cost in time and memory
 - Image inputs for tools (upload in the form, by API or MCP, or another job's output) and click points on the image; SAM cut-out as the first image tool (transparent PNG, mask, check image)
 - Redesign across every page: a live memory gauge in the header (held models as segments, hotter near full), three distinct surfaces (page, panels, inset fields), self-hosted Instrument Sans, sentence-case labels; Chat gets a model toolbar and a fold-away system prompt, Tools a form beside the tool's details, Jobs status-striped rows, the roadmap a status column with counts, Docs a side index
-- Memory readout: footer shows memory in use, swap and models held; every job records its peak (machine, Forge and tools, Ollama, MLX, swap growth)
+- Memory readout: footer shows memory in use, swap and models held; every job records its peak (machine, ForgeHorde and tools, Ollama, MLX, swap growth)
 - MLX against Ollama on Qwen3.5 9B 4-bit: MLX about 30% faster (33.6 against 25.8 tok/s) with a lower memory peak and no swap growth; MLX now unloads after 5 idle minutes like Ollama
 - Save as prompt on Chat and Compare: keep a system prompt under a name (`data/prompts.json`), listed under Yours, deletable; shipped prompts stay read-only
 - Compare page: one prompt to several models side by side, with a Markdown digest to copy; Copy and Compare on every chat message

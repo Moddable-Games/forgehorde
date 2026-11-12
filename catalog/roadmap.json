@@ -1,5 +1,5 @@
 {
- "intro": "Where Forge goes from here. Each step is small enough to test on its own. Status: done, now, next, later, idea.",
+ "intro": "Where ForgeHorde goes from here. Each step is small enough to test on its own. Status: done, now, next, later, idea.",
  "sections": [
   {"title": "1. Foundations", "why": "One console, one queue, one audit log, so every model and tool after this is a plug-in, not a project.",
    "steps": [
@@ -8,13 +8,13 @@
     {"text": "MCP server at /mcp with the same keys and scopes", "status": "done"},
     {"text": "One-at-a-time heavy-job queue (16 GB machine)", "status": "done"},
     {"text": "Tool plug-in pattern (tool.json + run.py, any Python runtime); Kokoro voices as the first tool", "status": "done"},
-    {"text": "Register Forge's MCP with Claude Code (one key per agent) and use it from the rpgjs project", "status": "done", "result": "Registered in the rpgjs project (local scope) as forge, with key claude-code (chat, run-tools, read-outputs). bin/forge-mcp-headers reads the key from the Keychain at each connection (Claude Code headersHelper); ~/.claude.json holds no key."},
-    {"text": "Memory and GPU readout per job (peak RAM, which model is loaded) so heavy jobs can be planned", "status": "done", "result": "Footer: memory in use, swap and models held (Ollama /api/ps, the MLX model); every job records its peak (machine, Forge and tools, Ollama, MLX, swap growth). MLX now unloads after 5 idle minutes like Ollama."}
+    {"text": "Register ForgeHorde's MCP with Claude Code (one key per agent) and use it from the rpgjs project", "status": "done", "result": "Registered in the rpgjs project (local scope) as forge, with key claude-code (chat, run-tools, read-outputs). bin/forge-mcp-headers reads the key from the Keychain at each connection (Claude Code headersHelper); ~/.claude.json holds no key."},
+    {"text": "Memory and GPU readout per job (peak RAM, which model is loaded) so heavy jobs can be planned", "status": "done", "result": "Footer: memory in use, swap and models held (Ollama /api/ps, the MLX model); every job records its peak (machine, ForgeHorde and tools, Ollama, MLX, swap growth). MLX now unloads after 5 idle minutes like Ollama."}
    ]},
   {"title": "2. Local chat and coding assistants", "why": "Know what open models can do on this laptop before paying for anything bigger.",
    "steps": [
     {"text": "Ollama chat: Qwen3.5 9B (general), Qwen2.5-Coder 7B and MiMo-V2.6 9B (coding)", "status": "done"},
-    {"text": "MLX chat beside Ollama on the same model (Qwen3.5 9B 4-bit) to compare speed and memory", "status": "done", "result": "2026-11-12, same prompts, thinking off: MLX 33.6 tok/s against Ollama 25.8 (about 30% faster), first token 0.37 s against 0.8 s warm, peak machine memory 14.2 GB against 16.1 GB, and Ollama pushed 4.5 GB into swap where MLX added none. MLX is the faster way to run a model Forge holds itself."},
+    {"text": "MLX chat beside Ollama on the same model (Qwen3.5 9B 4-bit) to compare speed and memory", "status": "done", "result": "2026-11-12, same prompts, thinking off: MLX 33.6 tok/s against Ollama 25.8 (about 30% faster), first token 0.37 s against 0.8 s warm, peak machine memory 14.2 GB against 16.1 GB, and Ollama pushed 4.5 GB into swap where MLX added none. MLX is the faster way to run a model ForgeHorde holds itself."},
     {"text": "Coding bench: 20 tasks with tests, side by side, from our own repos (walk-grid, bump.sh, autotiles, cars, building-fx, the job pipeline, docs rules), each with a reference solution checked by bin/bench-check.py; \"Every task\" runs a suite with a scoreboard", "status": "done"},
     {"text": "Agentic coding test: an open model driving an editor loop on a throwaway branch (open coding assistants such as Aider, OpenHands or Continue, picked after a licence check)", "status": "next", "result": "Licence check, 2026-11-12: Aider Apache-2.0 (last release v0.86.0, August 2025), Continue Apache-2.0 (active), OpenHands MIT (now an Electron app plus Docker sandbox). Aider is the lightest fit: a terminal loop that talks to Ollama directly. Waiting for permission to install and run it on a throwaway branch."},
     {"text": "Repo question answering: index a project (rpgjs, moddable) and ask a local model about it with retrieval", "status": "later"},
@@ -23,11 +23,11 @@
   {"title": "3. A model on Moddable's own data", "why": "The route to becoming a better AI engineer: own the data, the training and the evaluation.",
    "steps": [
     {"text": "Gather and clean a corpus: Moddable docs, engine code, game rules (the rules corpus behind the board tables), issues; licence and privacy check per source", "status": "done", "result": "bin/corpus-build.py with catalog/corpus/moddable.json (sources chosen by Mark, 2026-11-12): moddable-rules, moddable-engine, moddable-tools and moddable-web, git-tracked files only, agent notes, auth files and build output left out, secret patterns checked (none found). 1,304 documents, 11.3 M characters: 570 rulebook pages, 710 code files, 24 docs. Licence per document: Moddable's own rulebooks CC BY-SA 4.0 (traditional games' rules public domain); third-party RPG systems by their folder's own licence line (CC BY 4.0, CC BY 3.0, OGL 1.0a, BRP OGL, CC BY-SA 4.0); engine, tools and web have no licence file (Moddable-Games, all rights reserved); moddable-tools is private, so anything trained on it stays private. Flagged: three mahjong files (riichi, zung-jung) restate a CC BY-NC-SA source; leave them out of any model used commercially. Output data/corpus/moddable/ (docs.jsonl + manifest.json, not committed)."},
-    {"text": "An evaluation set first: 50 questions with checked answers, run through the bench before any training", "status": "next", "result": "Set written 2026-11-12: catalog/eval/moddable.json, 50 questions (38 rulebook rules across 30 games, 12 on the engine, tools and site), each backed by a quote; bin/eval-check.py finds all 50 quotes word for word in the corpus and catches broken items (tested). bin/eval-run.py asks a model each question closed book through Forge's chat API and scores it. First runs wait until the bench suite frees the machine. For Mark to review the questions."},
+    {"text": "An evaluation set first: 50 questions with checked answers, run through the bench before any training", "status": "next", "result": "Set written 2026-11-12: catalog/eval/moddable.json, 50 questions (38 rulebook rules across 30 games, 12 on the engine, tools and site), each backed by a quote; bin/eval-check.py finds all 50 quotes word for word in the corpus and catches broken items (tested). bin/eval-run.py asks a model each question closed book through ForgeHorde's chat API and scores it. First runs wait until the bench suite frees the machine. For Mark to review the questions."},
     {"text": "Retrieval baseline (embeddings + local chat) so fine-tuning has something to beat", "status": "later"},
     {"text": "LoRA fine-tune with mlx-lm on a 4B-9B model; compare with retrieval on the evaluation set", "status": "later"},
     {"text": "Practice run on open data first (Pixel Art Atlas captions, CC0)", "status": "idea"},
-    {"text": "Serve the tuned adapter from Forge (MLX loads adapters directly)", "status": "later"}
+    {"text": "Serve the tuned adapter from ForgeHorde (MLX loads adapters directly)", "status": "later"}
    ]},
   {"title": "4. Existing local models as tools", "why": "Models already on this machine (27 GB in the Hugging Face cache) become buttons and MCP calls instead of one-off scripts.",
    "steps": [
@@ -47,12 +47,12 @@
     {"text": "Atelier for agent pixel touch-ups over MCP", "status": "later"},
     {"text": "pixelmon with our cached SDXL weights", "status": "later"}
    ]},
-  {"title": "6. Beyond this laptop", "why": "Forge should install elsewhere unchanged; only settings differ.",
+  {"title": "6. Beyond this laptop", "why": "ForgeHorde should install elsewhere unchanged; only settings differ.",
    "steps": [
     {"text": "Settings file (forge.json): host, port, data folder, runtimes, model lists", "status": "done"},
     {"text": "Server mode: UI login instead of the localhost owner cookie, HTTPS through a reverse proxy or Cloudflare Tunnel", "status": "later"},
     {"text": "OpenAI-compatible backend so self-hosted vLLM or llama.cpp servers appear as models", "status": "later"},
-    {"text": "Our own online tools (Moddable engine, Studio API) as Forge tools with their keys from the Keychain", "status": "later"},
+    {"text": "Our own online tools (Moddable engine, Studio API) as ForgeHorde tools with their keys from the Keychain", "status": "later"},
     {"text": "Docker image for a GPU server", "status": "idea"}
    ]}
  ]

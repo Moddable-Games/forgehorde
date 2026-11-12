@@ -64,7 +64,7 @@ async def _ollama_loaded():
 
 
 def sample():
-    """One quick reading (no network): system, swap, Forge and its tools, Ollama, MLX."""
+    """One quick reading (no network): system, swap, ForgeHorde and its tools, Ollama, MLX."""
     vm, swap = psutil.virtual_memory(), psutil.swap_memory()
     held, mlx_active = _mlx()
     return {"total": vm.total, "used": vm.total - vm.available, "available": vm.available,

@@ -1,11 +1,11 @@
 # Getting started
 
-Forge is a local console for the models and tools on this machine: chat with local LLMs, compare coding models on the same task, run tools such as voices, and let agents do the same through a REST API or MCP.
+ForgeHorde is a local console for the models and tools on this machine: chat with local LLMs, compare coding models on the same task, run tools such as voices, and let agents do the same through a REST API or MCP.
 
 ## Run it
 
 1. Ollama runs as a background service: `brew services start ollama` (once; it starts with the Mac after that).
-2. Start Forge from the project folder: `bin/forge`
+2. Start ForgeHorde from the project folder: `bin/forge`
 3. Open http://127.0.0.1:8765
 
 The browser on this machine is signed in as the owner automatically. Anything else needs a key (see Keys).
@@ -50,4 +50,4 @@ Copy `forge.example.json` to `forge.json` and change only what differs. Keys:
 - `index.html`, `css/`, `js/`: the UI, no build step.
 - `tools/<id>/`: tool plug-ins.
 - `catalog/`: research cards, roadmap, bench tasks, saved prompts (all JSON, all in git).
-- `data/`: everything Forge writes (not in git).
+- `data/`: everything ForgeHorde writes (not in git).

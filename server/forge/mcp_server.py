@@ -1,4 +1,4 @@
-"""Forge as an MCP server (streamable HTTP at /mcp), for any agent with a key.
+"""ForgeHorde as an MCP server (streamable HTTP at /mcp), for any agent with a key.
 
 Same keys, scopes and audit log as the REST API: the ASGI guard below reads
 the Bearer key before MCP sees the request, and each tool checks its scope.
@@ -19,7 +19,7 @@ from .config import VERSION
 server = MCPServer(
     name="forge",
     version=VERSION,
-    instructions=("Forge runs local AI models on Mark's machine. Use list_models then chat to talk to a local "
+    instructions=("ForgeHorde runs local AI models on Mark's machine. Use list_models then chat to talk to a local "
                   "LLM; list_tools then run_tool to start a tool job (voices, image cut-outs, and more as they are added; "
                   "upload_image first for a tool that takes an image), "
                   "then get_job until it is done and read_output for its files. Heavy jobs run one at a time."),
@@ -88,7 +88,7 @@ async def chat(model: str, message: str, system: str = "", conversation_id: str 
 @server.tool()
 @_logged("list_tools", "run-tools")
 async def list_tools() -> list[dict]:
-    """Tools Forge can run, with their inputs (types, defaults, allowed choices) and outputs."""
+    """Tools ForgeHorde can run, with their inputs (types, defaults, allowed choices) and outputs."""
     return tools.listing()
 
 

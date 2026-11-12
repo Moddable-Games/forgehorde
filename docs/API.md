@@ -91,7 +91,7 @@ The response is one JSON object per line:
 
 Two rarer pieces: `{"replace": {"content", "thinking"}}` resets the answer so far (see below), and `{"error", "code"}` ends it (`code: "not_downloaded"` for an MLX model not on disk yet).
 
-Some models think whatever the switch says (Qwen3 "Thinking" editions such as `qwen3:4b` open a think block on every reply). With thinking off, Forge moves their reasoning into `thinking` pieces and marks `done.thinks_regardless: true`.
+Some models think whatever the switch says (Qwen3 "Thinking" editions such as `qwen3:4b` open a think block on every reply). With thinking off, ForgeHorde moves their reasoning into `thinking` pieces and marks `done.thinks_regardless: true`.
 
 Pass the returned conversation id to continue. `save: false` keeps nothing. `options` go to the model (`temperature`, `top_p`, `num_predict`, `num_ctx`).
 

@@ -15,7 +15,7 @@ A tool is a folder with a `tool.json` manifest and an entry script:
 
 `runtime` names a Python interpreter from settings (forge, audio, ...), so a
 tool runs in whatever environment already has its model installed, without
-Forge importing torch or anything heavy. `choices_from` points at a JSON file
+ForgeHorde importing torch or anything heavy. `choices_from` points at a JSON file
 (relative to the tool folder) listing allowed values, for long lists such as
 voices. Every run is a job on the one-at-a-time queue.
 """

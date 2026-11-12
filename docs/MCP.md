@@ -1,6 +1,6 @@
 # MCP
 
-Forge is an MCP server over streamable HTTP at `http://127.0.0.1:8765/mcp`. It uses the same keys, scopes and audit log as the REST API.
+ForgeHorde is an MCP server over streamable HTTP at `http://127.0.0.1:8765/mcp`. It uses the same keys, scopes and audit log as the REST API.
 
 ## Connect an agent
 
@@ -17,7 +17,7 @@ Any MCP client that speaks streamable HTTP can connect: it needs the URL above a
    - **Clients that read headers from an environment variable** get the key at launch: `FORGE_KEY="$(security find-generic-password -s forge-agent-<agent> -w)" <client>`, with the client set to send `Authorization: Bearer $FORGE_KEY`.
    - **Clients that only take a fixed header in a config file** would store the key in that file: prefer a narrow key (`chat` only) and revoke it when done.
 
-3. Start Forge (`bin/forge`); the tools answer only while it runs.
+3. Start ForgeHorde (`bin/forge`); the tools answer only while it runs.
 
 Each agent gets its own key, so the audit log shows who did what and a key can be revoked alone (`bin/forge-key revoke <agent>`).
 

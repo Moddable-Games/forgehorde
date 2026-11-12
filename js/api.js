@@ -1,4 +1,4 @@
-// Talking to the Forge server. The browser on this machine is signed in by a
+// Talking to the ForgeHorde server. The browser on this machine is signed in by a
 // cookie set when index.html loads; everything else sends a key.
 
 export async function get(path) {

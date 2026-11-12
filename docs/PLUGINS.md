@@ -1,6 +1,6 @@
 # Writing a tool
 
-A tool is a folder in `tools/` with a manifest and a script. Forge finds it on the next request (no restart), builds its form in the UI, lists it over REST and MCP, and runs it on the job queue.
+A tool is a folder in `tools/` with a manifest and a script. ForgeHorde finds it on the next request (no restart), builds its form in the UI, lists it over REST and MCP, and runs it on the job queue.
 
 ## tool.json
 
@@ -25,7 +25,7 @@ A tool is a folder in `tools/` with a manifest and a script. Forge finds it on t
 }
 ```
 
-- `runtime` names a Python interpreter from the `runtimes` setting. A tool runs in whatever environment already has its model installed; Forge itself never imports torch.
+- `runtime` names a Python interpreter from the `runtimes` setting. A tool runs in whatever environment already has its model installed; ForgeHorde itself never imports torch.
 - Input types: `text`, `number`, `choice`, `image`, `points`. Choices come inline (`"choices": [...]`) or from a JSON file in the tool folder (`choices_from`), as plain values or `{"value", "label"}`.
 - `image`: the form shows a file picker that uploads at once; agents upload with `POST /api/uploads` (or MCP `upload_image`) and pass the returned id, or pass `job:<job id>/<file>` to use another job's output. `run.py` receives the file's path. PNG, JPEG, WebP and GIF up to 25 MB, checked by their bytes.
 - `points`: clicks on an image input (`"image": "<input name>"`), as `[[x, y, 1], [x, y, 0]]` in the image's pixels: 1 = keep, 0 = leave out (shift-click in the form). `min` and `max` bound the count.

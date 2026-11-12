@@ -1,4 +1,4 @@
-"""Paths and settings for one Forge install.
+"""Paths and settings for one ForgeHorde install.
 
 Everything is read from `forge.json` at the project root when present (copy
 `forge.example.json`), so a server install can point at its own models,
@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SETTINGS_FILE = ROOT / "forge.json"
 
 DEFAULTS = {
-    # Bind address. Keep 127.0.0.1 until Forge sits behind HTTPS on a server.
+    # Bind address. Keep 127.0.0.1 until ForgeHorde sits behind HTTPS on a server.
     "host": "127.0.0.1",
     "port": 8765,
     # Where conversations, outputs, the audit log and key hashes live.

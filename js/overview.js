@@ -1,4 +1,4 @@
-// Overview: everything Forge is working on, in one place. What is running,
+// Overview: everything ForgeHorde is working on, in one place. What is running,
 // how far the Moddable model has come, then each project with its tools,
 // trials, open roadmap steps, evaluation scores and open issues.
 import { el, get, link, pageHead } from "./api.js";

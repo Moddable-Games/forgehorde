@@ -1,4 +1,4 @@
-/* Forge layout and components. Colours, fonts and sizes come from tokens.css.
+/* ForgeHorde layout and components. Colours, fonts and sizes come from tokens.css.
    Surfaces: page (--bg) < panel (--panel) < field (--field, inset). */
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }

@@ -1,4 +1,4 @@
-// Forge UI: one page per hash (#chat, #bench, ...), each its own module with
+// ForgeHorde UI: one page per hash (#chat, #bench, ...), each its own module with
 // a render(view) function. Adding a page = a module here and a nav link.
 import { el, get } from "./api.js";
 import * as chat from "./chat.js";
@@ -64,7 +64,7 @@ async function status() {
     document.getElementById("queue").textContent = `${s.models} models, ${s.tools} tools`;
   } catch (e) {
     gauge.classList.add("offline");
-    label.textContent = e.message.includes("Bearer") ? "not signed in: open Forge from 127.0.0.1" : "server unreachable";
+    label.textContent = e.message.includes("Bearer") ? "not signed in: open ForgeHorde from 127.0.0.1" : "server unreachable";
     sub.textContent = "";
   }
 }

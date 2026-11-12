@@ -34,7 +34,7 @@ def save(data: bytes):
         raise ValueError(f"file too large ({len(data) / 1e6:.1f} MB; the limit is {MAX_BYTES / 1e6:.0f} MB)")
     kind = _kind(data)
     if not kind:
-        raise ValueError("not an image Forge accepts (PNG, JPEG, WebP or GIF)")
+        raise ValueError("not an image ForgeHorde accepts (PNG, JPEG, WebP or GIF)")
     UPLOADS.mkdir(parents=True, exist_ok=True)
     name = f"{uuid.uuid4().hex}.{kind}"
     (UPLOADS / name).write_bytes(data)

@@ -1,5 +1,5 @@
 {
- "intro": "What Forge's local models, tools and trials are for. Each project lists the tools it uses, the trials behind them and its roadmap sections.",
+ "intro": "What ForgeHorde's local models, tools and trials are for. Each project lists the tools it uses, the trials behind them and its roadmap sections.",
  "projects": [
   {"id": "neon-knights", "name": "Neon Knights", "why": "The RPGJS cyberpunk city (District 42): voices, ambience, cut-outs and art clean-up made locally instead of through paid services.", "repo": "msmalley/neon-knights", "tools": ["kokoro-voices", "ambience-beds", "sam-cutout", "sdxl-image"], "planned": ["Music sketches (ACE-Step, MusicGen)", "Depth maps for parallax and elevation"], "research": ["unfake-js", "pixelbolt", "atelier", "mono-pix", "parametric-pixel-architecture", "pixelmon", "wave-function-collapse", "pixel-art-atlas"], "sections": [3, 4]},
   {"id": "moddable-model", "name": "A model on Moddable's own data", "why": "A local model that knows Moddable's rulebooks, engine and tools: first by looking things up (retrieval), then, only if the evaluation shows a gap, by fine-tuning.", "corpus": "moddable", "eval": "moddable", "sections": [2], "ladder": true},

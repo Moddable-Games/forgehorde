@@ -1,1 +1,1 @@
-"""Forge server package."""
+"""ForgeHorde server package."""

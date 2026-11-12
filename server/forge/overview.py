@@ -1,4 +1,4 @@
-"""The Overview page's data: every project Forge serves, in one answer.
+"""The Overview page's data: every project ForgeHorde serves, in one answer.
 
 Per project (catalog/projects.json): its tools, the research cards and trial
 results behind it, its roadmap steps (done and still open), its corpus and
@@ -64,7 +64,7 @@ def ladder():
         {"step": "Closed-book baseline", "done": bool(closed), "evidence": show(best(closed)) or "no runs yet"},
         {"step": "Retrieval baseline", "done": bool(retrieval), "evidence": show(best(retrieval)) or "not built yet"},
         {"step": "Fine-tune (only if retrieval falls short)", "done": False, "evidence": "not started"},
-        {"step": "Served from Forge", "done": False, "evidence": "not started"},
+        {"step": "Served from ForgeHorde", "done": False, "evidence": "not started"},
     ]
 
 

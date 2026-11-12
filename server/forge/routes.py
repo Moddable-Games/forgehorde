@@ -42,7 +42,7 @@ def model_download(body: DownloadIn, c: Caller = Depends(scoped("run-tools"))):
     """Queue the download of an MLX model (a job: progress in its log). Ollama models: `ollama pull`."""
     backend, name = backends.split(body.model)
     if backend.NAME != "mlx":
-        raise HTTPException(400, "only MLX models download through Forge; use `ollama pull` for Ollama")
+        raise HTTPException(400, "only MLX models download through ForgeHorde; use `ollama pull` for Ollama")
     return jobs.submit("download", {"repo": name, "model": body.model}, c.name)
 
 

@@ -1,4 +1,4 @@
-"""MLX backend: models run inside Forge itself on Apple Silicon (mlx-lm).
+"""MLX backend: models run inside ForgeHorde itself on Apple Silicon (mlx-lm).
 
 Same chat as Ollama, so the two can be compared on speed and memory. MLX is
 also the route to fine-tuning (LoRA adapters on our own data, roadmap), and a
