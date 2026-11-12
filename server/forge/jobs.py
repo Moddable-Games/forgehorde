@@ -1,0 +1,87 @@
+"""The heavy-job queue: one heavy job at a time on this machine.
+
+Tool runs and bench runs are jobs. A job is queued, then run by a single
+worker, so two model jobs never compete for the 16 GB of memory (Stable Audio
+and an LMMS render together nearly took the laptop down once). Chat streams
+are not jobs: they talk to Ollama or MLX directly, and Ollama keeps its own
+queue.
+
+Each job is a JSON file in data/jobs/<id>.json; its files go to
+data/outputs/<id>/.
+"""
+import asyncio
+import json
+import time
+import traceback
+import uuid
+
+from .config import DATA
+
+JOBS = DATA / "jobs"
+OUTPUTS = DATA / "outputs"
+_queue: asyncio.Queue | None = None
+_runners = {}   # kind -> async function(job, outdir) returning a result dict
+
+
+def register(kind, runner):
+    _runners[kind] = runner
+
+
+def _write(job):
+    (JOBS / f"{job['id']}.json").write_text(json.dumps(job, indent=1))
+
+
+def get(job_id):
+    path = JOBS / f"{job_id}.json"
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def listing(limit=50):
+    files = sorted(JOBS.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:limit]
+    return [json.loads(p.read_text()) for p in files]
+
+
+def submit(kind, params, who):
+    if kind not in _runners:
+        raise ValueError(f"unknown job kind {kind}")
+    job = {"id": time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6], "kind": kind, "params": params,
+           "who": who, "status": "queued", "queued": time.time(), "started": None, "finished": None,
+           "result": None, "error": None, "log": []}
+    _write(job)
+    _queue.put_nowait(job["id"])
+    return job
+
+
+def log(job, line):
+    job["log"].append(line)
+    _write(job)
+
+
+async def worker():
+    while True:
+        job_id = await _queue.get()
+        job = get(job_id)
+        if not job:
+            continue
+        job["status"], job["started"] = "running", time.time()
+        _write(job)
+        outdir = OUTPUTS / job_id
+        outdir.mkdir(parents=True, exist_ok=True)
+        try:
+            job["result"] = await _runners[job["kind"]](job, outdir)
+            job["status"] = "done"
+        except Exception as e:   # a failed job must never stop the worker
+            job["status"], job["error"] = "failed", f"{e}\n{traceback.format_exc(limit=3)}"
+        job["finished"] = time.time()
+        _write(job)
+
+
+def start():
+    """Called once the event loop runs. Jobs left queued or running by a stop are marked failed."""
+    global _queue
+    _queue = asyncio.Queue()
+    for job in listing(limit=10_000):
+        if job["status"] in ("queued", "running"):
+            job["status"], job["error"] = "failed", "Forge stopped before this job finished"
+            _write(job)
+    return asyncio.create_task(worker())

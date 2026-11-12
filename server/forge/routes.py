@@ -1,0 +1,256 @@
+"""The REST API (/api/...). Documented in docs/API.md and live at /api/docs."""
+import json
+import re
+import shutil
+import time
+
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import FileResponse, StreamingResponse
+from pydantic import BaseModel, Field
+
+from . import audit, backends, bench, conversations, jobs, keys, tools
+from .auth import Caller, caller, scoped
+from .config import CATALOG, VERSION
+
+api = APIRouter(prefix="/api")
+
+
+# ---- status and models -------------------------------------------------------
+
+@api.get("/status")
+async def status(c: Caller = Depends(caller)):
+    models = await backends.all_models()
+    queue = [j for j in jobs.listing(100) if j["status"] in ("queued", "running")]
+    return {"version": VERSION, "you": {"name": c.name, "scopes": sorted(c.scopes)},
+            "ollama": any(m["backend"] == "ollama" for m in models),
+            "models": len(models), "tools": len(tools.listing()),
+            "queue": [{"id": j["id"], "kind": j["kind"], "status": j["status"]} for j in queue]}
+
+
+@api.get("/models")
+async def models(c: Caller = Depends(scoped("chat"))):
+    return await backends.all_models()
+
+
+# ---- chat ---------------------------------------------------------------------
+
+class ChatIn(BaseModel):
+    model: str
+    message: str = Field(max_length=100_000)
+    conversation_id: str | None = None     # continue a saved conversation
+    system: str | None = None              # set or change the system prompt
+    options: dict = {}                     # temperature, top_p, num_predict, num_ctx
+    think: bool | None = None              # reasoning on or off, for models that have it
+    save: bool = True                      # False: one-off, nothing written
+
+
+@api.post("/chat")
+async def chat(body: ChatIn, c: Caller = Depends(scoped("chat"))):
+    """Streams NDJSON: {"conversation": id} first, then {"delta"}, {"thinking"}, finally {"done": stats}."""
+    backends.split(body.model)
+    convo = conversations.get(body.conversation_id) if body.conversation_id else None
+    if body.conversation_id and not convo:
+        raise HTTPException(404, "no such conversation")
+    if not convo:
+        if body.save:
+            convo = conversations.new(body.model, body.system or "", body.message[:60])
+        else:
+            convo = {"id": None, "model": body.model, "system": body.system or "", "messages": []}
+    if body.system is not None:
+        convo["system"] = body.system
+    convo["model"] = body.model
+    convo["messages"].append({"role": "user", "content": body.message, "at": time.strftime("%H:%M")})
+
+    async def stream():
+        yield json.dumps({"conversation": convo["id"]}) + "\n"
+        answer, thinking, stats = "", "", {}
+        try:
+            async for piece in backends.chat(body.model, conversations.prompt_messages(convo), body.options, body.think):
+                answer += piece.get("delta", "")
+                thinking += piece.get("thinking", "")
+                stats = piece.get("done", stats)
+                yield json.dumps(piece) + "\n"
+        except Exception as e:
+            yield json.dumps({"error": str(e)}) + "\n"
+        convo["messages"].append({"role": "assistant", "content": answer, "thinking": thinking,
+                                  "model": body.model, "stats": stats, "at": time.strftime("%H:%M")})
+        if body.save and convo["id"]:
+            conversations.save(convo)
+
+    return StreamingResponse(stream(), media_type="application/x-ndjson")
+
+
+@api.get("/conversations")
+def conversation_list(c: Caller = Depends(scoped("read-outputs"))):
+    return conversations.listing()
+
+
+@api.get("/conversations/{cid}")
+def conversation_get(cid: str, c: Caller = Depends(scoped("read-outputs"))):
+    convo = conversations.get(cid)
+    if not convo:
+        raise HTTPException(404, "no such conversation")
+    return convo
+
+
+class ConvoPatch(BaseModel):
+    title: str | None = Field(None, max_length=200)
+    system: str | None = None
+
+
+@api.patch("/conversations/{cid}")
+def conversation_patch(cid: str, body: ConvoPatch, c: Caller = Depends(scoped("chat"))):
+    convo = conversations.get(cid)
+    if not convo:
+        raise HTTPException(404, "no such conversation")
+    for k, v in body.model_dump(exclude_none=True).items():
+        convo[k] = v
+    conversations.save(convo)
+    return convo
+
+
+@api.delete("/conversations/{cid}")
+def conversation_delete(cid: str, c: Caller = Depends(scoped("chat"))):
+    conversations.delete(cid)
+    return {"deleted": cid}
+
+
+@api.get("/prompts")
+def prompts(c: Caller = Depends(scoped("chat"))):
+    """Saved system prompts (catalog/prompts.json)."""
+    path = CATALOG / "prompts.json"
+    return json.loads(path.read_text()) if path.exists() else []
+
+
+# ---- tools and jobs -----------------------------------------------------------
+
+@api.get("/tools")
+def tool_list(c: Caller = Depends(caller)):
+    return tools.listing()
+
+
+class ToolRun(BaseModel):
+    inputs: dict = {}
+
+
+@api.post("/tools/{tool_id}/run")
+def tool_run(tool_id: str, body: ToolRun, c: Caller = Depends(scoped("run-tools"))):
+    try:
+        return tools.submit(tool_id, body.inputs, c.name)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@api.get("/jobs")
+def job_list(c: Caller = Depends(scoped("read-outputs"))):
+    return jobs.listing()
+
+
+@api.get("/jobs/{job_id}")
+def job_get(job_id: str, c: Caller = Depends(scoped("read-outputs"))):
+    job = jobs.get(job_id) if re.fullmatch(r"[0-9a-z-]+", job_id) else None
+    if not job:
+        raise HTTPException(404, "no such job")
+    return job
+
+
+@api.get("/outputs/{job_id}/{name}")
+def output_file(job_id: str, name: str, c: Caller = Depends(scoped("read-outputs"))):
+    if not re.fullmatch(r"[0-9a-z-]+", job_id) or not re.fullmatch(r"[\w.-]+", name) or name.startswith("."):
+        raise HTTPException(400, "bad path")
+    path = jobs.OUTPUTS / job_id / name
+    if not path.is_file():
+        raise HTTPException(404, "no such file")
+    return FileResponse(path)
+
+
+@api.delete("/jobs/{job_id}")
+def job_delete(job_id: str, c: Caller = Depends(scoped("run-tools"))):
+    job = jobs.get(job_id) if re.fullmatch(r"[0-9a-z-]+", job_id) else None
+    if not job or job["status"] in ("queued", "running"):
+        raise HTTPException(400, "only finished jobs can be deleted")
+    (jobs.JOBS / f"{job_id}.json").unlink()
+    shutil.rmtree(jobs.OUTPUTS / job_id, ignore_errors=True)
+    return {"deleted": job_id}
+
+
+# ---- bench --------------------------------------------------------------------
+
+@api.get("/bench/tasks")
+def bench_tasks(c: Caller = Depends(caller)):
+    return bench.tasks()
+
+
+class BenchRun(BaseModel):
+    task: str
+    models: list[str]
+    run_tests: bool = True
+    think: bool = False
+
+
+@api.post("/bench/run")
+def bench_run(body: BenchRun, c: Caller = Depends(scoped("run-tools"))):
+    try:
+        return bench.submit(body.task, body.models, c.name, body.run_tests, body.think)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@api.get("/bench/runs")
+def bench_runs(c: Caller = Depends(scoped("read-outputs"))):
+    return bench.runs()
+
+
+@api.get("/bench/runs/{run_id}")
+def bench_run_get(run_id: str, c: Caller = Depends(scoped("read-outputs"))):
+    run = bench.run(run_id)
+    if not run:
+        raise HTTPException(404, "no such run")
+    return run
+
+
+# ---- research cards and roadmap ---------------------------------------------
+
+@api.get("/research")
+def research(c: Caller = Depends(caller)):
+    return [json.loads(p.read_text()) for p in sorted((CATALOG / "research").glob("*.json"))]
+
+
+@api.get("/roadmap")
+def roadmap(c: Caller = Depends(caller)):
+    return json.loads((CATALOG / "roadmap.json").read_text())
+
+
+# ---- keys and audit (admin) -------------------------------------------------
+
+class KeyIn(BaseModel):
+    name: str = Field(min_length=2, max_length=40)
+    scopes: list[str]
+
+
+@api.get("/keys")
+def key_list(c: Caller = Depends(scoped("admin"))):
+    return {"scopes": keys.SCOPES, "keys": keys.listing()}
+
+
+@api.post("/keys")
+def key_create(body: KeyIn, c: Caller = Depends(scoped("admin"))):
+    """The key is in this response only. It is also saved in the Keychain as forge-agent-<name>."""
+    try:
+        return {"name": body.name, "key": keys.create(body.name, body.scopes), "keychain": f"forge-agent-{body.name}"}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@api.delete("/keys/{name}")
+def key_revoke(name: str, c: Caller = Depends(scoped("admin"))):
+    try:
+        keys.revoke(name)
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+    return {"revoked": name}
+
+
+@api.get("/audit")
+def audit_log(limit: int = 200, c: Caller = Depends(scoped("admin"))):
+    return audit.tail(min(limit, 2000))

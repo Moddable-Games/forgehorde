@@ -1,0 +1,27 @@
+"""Model backends. A model id is "<backend>:<name>", e.g. "ollama:qwen3.5:9b"
+or "mlx:mlx-community/Qwen3.5-4B-4bit". New runtimes (llama.cpp server,
+vLLM or an OpenAI-style endpoint on our own servers) are one module each with
+the same two functions: models() and chat()."""
+from . import mlx, ollama
+
+BACKENDS = {ollama.NAME: ollama, mlx.NAME: mlx}
+
+
+async def all_models():
+    out = []
+    for backend in BACKENDS.values():
+        out += await backend.models()
+    return out
+
+
+def split(model_id):
+    backend, _, name = model_id.partition(":")
+    if backend not in BACKENDS or not name:
+        raise ValueError(f"unknown model {model_id}; ids look like ollama:<name> or mlx:<repo>")
+    return BACKENDS[backend], name
+
+
+async def chat(model_id, messages, options=None, think=None):
+    backend, name = split(model_id)
+    async for piece in backend.chat(name, messages, options, think):
+        yield piece

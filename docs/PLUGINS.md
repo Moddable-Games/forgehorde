@@ -1,0 +1,55 @@
+# Writing a tool
+
+A tool is a folder in `tools/` with a manifest and a script. Forge finds it on the next request (no restart), builds its form in the UI, lists it over REST and MCP, and runs it on the job queue.
+
+## tool.json
+
+```json
+{
+ "id": "kokoro-voices",
+ "name": "Kokoro voices",
+ "summary": "One line on what it does.",
+ "category": "audio",
+ "runtime": "audio",
+ "entry": "run.py",
+ "heavy": true,
+ "inputs": {
+  "text": {"type": "text", "label": "Line", "required": true, "multiline": true, "max_length": 2000},
+  "voice": {"type": "choice", "label": "Voice", "default": "bf_emma", "choices_from": "voices.json"},
+  "speed": {"type": "number", "label": "Speed", "default": 1.0, "min": 0.5, "max": 2.0, "step": 0.05}
+ },
+ "outputs": ["audio"],
+ "model": "hexgrad/Kokoro-82M",
+ "licence": "Apache 2.0",
+ "source": "https://huggingface.co/hexgrad/Kokoro-82M"
+}
+```
+
+- `runtime` names a Python interpreter from the `runtimes` setting. A tool runs in whatever environment already has its model installed; Forge itself never imports torch.
+- Input types: `text`, `number`, `choice`. Choices come inline (`"choices": [...]`) or from a JSON file in the tool folder (`choices_from`), as plain values or `{"value", "label"}`.
+- Inputs are checked against the manifest before a job is queued: unknown names, out-of-range numbers and values not in the choices are refused.
+- `licence` and `source` show on the tool's page. Fill them in from the source, not from memory.
+
+## run.py
+
+The script reads one JSON object on stdin and writes files into the job's folder:
+
+```python
+import json, sys
+
+job = json.loads(sys.stdin.read())          # {"inputs": {...}, "outdir": "/.../data/outputs/<job id>"}
+print("loading model", file=sys.stderr)     # stderr lines become the job's live log
+# ... write files into job["outdir"] ...
+print(json.dumps({"files": ["out.wav"], "text": "optional", "data": {"seconds": 3.2}}))   # last stdout line
+```
+
+It runs with `python -I` (isolated: no user site, no script folder on the path) and its working folder is the output folder. A non-zero exit fails the job with the last log lines. Files not in the output folder are dropped from the result.
+
+The UI shows audio files as players, images inline, and other files as links.
+
+## Checklist for a new tool
+
+1. Folder and manifest, licence read from the source.
+2. Run the script by hand once with a JSON line on stdin.
+3. Open the Tools page, run it, check the output plays or shows.
+4. Add it to the roadmap as done.

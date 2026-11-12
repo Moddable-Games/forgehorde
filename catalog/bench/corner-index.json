@@ -1,0 +1,9 @@
+{
+ "id": "corner-index",
+ "title": "Autotile corner index",
+ "language": "python",
+ "entry": "corner_index",
+ "notes": "The 16-tile corner set behind our autotiles (autotile.py).",
+ "prompt": "A map is a list of equal-length strings of '0' and '1' giving the material at each grid corner (vertex). Each tile sits between four corners. Write a Python function corner_index(corners) that returns, for the tiles (one fewer row and column than the corners), a list of lists of integers 0-15: bit 1 for the top-left corner, 2 for top-right, 4 for bottom-left, 8 for bottom-right, set when that corner is '1'.",
+ "tests": "assert corner_index([\"00\", \"00\"]) == [[0]]\nassert corner_index([\"11\", \"11\"]) == [[15]]\nassert corner_index([\"10\", \"00\"]) == [[1]]\nassert corner_index([\"01\", \"00\"]) == [[2]]\nassert corner_index([\"00\", \"10\"]) == [[4]]\nassert corner_index([\"00\", \"01\"]) == [[8]]\nassert corner_index([\"010\", \"111\", \"000\"]) == [[14, 13], [3, 3]]\nassert corner_index([\"0110\"]*2) == [[10, 15, 5]]\n"
+}

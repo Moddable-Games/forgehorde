@@ -1,0 +1,44 @@
+// Jobs: everything queued, running or finished, with its files.
+import { el, get, send } from "./api.js";
+
+export async function render(view) {
+  const jobs = await get("/api/jobs");
+  view.append(el("div", {}, el("h1", {}, "Jobs"),
+    el("p.lede", {}, "Tool runs and bench runs, newest first. One heavy job runs at a time.")));
+  if (!jobs.length) return view.append(el("p.empty", {}, "No jobs yet."));
+  for (const job of jobs) view.append(card(job));
+}
+
+function card(job) {
+  const when = new Date(job.queued * 1000).toLocaleString();
+  const took = job.finished && job.started ? `${(job.finished - job.started).toFixed(1)} s` : "";
+  const status = { done: ".ok", failed: ".bad", running: ".warn", queued: "" }[job.status] ?? "";
+  const remove = el("button.small", { onclick: async (e) => {
+    await send("DELETE", `/api/jobs/${job.id}`);
+    e.target.closest(".panel").remove();
+  } }, "Delete");
+  return el("section.panel", {},
+    el("div.row", {}, el("h3.grow", {}, job.kind === "tool" ? job.params.tool : `bench: ${job.params.task}`),
+      el("span.pill" + status, {}, job.status), el("span.lede.num", {}, `${when} ${took ? "· " + took : ""} · ${job.who}`),
+      job.status === "done" || job.status === "failed" ? remove : null),
+    job.kind === "tool" ? el("p.lede", {}, Object.entries(job.params.inputs).map(([k, v]) => `${k}: ${String(v).slice(0, 80)}`).join(" · ")) : null,
+    job.error ? el("pre", {}, el("code", {}, job.error)) : null,
+    job.status === "done" ? outputs(job) : null);
+}
+
+// Files a job made: audio plays, images show, the rest download.
+export function outputs(job) {
+  const box = el("div.outputs", {});
+  if (job.kind === "bench") {
+    box.append(el("a", { href: `#bench/${job.result.run}` }, "Open the bench run"));
+    return box;
+  }
+  for (const name of job.result?.files || []) {
+    const url = `/api/outputs/${job.id}/${name}`;
+    if (/\.(wav|mp3|ogg|flac)$/i.test(name)) box.append(el("div", {}, el("div.label", {}, name), el("audio", { controls: true, src: url, preload: "none" })));
+    else if (/\.(png|jpe?g|webp|gif)$/i.test(name)) box.append(el("img", { src: url, alt: name }));
+    else box.append(el("a", { href: url }, name));
+  }
+  if (job.result?.data) box.append(el("p.lede.num", {}, Object.entries(job.result.data).map(([k, v]) => `${k}: ${v}`).join(" · ")));
+  return box;
+}

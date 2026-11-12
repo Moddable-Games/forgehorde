@@ -1,0 +1,4 @@
+#!/bin/sh
+# Make, list or revoke agent keys (see server/forge/keycli.py).
+cd "$(dirname "$0")/.." || exit 1
+PYTHONPATH=server exec .venv/bin/python -m forge.keycli "$@"

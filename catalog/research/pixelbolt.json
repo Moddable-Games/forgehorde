@@ -1,0 +1,16 @@
+{
+ "id": "pixelbolt",
+ "name": "Pixelbolt",
+ "url": "https://github.com/skulitom/Pixelbolt",
+ "area": "sprites and animation",
+ "licence": "MIT",
+ "status": "idea",
+ "what": "Agent-first pixel art: editable JSON recipes render to PNG, APNG and sprite atlases through a CLI, an MCP server and a local studio. Effects (fire, smoke, steam, water, slime) come from a real fluid simulation baked to palette pixels. Zero dependencies, no key, no network.",
+ "fit": 4,
+ "fit_why": "Code-made effects (steam, neon sparks, rain splashes) fit our building-fx; recipes are diffable and repeatable.",
+ "effort": 1,
+ "effort_why": "npx, Node 20+, nothing else; has its own MCP server, which Forge could list as a tool.",
+ "needs": "Node 20+.",
+ "next": "Make a steam puff and a neon spark recipe and compare with building-fx.py's own steam.",
+ "checked": "2026-11-12: licence read from the repository's LICENSE (GitHub API), README read"
+}

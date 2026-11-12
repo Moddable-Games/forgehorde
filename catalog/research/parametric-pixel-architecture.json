@@ -1,0 +1,16 @@
+{
+ "id": "parametric-pixel-architecture",
+ "name": "Parametric top-down pixel architecture",
+ "url": "https://github.com/Zengkailin/parametric-topdown-pixel-architecture",
+ "area": "buildings and maps",
+ "licence": "MIT, with a note: it ports the Godot plugin hd2d_scene_tools (whose licence also applies) and its atlas art may be third-party; check before shipping any art",
+ "status": "idea",
+ "what": "Renders parametric 3D buildings into 2D top-down pixel art in a zero-dependency web page, plus a Node CLI for agents (render, batch, schema). Ten built-in material atlases; exports a recipe.json to rebuild a building exactly.",
+ "fit": 3,
+ "fit_why": "Parametric buildings could fill District 42's gaps, but its top-down angle and styles (forest, jiangnan) are not our front-on neon look.",
+ "effort": 2,
+ "effort_why": "Node 18, no install; the CLI is made for agents.",
+ "needs": "Node 18+.",
+ "next": "Render one building at a size near our 4x shops and see whether a neon atlas could be added; treat bundled atlases as unlicensed.",
+ "checked": "2026-11-12: licence read from the repository's LICENSE (GitHub API), README read"
+}

@@ -1,0 +1,16 @@
+{
+ "id": "procedura",
+ "name": "Procedura",
+ "url": "https://github.com/SpatiaOS/Procedura",
+ "area": "3D",
+ "licence": "MIT",
+ "status": "idea",
+ "what": "Agentic 3D modelling: a text prompt or reference image becomes an editable parametric program (OpenSCAD and Blender), with per-part materials and moving parts. Runs inside Claude Code or Codex over MCP using the session's own model; no separate API key.",
+ "fit": 3,
+ "fit_why": "Props and vehicles as editable 3D, rendered to our sprites at any angle (the 45 degree pieces, car turns); joins the Blender tests.",
+ "effort": 4,
+ "effort_why": "The setup script supports Linux x86_64 only; macOS means installing Bun, OpenSCAD and Blender by hand, or a Linux box later.",
+ "needs": "Python 3.11+, Bun, OpenSCAD, Blender; Claude Code or Codex.",
+ "next": "Wait for a Linux server (roadmap: server install), or try the manual macOS route on one prop.",
+ "checked": "2026-11-12: licence read from the repository's LICENSE (GitHub API), README read"
+}

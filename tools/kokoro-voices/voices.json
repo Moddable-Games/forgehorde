@@ -1,0 +1,218 @@
+[
+ {
+  "value": "af_alloy",
+  "label": "Alloy: American female, low pitch, even, warm, steady pace (grade C)"
+ },
+ {
+  "value": "af_aoede",
+  "label": "Aoede: American female, mid pitch, lively, warm, steady pace (grade C+)"
+ },
+ {
+  "value": "af_bella",
+  "label": "Bella: American female, mid pitch, even, bright and crisp, steady pace; Kokoro's best-trained voice (grade A-)"
+ },
+ {
+  "value": "af_heart",
+  "label": "Heart: American female, mid pitch, even, clear, steady pace; Kokoro's flagship voice (grade A)"
+ },
+ {
+  "value": "af_jessica",
+  "label": "Jessica: American female, high pitch, lively, clear, quick (grade D)"
+ },
+ {
+  "value": "af_kore",
+  "label": "Kore: American female, low pitch, lively, warm, steady pace (grade C+)"
+ },
+ {
+  "value": "af_nicole",
+  "label": "Nicole: American female, low pitch, flat and steady, bright and crisp, slow; trained on close-mic (ASMR-style) speech: soft and breathy (grade B-)"
+ },
+ {
+  "value": "af_nova",
+  "label": "Nova: American female, low pitch, very expressive, sing-song, warm, steady pace (grade C)"
+ },
+ {
+  "value": "af_river",
+  "label": "River: American female, mid pitch, even, clear, quick (grade D)"
+ },
+ {
+  "value": "af_sarah",
+  "label": "Sarah: American female, mid pitch, lively, bright and crisp, steady pace (grade C+)"
+ },
+ {
+  "value": "af_sky",
+  "label": "Sky: American female, low pitch, even, warm, steady pace (grade C-)"
+ },
+ {
+  "value": "am_adam",
+  "label": "Adam: American male, mid pitch, even, warm, steady pace (grade F+)"
+ },
+ {
+  "value": "am_echo",
+  "label": "Echo: American male, low pitch, even, warm, steady pace (grade D)"
+ },
+ {
+  "value": "am_eric",
+  "label": "Eric: American male, high pitch, lively, warm, steady pace (grade D)"
+ },
+ {
+  "value": "am_fenrir",
+  "label": "Fenrir: American male, mid pitch, even, clear, steady pace (grade C+)"
+ },
+ {
+  "value": "am_liam",
+  "label": "Liam: American male, mid pitch, even, warm, steady pace (grade D)"
+ },
+ {
+  "value": "am_michael",
+  "label": "Michael: American male, mid pitch, even, clear, slow (grade C+)"
+ },
+ {
+  "value": "am_onyx",
+  "label": "Onyx: American male, very deep pitch, flat and steady, dark, steady pace (grade D)"
+ },
+ {
+  "value": "am_puck",
+  "label": "Puck: American male, mid pitch, even, warm, steady pace (grade C+)"
+ },
+ {
+  "value": "am_santa",
+  "label": "Santa: American male, high pitch, lively, clear, steady pace (grade D-)"
+ },
+ {
+  "value": "bf_alice",
+  "label": "Alice: British female, high pitch, lively, warm, steady pace (grade D)"
+ },
+ {
+  "value": "bf_emma",
+  "label": "Emma: British female, mid pitch, flat and steady, bright and crisp, steady pace (grade B-)"
+ },
+ {
+  "value": "bf_isabella",
+  "label": "Isabella: British female, high pitch, even, clear, steady pace (grade C)"
+ },
+ {
+  "value": "bf_lily",
+  "label": "Lily: British female, mid pitch, lively, clear, steady pace (grade D)"
+ },
+ {
+  "value": "bm_daniel",
+  "label": "Daniel: British male, mid pitch, even, warm, steady pace (grade D)"
+ },
+ {
+  "value": "bm_fable",
+  "label": "Fable: British male, low pitch, lively, dark, steady pace (grade C)"
+ },
+ {
+  "value": "bm_george",
+  "label": "George: British male, high pitch, even, warm, slow (grade C)"
+ },
+ {
+  "value": "bm_lewis",
+  "label": "Lewis: British male, very deep pitch, flat and steady, clear, slow (grade D+)"
+ },
+ {
+  "value": "ef_dora",
+  "label": "Dora: Spanish female, mid pitch, even, warm, quick (grade not graded)"
+ },
+ {
+  "value": "em_alex",
+  "label": "Alex: Spanish male, mid pitch, even, warm, quick (grade not graded)"
+ },
+ {
+  "value": "em_santa",
+  "label": "Santa: Spanish male, mid pitch, even, warm, quick (grade not graded)"
+ },
+ {
+  "value": "ff_siwis",
+  "label": "Siwis: French female, high pitch, even, clear, steady pace (grade B-)"
+ },
+ {
+  "value": "hf_alpha",
+  "label": "Alpha: Hindi female, high pitch, lively, warm, slow (grade C)"
+ },
+ {
+  "value": "hf_beta",
+  "label": "Beta: Hindi female, mid pitch, even, warm, steady pace (grade C)"
+ },
+ {
+  "value": "hm_omega",
+  "label": "Omega: Hindi male, mid pitch, even, warm, slow (grade C)"
+ },
+ {
+  "value": "hm_psi",
+  "label": "Psi: Hindi male, mid pitch, even, warm, steady pace (grade C)"
+ },
+ {
+  "value": "if_sara",
+  "label": "Sara: Italian female, high pitch, even, warm, quick (grade C)"
+ },
+ {
+  "value": "im_nicola",
+  "label": "Nicola: Italian male, very deep pitch, flat and steady, dark, quick (grade C)"
+ },
+ {
+  "value": "jf_alpha",
+  "label": "Alpha: Japanese female, high pitch, lively, clear, steady pace (grade C+)"
+ },
+ {
+  "value": "jf_gongitsune",
+  "label": "Gongitsune: Japanese female, high pitch, very expressive, sing-song, warm, slow (grade C)"
+ },
+ {
+  "value": "jf_nezumi",
+  "label": "Nezumi: Japanese female, high pitch, very expressive, sing-song, warm, slow (grade C-)"
+ },
+ {
+  "value": "jf_tebukuro",
+  "label": "Tebukuro: Japanese female, very high pitch, very expressive, sing-song, clear, slow; very high, childlike (grade C)"
+ },
+ {
+  "value": "jm_kumo",
+  "label": "Kumo: Japanese male, very deep pitch, flat and steady, dark, steady pace (grade C-)"
+ },
+ {
+  "value": "pf_dora",
+  "label": "Dora: Brazilian Portuguese female, mid pitch, even, warm, quick (grade not graded)"
+ },
+ {
+  "value": "pm_alex",
+  "label": "Alex: Brazilian Portuguese male, mid pitch, even, warm, quick (grade not graded)"
+ },
+ {
+  "value": "pm_santa",
+  "label": "Santa: Brazilian Portuguese male, mid pitch, even, warm, quick (grade not graded)"
+ },
+ {
+  "value": "zf_xiaobei",
+  "label": "Xiaobei: Mandarin female, high pitch, lively, clear, slow (grade D)"
+ },
+ {
+  "value": "zf_xiaoni",
+  "label": "Xiaoni: Mandarin female, high pitch, very expressive, sing-song, bright and crisp, steady pace (grade D)"
+ },
+ {
+  "value": "zf_xiaoxiao",
+  "label": "Xiaoxiao: Mandarin female, high pitch, lively, bright and crisp, steady pace (grade D)"
+ },
+ {
+  "value": "zf_xiaoyi",
+  "label": "Xiaoyi: Mandarin female, very high pitch, even, bright and crisp, steady pace (grade D)"
+ },
+ {
+  "value": "zm_yunjian",
+  "label": "Yunjian: Mandarin male, mid pitch, even, clear, steady pace (grade D)"
+ },
+ {
+  "value": "zm_yunxi",
+  "label": "Yunxi: Mandarin male, high pitch, even, clear, steady pace (grade D)"
+ },
+ {
+  "value": "zm_yunxia",
+  "label": "Yunxia: Mandarin male, very high pitch, lively, bright and crisp, steady pace; labelled male but pitched like a boy (grade D)"
+ },
+ {
+  "value": "zm_yunyang",
+  "label": "Yunyang: Mandarin male, low pitch, even, clear, quick (grade D)"
+ }
+]

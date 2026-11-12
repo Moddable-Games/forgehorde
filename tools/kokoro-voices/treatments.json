@@ -1,0 +1,14 @@
+[
+ {"value": "none", "label": "None: the plain voice"},
+ {"value": "radio", "label": "Radio: a DJ on the radio or a phone call"},
+ {"value": "pa", "label": "PA: station or tower announcements"},
+ {"value": "intercom", "label": "Intercom: a hospital or building intercom"},
+ {"value": "city", "label": "City: clean with a little station echo"},
+ {"value": "neon", "label": "Neon: an implant speaking in your head"},
+ {"value": "vocoder", "label": "Vocoder: android or AI on a synth chord"},
+ {"value": "ringmod", "label": "Ring mod: security bot, metallic and cold"},
+ {"value": "cyborg", "label": "Cyborg: half machine, doubled and crushed"},
+ {"value": "hologram", "label": "Hologram: shimmering and phasing"},
+ {"value": "shaman", "label": "Shaman: old and vast, an octave below"},
+ {"value": "god", "label": "Narrator: large and unearthly but clear"}
+]

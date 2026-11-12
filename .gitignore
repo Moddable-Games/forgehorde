@@ -1,0 +1,15 @@
+# Local only
+CLAUDE.md
+forge.json
+.mcp.json
+
+# Runtime state: conversations, outputs, jobs, audit log, key hashes
+data/
+.cache/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+.DS_Store

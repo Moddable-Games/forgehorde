@@ -1,0 +1,16 @@
+{
+ "id": "wave-function-collapse",
+ "name": "WaveFunctionCollapse",
+ "url": "https://github.com/mxgmn/WaveFunctionCollapse",
+ "area": "buildings and maps",
+ "licence": "MIT (the sample images and tiles are not part of the software)",
+ "status": "idea",
+ "what": "The original WFC: generates bitmaps and tilemaps that locally resemble one small example (overlapping model) or follow tile adjacency rules (simple tiled model). C#; many ports in other languages.",
+ "fit": 4,
+ "fit_why": "Rule-based street and canal layouts from our char-grid plans (Part 5 of the series: procedural progression); our 47-tile autotile sets are already adjacency rules.",
+ "effort": 2,
+ "effort_why": "Small algorithm; a Python port or our own version over the char-grid layouts is a day's work.",
+ "needs": ".NET for the original, or a port.",
+ "next": "Feed it one district char-grid plan (studio/maps/plans) as the example and see if outputs stay walkable (walk-grid.py can check).",
+ "checked": "2026-11-12: licence read from the repository's LICENSE (GitHub API), README read"
+}

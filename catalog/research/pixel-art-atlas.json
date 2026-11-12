@@ -1,0 +1,16 @@
+{
+ "id": "pixel-art-atlas",
+ "name": "Pixel Art Atlas 1.4M (dataset)",
+ "url": "https://huggingface.co/datasets/Angais/pixel-art-atlas-1.4m",
+ "area": "datasets",
+ "licence": "CC0 1.0 (dataset card)",
+ "status": "idea",
+ "what": "1,409,404 synthetic sprites, each a native 16 x 16 RGBA image with an English caption and subject (6,194 subjects), made with Krea 2 Turbo and a pixel-art LoRA. Parquet, about 435 MB; captions are not systematically checked against images.",
+ "fit": 2,
+ "fit_why": "Good for training or testing a small sprite model or a captioner; 16 x 16 is far below our 79 px characters.",
+ "effort": 2,
+ "effort_why": "Streams with the datasets library; 435 MB download.",
+ "needs": "datasets (Python); disk.",
+ "next": "Use as a first fine-tuning exercise (tiny model, CC0 data) before training on Moddable's own data.",
+ "checked": "2026-11-12: licence and counts read from the Hugging Face dataset card and datasets-server size API"
+}

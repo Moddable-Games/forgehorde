@@ -1,0 +1,48 @@
+"""Paths and settings for one Forge install.
+
+Everything is read from `forge.json` at the project root when present (copy
+`forge.example.json`), so a server install can point at its own models,
+runtimes and data folder without code changes.
+"""
+import json
+import os
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SETTINGS_FILE = ROOT / "forge.json"
+
+DEFAULTS = {
+    # Bind address. Keep 127.0.0.1 until Forge sits behind HTTPS on a server.
+    "host": "127.0.0.1",
+    "port": 8765,
+    # Where conversations, outputs, the audit log and key hashes live.
+    "data_dir": str(ROOT / "data"),
+    # The browser UI on this machine gets an owner session without a key.
+    # Turn off on any shared or remote install.
+    "ui_owner_on_localhost": True,
+    "ollama_url": "http://127.0.0.1:11434",
+    # MLX models (Hugging Face repo ids) offered beside the Ollama ones.
+    "mlx_models": ["mlx-community/Qwen3.5-9B-4bit"],
+    # Python interpreters tools can ask for by name (tool.json "runtime").
+    "runtimes": {
+        "forge": str(ROOT / ".venv" / "bin" / "python"),
+        "audio": os.path.expanduser("/Applications/MAMP/htdocs/rpgjs/tools/audio/.venv/bin/python"),
+    },
+    # Folders scanned for tools (each sub-folder with a tool.json).
+    "tool_dirs": [str(ROOT / "tools")],
+}
+
+
+def load():
+    settings = dict(DEFAULTS)
+    if SETTINGS_FILE.exists():
+        settings.update(json.loads(SETTINGS_FILE.read_text()))
+    return settings
+
+
+SETTINGS = load()
+DATA = Path(SETTINGS["data_dir"])
+for sub in ("conversations", "outputs", "jobs", "bench-runs"):
+    (DATA / sub).mkdir(parents=True, exist_ok=True)
+CATALOG = ROOT / "catalog"
+VERSION = (ROOT / "version.txt").read_text().strip() if (ROOT / "version.txt").exists() else "0.0.0"

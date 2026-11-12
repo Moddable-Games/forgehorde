@@ -1,0 +1,16 @@
+{
+ "id": "agent-sprite-forge",
+ "name": "Agent Sprite Forge",
+ "url": "https://github.com/0x0funky/agent-sprite-forge",
+ "area": "sprites and animation",
+ "licence": "MIT",
+ "status": "idea",
+ "what": "Agent skills (Claude Code plugin, Codex, Grok): one approved master still, then an image-to-video clip per action, then its 'hibit' finish turns the frames into pixel art with one learned palette and outline per character. Never asks the image model for pixel art directly.",
+ "fit": 5,
+ "fit_why": "Walk, idle and action sheets for our NPCs from one still: the gap our puppet and layered walks fill by hand.",
+ "effort": 3,
+ "effort_why": "Skill install is quick; the video step needs an image-to-video route (their examples use Grok and Codex), which may cost credits.",
+ "needs": "An image route and an image-to-video route (hosted, likely paid); local hibit finishing in Python.",
+ "next": "Try only its local hibit finish on one of our existing NPC idles and a walk, no paid video calls; ask Mark before any credits.",
+ "checked": "2026-11-12: licence read from the repository's LICENSE (GitHub API), README read"
+}

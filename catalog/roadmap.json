@@ -1,0 +1,61 @@
+{
+ "intro": "Where Forge goes from here. Each step is small enough to test on its own. Status: done, now, next, later, idea.",
+ "sections": [
+  {"title": "1. Foundations", "why": "One console, one queue, one audit log, so every model and tool after this is a plug-in, not a project.",
+   "steps": [
+    {"text": "FastAPI server, static UI, REST API with live reference at /api/docs", "status": "done"},
+    {"text": "Scoped agent keys (chat, run-tools, read-outputs, admin) kept in the Keychain; every call audited", "status": "done"},
+    {"text": "MCP server at /mcp with the same keys and scopes", "status": "done"},
+    {"text": "One-at-a-time heavy-job queue (16 GB machine)", "status": "done"},
+    {"text": "Tool plug-in pattern (tool.json + run.py, any Python runtime); Kokoro voices as the first tool", "status": "done"},
+    {"text": "Register Forge's MCP with Claude Code (one key per agent) and use it from the rpgjs project", "status": "next"},
+    {"text": "Memory and GPU readout per job (peak RAM, which model is loaded) so heavy jobs can be planned", "status": "next"}
+   ]},
+  {"title": "2. Local chat and coding assistants", "why": "Know what open models can do on this laptop before paying for anything bigger.",
+   "steps": [
+    {"text": "Ollama chat: Qwen3.5 9B (general), Qwen2.5-Coder 7B and MiMo-V2.6 9B (coding)", "status": "done"},
+    {"text": "MLX chat beside Ollama on the same model (Qwen3.5 9B 4-bit) to compare speed and memory", "status": "now"},
+    {"text": "Coding bench: four tasks with tests, side by side; grow it to 20 tasks from our own repos (walk-grid, bump.sh, autotiles, the job pipeline)", "status": "now"},
+    {"text": "Agentic coding test: an open model driving an editor loop on a throwaway branch (open coding assistants such as Aider, OpenHands or Continue, picked after a licence check)", "status": "next"},
+    {"text": "Repo question answering: index a project (rpgjs, moddable) and ask a local model about it with retrieval", "status": "later"},
+    {"text": "Bigger models on a remote GPU box (Qwen3.5 27B, 35B-A3B) behind the same API", "status": "later"}
+   ]},
+  {"title": "3. A model on Moddable's own data", "why": "The route to becoming a better AI engineer: own the data, the training and the evaluation.",
+   "steps": [
+    {"text": "Gather and clean a corpus: Moddable docs, engine code, game rules (the rules corpus behind the board tables), issues; licence and privacy check per source", "status": "next"},
+    {"text": "An evaluation set first: 50 questions with checked answers, run through the bench before any training", "status": "next"},
+    {"text": "Retrieval baseline (embeddings + local chat) so fine-tuning has something to beat", "status": "later"},
+    {"text": "LoRA fine-tune with mlx-lm on a 4B-9B model; compare with retrieval on the evaluation set", "status": "later"},
+    {"text": "Practice run on open data first (Pixel Art Atlas captions, CC0)", "status": "idea"},
+    {"text": "Serve the tuned adapter from Forge (MLX loads adapters directly)", "status": "later"}
+   ]},
+  {"title": "4. Existing local models as tools", "why": "Models already on this machine (27 GB in the Hugging Face cache) become buttons and MCP calls instead of one-off scripts.",
+   "steps": [
+    {"text": "Kokoro voices with the Neon Knights treatments", "status": "done"},
+    {"text": "Stable Audio Open ambience beds, checked by CLAP", "status": "next"},
+    {"text": "ACE-Step and MusicGen music sketches", "status": "later"},
+    {"text": "SAM 2.1 cut-outs (click points in the UI, mask out)", "status": "next"},
+    {"text": "Depth Anything V2 depth maps for parallax and elevation tests", "status": "later"},
+    {"text": "SDXL + pixel-art-xl and controlnet-tile image generation (heavy: queue only)", "status": "later"},
+    {"text": "Image tools need an image input field in tool.json (upload, then path to run.py)", "status": "next"}
+   ]},
+  {"title": "5. Sprite and map pipeline research", "why": "The repos on the Research page, tried one at a time, kept only if they beat what we have.",
+   "steps": [
+    {"text": "unfake.js against normalise.mjs on the same ChatGPT art", "status": "next"},
+    {"text": "Pixelbolt effects against building-fx.py steam and neon", "status": "next"},
+    {"text": "Agent Sprite Forge's local hibit finish on an existing NPC walk (no paid video)", "status": "later"},
+    {"text": "WaveFunctionCollapse on a district char-grid plan, checked for walkability", "status": "later"},
+    {"text": "Atelier for agent pixel touch-ups over MCP", "status": "later"},
+    {"text": "pixelmon with our cached SDXL weights", "status": "later"},
+    {"text": "Procedura (Linux only for now) once a server exists", "status": "idea"}
+   ]},
+  {"title": "6. Beyond this laptop", "why": "Forge should install elsewhere unchanged; only settings differ.",
+   "steps": [
+    {"text": "Settings file (forge.json): host, port, data folder, runtimes, model lists", "status": "done"},
+    {"text": "Server mode: UI login instead of the localhost owner cookie, HTTPS through a reverse proxy or Cloudflare Tunnel", "status": "later"},
+    {"text": "OpenAI-compatible backend so self-hosted vLLM or llama.cpp servers appear as models", "status": "later"},
+    {"text": "Our own online tools (Moddable engine, Studio API) as Forge tools with their keys from the Keychain", "status": "later"},
+    {"text": "Docker image for a GPU server", "status": "idea"}
+   ]}
+ ]
+}

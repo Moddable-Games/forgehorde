@@ -1,0 +1,112 @@
+"""Tool plug-ins.
+
+A tool is a folder with a `tool.json` manifest and an entry script:
+
+  tools/<id>/tool.json   {"id", "name", "summary", "runtime", "entry", "heavy",
+                          "inputs": {<name>: {"type", "label", "default", "choices"|"choices_from", ...}},
+                          "outputs": ["audio"|"image"|"text"|"json"|"file"], "licence", "source"}
+  tools/<id>/run.py      reads one JSON object on stdin: {"inputs": {...}, "outdir": "<folder>"}
+                         writes files into outdir, prints progress lines on stderr,
+                         and prints one JSON object on its last stdout line:
+                         {"files": ["name.wav", ...], "text": "...", "data": {...}}
+
+`runtime` names a Python interpreter from settings (forge, audio, ...), so a
+tool runs in whatever environment already has its model installed, without
+Forge importing torch or anything heavy. `choices_from` points at a JSON file
+(relative to the tool folder) listing allowed values, for long lists such as
+voices. Every run is a job on the one-at-a-time queue.
+"""
+import asyncio
+import json
+from pathlib import Path
+
+from . import jobs
+from .config import SETTINGS
+
+
+def _manifests():
+    found = {}
+    for folder in SETTINGS["tool_dirs"]:
+        for manifest in sorted(Path(folder).glob("*/tool.json")):
+            tool = json.loads(manifest.read_text())
+            tool["dir"] = str(manifest.parent)
+            for spec in tool.get("inputs", {}).values():
+                if "choices_from" in spec:
+                    spec["choices"] = json.loads((manifest.parent / spec.pop("choices_from")).read_text())
+            found[tool["id"]] = tool
+    return found
+
+
+def listing():
+    return [{k: v for k, v in t.items() if k != "dir"} for t in _manifests().values()]
+
+
+def get(tool_id):
+    return _manifests().get(tool_id)
+
+
+def validate(tool, inputs):
+    clean = {}
+    for name, spec in tool.get("inputs", {}).items():
+        value = inputs.get(name, spec.get("default"))
+        if value is None:
+            if spec.get("required"):
+                raise ValueError(f"{name} is required")
+            continue
+        if spec["type"] == "number":
+            value = float(value)
+            if "min" in spec and value < spec["min"] or "max" in spec and value > spec["max"]:
+                raise ValueError(f"{name} must be between {spec.get('min')} and {spec.get('max')}")
+        elif spec["type"] in ("text", "choice"):
+            value = str(value)
+            if len(value) > spec.get("max_length", 5000):
+                raise ValueError(f"{name} is too long")
+        if "choices" in spec:
+            allowed = [c["value"] if isinstance(c, dict) else c for c in spec["choices"]]
+            if value not in allowed:
+                raise ValueError(f"{name} must be one of the listed choices")
+        clean[name] = value
+    unknown = set(inputs) - set(tool.get("inputs", {}))
+    if unknown:
+        raise ValueError(f"unknown inputs: {', '.join(sorted(unknown))}")
+    return clean
+
+
+def submit(tool_id, inputs, who):
+    tool = get(tool_id)
+    if not tool:
+        raise ValueError(f"no tool {tool_id}")
+    return jobs.submit("tool", {"tool": tool_id, "inputs": validate(tool, inputs)}, who)
+
+
+async def _run(job, outdir):
+    tool = get(job["params"]["tool"])
+    python = SETTINGS["runtimes"].get(tool.get("runtime", "forge"))
+    if not python or not Path(python).exists():
+        raise RuntimeError(f"runtime {tool.get('runtime')} not found ({python}); set it in forge.json")
+    proc = await asyncio.create_subprocess_exec(
+        python, "-I", str(Path(tool["dir"]) / tool.get("entry", "run.py")),
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+        cwd=str(outdir))
+    proc.stdin.write(json.dumps({"inputs": job["params"]["inputs"], "outdir": str(outdir)}).encode())
+    proc.stdin.close()
+
+    async def follow_stderr():
+        async for line in proc.stderr:
+            text = line.decode(errors="replace").rstrip()
+            if text:
+                jobs.log(job, text[-400:])
+
+    stderr_task = asyncio.create_task(follow_stderr())
+    stdout = await proc.stdout.read()
+    await proc.wait()
+    await stderr_task
+    if proc.returncode != 0:
+        raise RuntimeError(f"tool exited {proc.returncode}: " + " | ".join(job["log"][-5:]))
+    last = stdout.decode().strip().splitlines()[-1] if stdout.strip() else "{}"
+    result = json.loads(last)
+    result["files"] = [f for f in result.get("files", []) if (outdir / f).is_file()]
+    return result
+
+
+jobs.register("tool", _run)

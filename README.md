@@ -1,0 +1,51 @@
+# Forge
+
+A local console for open models and the tools built on them: chat with local LLMs, compare coding models on the same task, run model tools (voices first, images and audio next), and give agents the same access through a REST API and an MCP server, with scoped keys and an audit log.
+
+Built to run on a 16 GB Apple Silicon laptop first, and to move to a server later with nothing but a settings change.
+
+## Quick start
+
+```
+brew install ollama && brew services start ollama
+ollama pull qwen3.5:9b
+python3.12 -m venv .venv && .venv/bin/pip install -r server/requirements.txt
+bin/forge
+```
+
+Open http://127.0.0.1:8765. The browser on the same machine is signed in as the owner; agents use keys (`bin/forge-key new <name> chat,read-outputs`).
+
+## What is in it
+
+- **Chat** with any Ollama or MLX model: system prompts (and saved ones), thinking on or off, saved conversations, model switching mid-chat, tokens per second on every answer.
+- **Coding bench**: one task to several models in turn, answers side by side, the task's tests run on each answer.
+- **Tools** as plug-ins (`tools/<id>/tool.json` + `run.py`), each in the Python environment that already has its model. First tool: Kokoro voices with radio, PA, vocoder and other treatments.
+- **Jobs**: one heavy job at a time, so models never fight over memory.
+- **Research cards** for repos and datasets under consideration (licence, what it does, fit, effort) and a **roadmap**.
+- **REST API** (`/api`, live reference at `/api/docs`) and **MCP** (`/mcp`), both behind per-agent keys with scopes `chat`, `run-tools`, `read-outputs`, `admin`. Keys live in the macOS Keychain; Forge stores only hashes. Every call is logged.
+
+## Docs
+
+- [Getting started](docs/START.md)
+- [REST API](docs/API.md)
+- [MCP](docs/MCP.md)
+- [Writing a tool](docs/PLUGINS.md)
+
+## Layout
+
+| Path | What |
+|---|---|
+| `server/forge/` | FastAPI server: config, auth, keys, audit, jobs, backends (Ollama, MLX), conversations, tools, bench, routes, MCP |
+| `index.html`, `css/`, `js/` | The UI: plain HTML, CSS and ES modules, no build step |
+| `tools/` | Tool plug-ins |
+| `catalog/` | Research cards, roadmap, bench tasks, saved prompts (JSON) |
+| `docs/` | The guides above, also shown in the UI |
+| `bin/` | `forge` (start), `forge-key` (keys) |
+| `data/` | Conversations, outputs, jobs, audit log, key hashes (not in git) |
+
+## Changelog
+
+#### 2026-11-12
+- First version: FastAPI server, static UI, chat over Ollama and MLX with saved conversations, coding bench with four tested tasks, tool plug-ins with Kokoro voices as the first, one-at-a-time job queue
+- Agent access through REST and MCP with per-agent scoped keys kept in the Keychain and an audit log of every call
+- Research cards for eleven pixel-art, sprite, map and 3D repos and datasets, licences read from each source; roadmap through local coding assistants, a model on Moddable's own data and a server install

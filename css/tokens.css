@@ -1,0 +1,46 @@
+/* Forge design tokens. Dark is the default (a console at night); light for daylight. */
+:root {
+  --bg: #121316;
+  --surface: #1a1c21;
+  --surface-2: #22252c;
+  --line: #2e323b;
+  --text: #e6e3dc;
+  --muted: #9a978f;
+  --accent: #ff8a3d;          /* forge orange: the heat in the metal */
+  --accent-ink: #1a0f06;
+  --ok: #6fcf8f;
+  --bad: #ff6b6b;
+  --warn: #f2c14e;
+  --user-bubble: #2a2f3a;
+  --code-bg: #0d0e11;
+
+  --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-xs: 12px;
+  --fs-s: 13px;
+  --fs-m: 15px;
+  --fs-l: 19px;
+  --fs-xl: 26px;
+  --gap: 16px;
+  --radius: 8px;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #f6f4ef;
+    --surface: #ffffff;
+    --surface-2: #efece5;
+    --line: #dcd8cf;
+    --text: #1d1c1a;
+    --muted: #6b675f;
+    --accent: #c4561a;
+    --accent-ink: #ffffff;
+    --ok: #237a45;
+    --bad: #b3261e;
+    --warn: #8a6100;
+    --user-bubble: #e9e4d8;
+    --code-bg: #1b1c20;
+    color-scheme: light;
+  }
+}

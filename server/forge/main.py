@@ -1,0 +1,78 @@
+"""Forge: one local console for every model and tool we try.
+
+    bin/forge            start (http://127.0.0.1:8765)
+
+Serves the UI (index.html, css/, js/ from the project root), the REST API
+(/api, docs at /api/docs) and the MCP server (/mcp), and runs the heavy-job
+worker. Every /api and /mcp call goes to the audit log.
+"""
+import contextlib
+import time
+
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from . import audit, bench, jobs, mcp_server, tools  # noqa: F401  (bench and tools register job kinds)
+from .auth import UI_COOKIE, UI_TOKEN, identify, is_local
+from .config import ROOT, SETTINGS, VERSION
+from .routes import api
+
+mcp_guarded, mcp_inner = mcp_server.app()
+
+
+@contextlib.asynccontextmanager
+async def lifespan(app):
+    worker = jobs.start()
+    async with mcp_server.server.session_manager.run():
+        yield
+    worker.cancel()
+
+
+web = FastAPI(title="Forge", version=VERSION, lifespan=lifespan, docs_url="/api/docs", redoc_url=None,
+              openapi_url="/api/openapi.json",
+              description="Local models and tools. Send `Authorization: Bearer <forge key>`; see docs/API.md.")
+web.include_router(api)
+
+
+@web.middleware("http")
+async def log_calls(request: Request, call_next):
+    if not request.url.path.startswith("/api/") or request.url.path.startswith(("/api/docs", "/api/openapi")):
+        return await call_next(request)
+    started = time.time()
+    response = await call_next(request)
+    c = getattr(request.state, "caller", None)
+    audit.record(c.name if c else "anonymous", c.via if c else "rest", f"{request.method} {request.url.path}",
+                 response.status_code, (time.time() - started) * 1000, int(request.headers.get("content-length") or 0))
+    return response
+
+
+@web.get("/")
+def index(request: Request):
+    response = FileResponse(ROOT / "index.html")
+    host = request.client.host if request.client else ""
+    if SETTINGS["ui_owner_on_localhost"] and is_local(host):
+        response.set_cookie(UI_COOKIE, UI_TOKEN, httponly=True, samesite="strict")
+    return response
+
+
+for folder in ("css", "js", "img"):
+    if (ROOT / folder).exists():
+        web.mount(f"/{folder}", StaticFiles(directory=ROOT / folder), name=folder)
+
+
+@web.get("/docs/{name}")
+def doc(name: str):
+    path = ROOT / "docs" / name
+    if not name.endswith(".md") or "/" in name or not path.is_file():
+        return JSONResponse({"error": "no such doc"}, 404)
+    return FileResponse(path, media_type="text/markdown; charset=utf-8")
+
+
+async def app(scope, receive, send):
+    """MCP at /mcp, everything else to the web app."""
+    if scope["type"] == "http" and scope["path"].rstrip("/") == "/mcp":
+        scope = dict(scope, path="/mcp")
+        await mcp_guarded(scope, receive, send)
+        return
+    await web(scope, receive, send)

@@ -1,0 +1,88 @@
+# REST API
+
+Base URL `http://127.0.0.1:8765`. The live, generated reference (every route and body) is at `/api/docs`.
+
+## Authentication
+
+Send a key on every call:
+
+```
+Authorization: Bearer forge_...
+```
+
+Keys are made on the Keys page or with `bin/forge-key new <name> <scopes>`. A key is shown once and saved in the macOS Keychain as `forge-agent-<name>`. Read it back where it is used, never into a file:
+
+```
+KEY="$(security find-generic-password -s forge-agent-<name> -w)"
+curl -H "Authorization: Bearer $KEY" http://127.0.0.1:8765/api/models
+```
+
+Scopes:
+
+| Scope | Allows |
+|---|---|
+| `chat` | list models, chat, edit and delete conversations, saved prompts |
+| `run-tools` | start tool jobs and bench runs, delete finished jobs |
+| `read-outputs` | jobs, output files, conversations, bench runs |
+| `admin` | make and revoke keys, read the audit log |
+
+No key: 401. Missing scope: 403 with the scope named. Every call, allowed or not, is written to the audit log (who, how, what, status, time; never the request body).
+
+## Routes
+
+| Method and path | Scope | Does |
+|---|---|---|
+| `GET /api/status` | any | version, you and your scopes, model and tool counts, the queue |
+| `GET /api/models` | chat | `[{id, backend, name, size_gb, params, quant}]`; ids look like `ollama:qwen3.5:9b` or `mlx:mlx-community/Qwen3.5-9B-4bit` |
+| `POST /api/chat` | chat | streams NDJSON (below) |
+| `GET /api/conversations` | read-outputs | saved conversations, newest first |
+| `GET /api/conversations/{id}` | read-outputs | one conversation with every message |
+| `PATCH /api/conversations/{id}` | chat | `{title?, system?}` |
+| `DELETE /api/conversations/{id}` | chat | delete |
+| `GET /api/prompts` | chat | saved system prompts |
+| `GET /api/tools` | any | tool manifests (inputs, choices, outputs, licence) |
+| `POST /api/tools/{id}/run` | run-tools | `{inputs: {...}}` -> the queued job |
+| `GET /api/jobs` | read-outputs | latest jobs |
+| `GET /api/jobs/{id}` | read-outputs | status (`queued`, `running`, `done`, `failed`), log, result |
+| `GET /api/outputs/{job}/{file}` | read-outputs | a job's file |
+| `DELETE /api/jobs/{id}` | run-tools | delete a finished job and its files |
+| `GET /api/bench/tasks` | any | coding tasks with prompts and tests |
+| `POST /api/bench/run` | run-tools | `{task, models: [...], run_tests: true, think: false}` -> job |
+| `GET /api/bench/runs` | read-outputs | past runs, summarised |
+| `GET /api/bench/runs/{id}` | read-outputs | a run with every answer and test output |
+| `GET /api/research` | any | research cards |
+| `GET /api/roadmap` | any | the roadmap |
+| `GET /api/keys` | admin | keys (names, scopes, dates; never hashes) |
+| `POST /api/keys` | admin | `{name, scopes}` -> `{key}` once |
+| `DELETE /api/keys/{name}` | admin | revoke (also removes it from the Keychain) |
+| `GET /api/audit?limit=200` | admin | latest audit entries |
+
+## Chat
+
+```
+POST /api/chat
+{"model": "ollama:qwen3.5:9b", "message": "Hello", "system": "Be brief.",
+ "conversation_id": null, "think": false, "options": {"temperature": 0.7}, "save": true}
+```
+
+The response is one JSON object per line:
+
+```
+{"conversation": "20261112-4cb3abc0"}
+{"thinking": "..."}            (only when thinking is on)
+{"delta": "Hel"}
+{"delta": "lo"}
+{"done": {"tokens": 12, "prompt_tokens": 20, "seconds": 0.9, "tokens_per_s": 31.5}}
+```
+
+Pass the returned conversation id to continue. `save: false` keeps nothing. `options` go to the model (`temperature`, `top_p`, `num_predict`, `num_ctx`).
+
+## Jobs
+
+Tool and bench runs are jobs on one queue: one heavy job runs at a time. Poll `GET /api/jobs/{id}` until `done` or `failed`; `result.files` lists the files to fetch from `/api/outputs/{id}/{file}`.
+
+```
+curl -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
+  -d '{"inputs": {"text": "Mind the trains.", "voice": "bf_emma", "treatment": "pa"}}' \
+  http://127.0.0.1:8765/api/tools/kokoro-voices/run
+```

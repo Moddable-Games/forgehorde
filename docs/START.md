@@ -1,0 +1,50 @@
+# Getting started
+
+Forge is a local console for the models and tools on this machine: chat with local LLMs, compare coding models on the same task, run tools such as voices, and let agents do the same through a REST API or MCP.
+
+## Run it
+
+1. Ollama runs as a background service: `brew services start ollama` (once; it starts with the Mac after that).
+2. Start Forge from the project folder: `bin/forge`
+3. Open http://127.0.0.1:8765
+
+The browser on this machine is signed in as the owner automatically. Anything else needs a key (see Keys).
+
+## Models
+
+- **Ollama** models appear as soon as they are pulled: `ollama pull qwen3.5:9b`. Remove with `ollama rm <name>`.
+- **MLX** models are listed in `forge.json` under `mlx_models` (Hugging Face repo ids). The first chat with one downloads it; only one MLX model is held in memory at a time.
+
+On a 16 GB Mac, keep to models of about 9B parameters at 4-bit. A 9B model takes about 6-8 GB while loaded. Ollama unloads a model five minutes after its last use.
+
+## Pages
+
+| Page | What it is for |
+|---|---|
+| Chat | Talk to any local model. Pick a model, a system prompt (or a saved one), thinking on or off. Conversations are saved; you can switch model mid-chat and each answer keeps its model and speed. |
+| Bench | One coding task to several models in turn, answers side by side, tests run on each answer. |
+| Tools | A form for each tool plug-in, built from its manifest. Results play or show in place. |
+| Jobs | Every tool and bench run, with logs and files. |
+| Research | One card per repo or dataset under consideration: licence, what it does, fit, effort. |
+| Roadmap | What comes next. |
+| Keys | Make and revoke agent keys; the audit log of every call. |
+
+## Settings
+
+Copy `forge.example.json` to `forge.json` and change only what differs. Keys:
+
+- `host`, `port`: bind address. Keep `127.0.0.1` on a laptop.
+- `data_dir`: conversations, outputs, jobs, audit log, key hashes.
+- `ui_owner_on_localhost`: the local browser is the owner. Set `false` on any shared or remote install.
+- `ollama_url`: where Ollama listens.
+- `mlx_models`: MLX repos offered in the model list.
+- `runtimes`: named Python interpreters for tools (`forge`, `audio`, ...).
+- `tool_dirs`: folders scanned for tool plug-ins.
+
+## Where things live
+
+- `server/forge/`: the server (one module per concern: auth, keys, audit, jobs, backends, tools, bench, routes, MCP).
+- `index.html`, `css/`, `js/`: the UI, no build step.
+- `tools/<id>/`: tool plug-ins.
+- `catalog/`: research cards, roadmap, bench tasks, saved prompts (all JSON, all in git).
+- `data/`: everything Forge writes (not in git).

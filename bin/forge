@@ -1,0 +1,7 @@
+#!/bin/sh
+# Start Forge: http://127.0.0.1:8765 (host and port from forge.json).
+# Needs Ollama running for Ollama models: brew services start ollama
+cd "$(dirname "$0")/.." || exit 1
+HOST=$(.venv/bin/python -c "import sys; sys.path.insert(0, 'server'); from forge.config import SETTINGS; print(SETTINGS['host'])")
+PORT=$(.venv/bin/python -c "import sys; sys.path.insert(0, 'server'); from forge.config import SETTINGS; print(SETTINGS['port'])")
+exec .venv/bin/uvicorn forge.main:app --app-dir server --host "$HOST" --port "$PORT" "$@"

@@ -1,0 +1,16 @@
+{
+ "id": "pixeldoll",
+ "name": "PixelDoll",
+ "url": "https://github.com/Shilo/PixelDoll",
+ "area": "sprites and animation",
+ "licence": "MIT",
+ "status": "idea",
+ "what": "Paper-dolling for 2D characters: separate, frame-aligned layers (hats, armour, hair, weapons), recolours, export to Godot, Unity, Phaser, GDevelop or RPG Maker walking sheets. Client-side only; the art itself comes from the PixelLab API with your own key.",
+ "fit": 3,
+ "fit_why": "Layered outfits are what our compose-kit.mjs does for crowds; RPG Maker walk export is close to RPGJS's sheets.",
+ "effort": 3,
+ "effort_why": "Easy to run; generating anything needs a paid PixelLab key, and its pixel scale is far below our 79 px hero.",
+ "needs": "PixelLab API key (paid) for new art; the bundled demo works without.",
+ "next": "Read its layer manifest format for ideas only; no PixelLab spend without Mark's say.",
+ "checked": "2026-11-12: licence read from the repository's LICENSE (GitHub API), README read"
+}

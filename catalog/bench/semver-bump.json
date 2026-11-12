@@ -1,0 +1,9 @@
+{
+ "id": "semver-bump",
+ "title": "Version bump",
+ "language": "python",
+ "entry": "bump",
+ "notes": "What every project's bump.sh does.",
+ "prompt": "Write a Python function bump(version, part='patch') that takes a version string 'MAJOR.MINOR.PATCH' (non-negative integers, optional leading 'v' which must be kept) and returns the next version: 'major' resets minor and patch to 0, 'minor' resets patch to 0, 'patch' adds one to patch. Raise ValueError for a malformed version or an unknown part.",
+ "tests": "assert bump('1.0.3') == '1.0.4'\nassert bump('1.0.3', 'minor') == '1.1.0'\nassert bump('1.9.9', 'major') == '2.0.0'\nassert bump('v0.1.9') == 'v0.1.10'\nfor bad in ['1.0', '1.0.x', '', '1.0.0.0', '-1.0.0']:\n    try:\n        bump(bad)\n    except ValueError:\n        pass\n    else:\n        raise AssertionError(bad)\ntry:\n    bump('1.0.0', 'huge')\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError('part')\n"
+}
