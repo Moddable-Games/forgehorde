@@ -223,6 +223,7 @@ details[open] > summary { margin-bottom: 8px; }
 .tool-about dt { color: var(--muted); font-weight: 600; margin-top: 8px; }
 .tool-about dd { margin: 0; }
 .tool-result { display: grid; gap: 10px; }
+.notice { margin: 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--field); color: var(--text); }
 .meta .line-place { color: var(--text); font-weight: 600; }
 .outputs { display: flex; flex-direction: column; gap: 10px; }
 .output { display: grid; gap: 4px; }
