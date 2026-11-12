@@ -4,7 +4,7 @@ import { el, get, link, pageHead, send, tabs } from "./api.js";
 import { outputs } from "./jobs.js";
 
 export async function render(view, [toolId]) {
-  const tools = await get("/api/tools");
+  const [tools, recent] = await Promise.all([get("/api/tools"), get("/api/jobs").catch(() => [])]);
   view.append(pageHead("Tools", "Models wrapped as tools: fill in the form and run. Runs wait their turn on the one-at-a-time queue and stay on the Jobs page."));
   const tool = tools.find((t) => t.id === toolId) || tools[0];
   if (!tool) return view.append(el("p.empty", {}, "No tools installed. A tool is a folder in tools/ with a tool.json and a run.py (see Docs, Writing a tool)."));
@@ -69,7 +69,18 @@ export async function render(view, [toolId]) {
       el("dl", {},
         el("dt", {}, "Licence"), el("dd", {}, tool.licence || "not recorded"),
         tool.source ? [el("dt", {}, "Source"), el("dd", {}, link(tool.source, tool.source.replace(/^https?:\/\//, "")))] : null,
-        el("dt", {}, "Runs in"), el("dd", {}, `the ${tool.runtime || "forge"} Python environment`)))));
+        el("dt", {}, "Runs in"), el("dd", {}, `the ${tool.runtime || "forge"} Python environment`),
+        lastRun(recent, tool.id)))));
+}
+
+// What the last finished run of this tool cost, to plan the next one.
+function lastRun(jobs, toolId) {
+  const job = jobs.find((j) => j.kind === "tool" && j.params?.tool === toolId && j.status === "done" && j.memory);
+  if (!job) return null;
+  const m = job.memory;
+  return [el("dt", {}, "Last run"), el("dd.machine", {},
+    `${(job.finished - job.started).toFixed(0)} s, memory peak ${m.peak_used_gb} of ${Math.round(m.total_gb)} GB`,
+    m.swap_grew_gb >= 0.5 ? `, swap grew ${m.swap_grew_gb} GB` : "")];
 }
 
 // An image input: pick a file, it uploads at once (POST /api/uploads) and the

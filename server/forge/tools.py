@@ -116,7 +116,8 @@ async def _run(job, outdir):
 
     async def follow_stderr():
         async for line in proc.stderr:
-            text = line.decode(errors="replace").rstrip()
+            # progress bars redraw with \r: keep only the latest state of the line
+            text = line.decode(errors="replace").rstrip().split("\r")[-1].strip()
             if text:
                 jobs.log(job, text[-400:])
 

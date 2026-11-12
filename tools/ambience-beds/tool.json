@@ -1,0 +1,74 @@
+{
+ "id": "ambience-beds",
+ "name": "Ambience beds",
+ "summary": "Describe a place and Stable Audio Open 1.0 makes a seamless loop of its sound (or a one-shot), then CLAP listens back and scores how well it matches your words against a set of other everyday sounds. The same models behind the Neon Knights street beds.",
+ "category": "audio",
+ "runtime": "audio",
+ "entry": "run.py",
+ "heavy": true,
+ "inputs": {
+  "prompt": {
+   "type": "text",
+   "label": "What it should sound like",
+   "required": true,
+   "multiline": true,
+   "max_length": 600,
+   "default": "Rain on pavement, passing hover traffic, distant sirens, neon sign buzz, faint crowd murmur.",
+   "help": "Name the sources, the space and the distance: what a microphone in that place would hear."
+  },
+  "seconds": {
+   "type": "number",
+   "label": "Length in seconds",
+   "default": 20,
+   "min": 3,
+   "max": 44,
+   "step": 1,
+   "help": "Up to 44 s for a loop (the model makes 47 s at most, 3 s go into the crossfade)."
+  },
+  "shape": {
+   "type": "choice",
+   "label": "Shape",
+   "default": "loop",
+   "choices": [
+    {
+     "value": "loop",
+     "label": "Seamless loop (tail crossfaded into the start)"
+    },
+    {
+     "value": "oneshot",
+     "label": "One-shot, as made"
+    }
+   ]
+  },
+  "steps": {
+   "type": "number",
+   "label": "Steps",
+   "default": 50,
+   "min": 10,
+   "max": 150,
+   "step": 1,
+   "help": "More steps, more detail and more time: about 1 s per step on this laptop."
+  },
+  "seed": {
+   "type": "number",
+   "label": "Seed",
+   "default": -1,
+   "min": -1,
+   "max": 2147483647,
+   "step": 1,
+   "help": "-1 picks one; reuse a seed to remake the same sound."
+  },
+  "negative": {
+   "type": "text",
+   "label": "Avoid",
+   "max_length": 400,
+   "default": "low quality, distorted, music, melody, vocals, speech, silence, fade in, fade out"
+  }
+ },
+ "outputs": [
+  "audio"
+ ],
+ "model": "stabilityai/stable-audio-open-1.0 + laion/larger_clap_general",
+ "licence": "Stable Audio Open 1.0: Stability AI Community Licence (free under US $1M annual revenue; commercial use needs registration with Stability AI; distributing needs \"Powered by Stability AI\"; read from LICENSE.md 2026-11-12). CLAP: Apache 2.0",
+ "source": "https://huggingface.co/stabilityai/stable-audio-open-1.0"
+}

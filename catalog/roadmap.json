@@ -32,7 +32,7 @@
   {"title": "4. Existing local models as tools", "why": "Models already on this machine (27 GB in the Hugging Face cache) become buttons and MCP calls instead of one-off scripts.",
    "steps": [
     {"text": "Kokoro voices with the Neon Knights treatments", "status": "done"},
-    {"text": "Stable Audio Open ambience beds, checked by CLAP", "status": "next"},
+    {"text": "Stable Audio Open ambience beds, checked by CLAP", "status": "done", "result": "Ambience beds tool: seamless loop or one-shot up to 44 s, then CLAP ranks the prompt against 12 everyday sounds. A 12 s rain-and-traffic bed took 76 s at 40 steps; it peaked at 16.9 of 17.2 GB and grew swap by 8 GB, so run it with nothing else loaded."},
     {"text": "ACE-Step and MusicGen music sketches", "status": "later"},
     {"text": "SAM 2.1 cut-outs (click points in the UI, mask out)", "status": "done", "result": "SAM cut-out tool: transparent PNG, mask and a check image; about 2-4 s per cut on the M1 Pro, 13.5 GB machine peak. One click took a whole building; a keep click on its neon sign plus a leave-out click on the roof took the sign alone."},
     {"text": "Depth Anything V2 depth maps for parallax and elevation tests", "status": "later"},
