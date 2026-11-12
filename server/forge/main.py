@@ -42,6 +42,8 @@ async def log_calls(request: Request, call_next):
     started = time.time()
     response = await call_next(request)
     c = getattr(request.state, "caller", None)
+    if c and c.via == "ui" and request.url.path == "/api/status":
+        return response   # the page's own 5 s heartbeat; agents' status calls are still logged
     audit.record(c.name if c else "anonymous", c.via if c else "rest", f"{request.method} {request.url.path}",
                  response.status_code, (time.time() - started) * 1000, int(request.headers.get("content-length") or 0))
     return response
