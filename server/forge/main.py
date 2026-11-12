@@ -13,7 +13,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import audit, bench, events, jobs, mcp_server, tools  # noqa: F401  (bench and tools register job kinds)
+from . import audit, bench, evals, events, jobs, mcp_server, tools  # noqa: F401  (bench, evals and tools register job kinds)
 from .auth import UI_COOKIE, UI_TOKEN, identify, is_local
 from .config import ROOT, SETTINGS, VERSION
 from .routes import api
@@ -73,6 +73,10 @@ def index(request: Request):
 for folder in ("css", "js", "img", "fonts"):
     if (ROOT / folder).exists():
         web.mount(f"/{folder}", StaticFiles(directory=ROOT / folder), name=folder)
+
+
+if (ROOT / "docs" / "trials").exists():
+    web.mount("/trials", StaticFiles(directory=ROOT / "docs" / "trials"), name="trials")
 
 
 @web.get("/docs/{name}")

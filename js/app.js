@@ -11,14 +11,17 @@ import * as roadmap from "./roadmap.js";
 import * as keys from "./keys.js";
 import * as logs from "./logs.js";
 import * as docs from "./docs.js";
+import * as overview from "./overview.js";
+import * as corpus from "./corpus.js";
+import * as evals from "./evals.js";
 
-const PAGES = { chat, compare, bench, tools, jobs, research, roadmap, keys, logs, docs };
+const PAGES = { overview, chat, compare, bench, tools, jobs, research, corpus, evals, roadmap, keys, logs, docs };
 const view = document.getElementById("view");
 let leave = null;
 
 async function route() {
-  const [name, ...rest] = (location.hash.slice(1) || "chat").split("/");
-  const page = PAGES[name] || chat;
+  const [name, ...rest] = (location.hash.slice(1) || "overview").split("/");
+  const page = PAGES[name] || overview;
   document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("on", a.hash === `#${name}`));
   if (leave) leave();
   leave = null;

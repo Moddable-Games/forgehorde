@@ -56,7 +56,14 @@ No key: 401. Missing scope: 403 with the scope named. Every call, allowed or not
 | `GET /api/bench/suites` | read-outputs | every-task runs: per model, tests passed, tok/s, time, failed tasks |
 | `GET /api/bench/runs` | read-outputs | past runs, summarised |
 | `GET /api/bench/runs/{id}` | read-outputs | a run with every answer and test output |
-| `GET /api/research` | any | research cards |
+| `GET /api/overview` | read-outputs | every project (catalog/projects.json) with its tools, trials, roadmap steps, evaluation scores, open GitHub issues and, for the Moddable model, its progress steps; what is running; the last bench suite |
+| `GET /api/corpus` | read-outputs | corpora: sources and the last build's manifest (documents, characters, repositories, licences, flags) |
+| `GET /api/corpus/{name}/search?q=&repo=&kind=&flagged=&limit=` | read-outputs | documents containing every word of `q`, with a snippet |
+| `GET /api/corpus/{name}/doc?id=` | read-outputs | one document: text, licence, attribution, commit |
+| `GET /api/evals` | read-outputs | evaluation sets: check result and each model's latest score |
+| `GET /api/evals/{name}` | read-outputs | every question with each model's latest reply |
+| `POST /api/evals/{name}/run` | run-tools | `{models: [...]}` -> a job asking each model every question closed book |
+| `GET /api/research` | any | research cards (`trials`: comparison images served at `/trials/<file>`) |
 | `GET /api/roadmap` | any | the roadmap |
 | `GET /api/keys` | admin | keys (names, scopes, dates; never hashes) |
 | `POST /api/keys` | admin | `{name, scopes}` -> `{key}` once |

@@ -36,7 +36,7 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 
 | Path | What |
 |---|---|
-| `server/forge/` | FastAPI server: config, auth, keys, audit, jobs, backends (Ollama, MLX), conversations, tools, bench, routes, MCP |
+| `server/forge/` | FastAPI server: config, auth, keys, audit, jobs, backends (Ollama, MLX), conversations, tools, bench, corpus, evals, overview, routes, MCP |
 | `index.html`, `css/`, `js/` | The UI: plain HTML, CSS and ES modules, no build step |
 | `tools/` | Tool plug-ins |
 | `catalog/` | Research cards, roadmap, bench tasks, saved prompts (JSON) |
@@ -47,6 +47,9 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 ## Changelog
 
 #### 2026-11-12
+- Overview page (now the home page): every project (Neon Knights, the Moddable model, The House, closing engine issues) with its tools, trials, open roadmap steps, evaluation scores and open GitHub issues; the Moddable model's progress as six steps
+- Corpus page (build summary, licences, flags, search with a reader) and Evals page (scoreboard, run form, every question with each model's reply); evaluation runs are queued jobs
+- Research cards show their trial comparison images; `FORGE_DATA_DIR` and `FORGE_PORT` run a second copy beside a running one
 - Moddable evaluation set: 50 questions on the rulebooks, engine, tools and site, each answer backed by a quote checked word for word against the corpus; a runner scores a model closed book
 - Corpus builder: Moddable's rulebooks, engine, tools and site as 1,304 documents, each with its source, commit, repository visibility and licence (per game for third-party rulebooks), secrets checked, non-commercial sources flagged
 - Pixelbolt trial (sandboxed): its fluid steam is hard-edged pixel art that clashes with painted buildings; our building-fx steam stays

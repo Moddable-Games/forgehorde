@@ -12,5 +12,8 @@
  "effort_why": "npx, Node 20+, nothing else; has its own MCP server, which Forge could list as a tool.",
  "needs": "Node 20+.",
  "next": "Revisit only for art drawn natively at low resolution.",
- "checked": "2026-11-12: licence read from the repository's LICENSE (GitHub API), README read; licence rechecked 2026-11-12 (MIT, pushed that day)"
+ "checked": "2026-11-12: licence read from the repository's LICENSE (GitHub API), README read; licence rechecked 2026-11-12 (MIT, pushed that day)",
+ "trials": [
+  "pixelbolt-vs-building-fx.png"
+ ]
 }

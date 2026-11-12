@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import audit, backends, bench, conversations, events, jobs, keys, memory, tools, uploads
+from . import audit, backends, bench, conversations, corpus, evals, events, jobs, keys, memory, overview, tools, uploads
 from .auth import Caller, caller, scoped
 from .config import CATALOG, DATA, VERSION
 
@@ -278,6 +278,65 @@ def bench_run_get(run_id: str, c: Caller = Depends(scoped("read-outputs"))):
     if not run:
         raise HTTPException(404, "no such run")
     return run
+
+
+# ---- overview, corpus and evaluations ----------------------------------------
+
+@api.get("/overview")
+def overview_get(c: Caller = Depends(scoped("read-outputs"))):
+    """Every project with its tools, trials, roadmap steps, corpus, evaluation scores and open issues."""
+    return overview.build()
+
+
+@api.get("/corpus")
+def corpus_list(c: Caller = Depends(scoped("read-outputs"))):
+    return [corpus.summary(n) for n in corpus.names()]
+
+
+@api.get("/corpus/{name}/search")
+def corpus_search(name: str, q: str = "", repo: str | None = None, kind: str | None = None,
+                  flagged: bool = False, limit: int = 40, c: Caller = Depends(scoped("read-outputs"))):
+    """Documents containing every word of q (all documents when q is empty), with a snippet."""
+    try:
+        return corpus.search(name, q, repo, kind, flagged, min(limit, 200))
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+
+
+@api.get("/corpus/{name}/doc")
+def corpus_doc(name: str, id: str, c: Caller = Depends(scoped("read-outputs"))):
+    try:
+        return corpus.document(name, id)
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+
+
+@api.get("/evals")
+def eval_sets(c: Caller = Depends(scoped("read-outputs"))):
+    """Evaluation sets with their check result and each model's latest score."""
+    return evals.sets()
+
+
+@api.get("/evals/{name}")
+def eval_detail(name: str, c: Caller = Depends(scoped("read-outputs"))):
+    """Every question with each model's latest reply."""
+    try:
+        return evals.detail(name)
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+
+
+class EvalRun(BaseModel):
+    models: list[str]
+
+
+@api.post("/evals/{name}/run")
+def eval_run(name: str, body: EvalRun, c: Caller = Depends(scoped("run-tools"))):
+    """Queue a closed-book run of the set for each model (a job)."""
+    try:
+        return evals.submit(name, body.models, c.name)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
 
 # ---- research cards and roadmap ---------------------------------------------

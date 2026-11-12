@@ -35,9 +35,15 @@ DEFAULTS = {
 
 
 def load():
+    """Defaults, then forge.json, then FORGE_DATA_DIR / FORGE_PORT from the
+    environment (a second copy beside a running one, e.g. to preview changes)."""
     settings = dict(DEFAULTS)
     if SETTINGS_FILE.exists():
         settings.update(json.loads(SETTINGS_FILE.read_text()))
+    if os.environ.get("FORGE_DATA_DIR"):
+        settings["data_dir"] = os.environ["FORGE_DATA_DIR"]
+    if os.environ.get("FORGE_PORT"):
+        settings["port"] = int(os.environ["FORGE_PORT"])
     return settings
 
 
