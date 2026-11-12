@@ -1,0 +1,11 @@
+#!/bin/sh
+# Header helper for MCP clients (Claude Code's "headersHelper"): prints
+# {"Authorization": "Bearer <key>"} with the agent's key read from the
+# Keychain at connection time, so the key is never written to a config file.
+#   bin/forge-mcp-headers <agent name>     (Keychain service forge-agent-<name>)
+name="${1:?usage: forge-mcp-headers <agent name>}"
+key="$(security find-generic-password -s "forge-agent-$name" -w 2>/dev/null)" || {
+  echo "no Keychain item forge-agent-$name; make one with bin/forge-key new $name chat,run-tools,read-outputs --quiet" >&2
+  exit 1
+}
+printf '{"Authorization": "Bearer %s"}\n' "$key"
