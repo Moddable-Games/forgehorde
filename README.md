@@ -17,6 +17,7 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 
 ## What is in it
 
+- **Compare** one prompt across several models, side by side.
 - **Chat** with any Ollama or MLX model: system prompts (and saved ones), thinking on or off, saved conversations, model switching mid-chat, tokens per second on every answer.
 - **Coding bench**: one task to several models in turn, answers side by side, the task's tests run on each answer.
 - **Tools** as plug-ins (`tools/<id>/tool.json` + `run.py`), each in the Python environment that already has its model. First tool: Kokoro voices with radio, PA, vocoder and other treatments.
@@ -46,6 +47,10 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 ## Changelog
 
 #### 2026-11-12
+- Compare page: one prompt to several models side by side, with a Markdown digest to copy; Copy and Compare on every chat message
+- Models that think regardless of the switch (Qwen3 Thinking editions) have their reasoning folded into Thinking instead of the answer
+- MLX models download only on request, as a job with progress, never silently from chat
+- Logs page: job, chat, MCP and server events with full detail, and the call audit; tool pages keep a short message
 - First version: FastAPI server, static UI, chat over Ollama and MLX with saved conversations, coding bench with four tested tasks, tool plug-ins with Kokoro voices as the first, one-at-a-time job queue
 - Agent access through REST and MCP with per-agent scoped keys kept in the Keychain and an audit log of every call
 - Research cards for eleven pixel-art, sprite, map and 3D repos and datasets, licences read from each source; roadmap through local coding assistants, a model on Moddable's own data and a server install

@@ -2,11 +2,20 @@
 import { el, get, send } from "./api.js";
 
 export async function render(view) {
-  const jobs = await get("/api/jobs");
+  const list = el("div.road", {});
   view.append(el("div", {}, el("h1", {}, "Jobs"),
-    el("p.lede", {}, "Tool runs and bench runs, newest first. One heavy job runs at a time.")));
-  if (!jobs.length) return view.append(el("p.empty", {}, "No jobs yet."));
-  for (const job of jobs) view.append(card(job));
+    el("p.lede", {}, "Tool runs, bench runs and model downloads, newest first. One heavy job runs at a time.")), list);
+  const draw = async () => {
+    const jobs = await get("/api/jobs");
+    list.replaceChildren(...(jobs.length ? jobs.map(card) : [el("p.empty", {}, "No jobs yet.")]));
+    return jobs.some((j) => j.status === "running" || j.status === "queued");
+  };
+  let live = await draw();
+  // Refresh every 3 s while anything is queued or running; stops when the page is left.
+  const timer = setInterval(async () => {
+    if (live) live = await draw();
+  }, 3000);
+  return () => clearInterval(timer);
 }
 
 function card(job) {
@@ -18,12 +27,20 @@ function card(job) {
     e.target.closest(".panel").remove();
   } }, "Delete");
   return el("section.panel", {},
-    el("div.row", {}, el("h3.grow", {}, job.kind === "tool" ? job.params.tool : `bench: ${job.params.task}`),
+    el("div.row", {}, el("h3.grow", {}, title(job)),
       el("span.pill" + status, {}, job.status), el("span.lede.num", {}, `${when} ${took ? "· " + took : ""} · ${job.who}`),
       job.status === "done" || job.status === "failed" ? remove : null),
     job.kind === "tool" ? el("p.lede", {}, Object.entries(job.params.inputs).map(([k, v]) => `${k}: ${String(v).slice(0, 80)}`).join(" · ")) : null,
-    job.error ? el("pre", {}, el("code", {}, job.error)) : null,
+    job.status === "running" && job.log.length ? el("div.log", {}, job.log.slice(-3).join("\n")) : null,
+    job.error ? el("p.error", {}, job.error.split("\n")[0], " ", el("a", { href: "#logs" }, "Full log")) : null,
     job.status === "done" ? outputs(job) : null);
+}
+
+function title(job) {
+  if (job.kind === "tool") return job.params.tool;
+  if (job.kind === "bench") return `bench: ${job.params.task}`;
+  if (job.kind === "download") return `download: ${job.params.repo}`;
+  return job.kind;
 }
 
 // Files a job made: audio plays, images show, the rest download.

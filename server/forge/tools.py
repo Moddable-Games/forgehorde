@@ -18,6 +18,7 @@ voices. Every run is a job on the one-at-a-time queue.
 """
 import asyncio
 import json
+import os
 from pathlib import Path
 
 from . import jobs
@@ -84,10 +85,13 @@ async def _run(job, outdir):
     python = SETTINGS["runtimes"].get(tool.get("runtime", "forge"))
     if not python or not Path(python).exists():
         raise RuntimeError(f"runtime {tool.get('runtime')} not found ({python}); set it in forge.json")
+    # Library chatter (deprecation warnings, "unauthenticated requests to the HF Hub") is not job news.
+    env = {**os.environ, "HF_HUB_VERBOSITY": "error", "TRANSFORMERS_VERBOSITY": "error",
+           "HF_HUB_DISABLE_PROGRESS_BARS": "1", "TQDM_DISABLE": "1"}
     proc = await asyncio.create_subprocess_exec(
-        python, "-I", str(Path(tool["dir"]) / tool.get("entry", "run.py")),
+        python, "-I", "-W", "ignore", str(Path(tool["dir"]) / tool.get("entry", "run.py")),   # -I skips PYTHONWARNINGS
         stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
-        cwd=str(outdir))
+        cwd=str(outdir), env=env)
     proc.stdin.write(json.dumps({"inputs": job["params"]["inputs"], "outdir": str(outdir)}).encode())
     proc.stdin.close()
 
@@ -102,7 +106,8 @@ async def _run(job, outdir):
     await proc.wait()
     await stderr_task
     if proc.returncode != 0:
-        raise RuntimeError(f"tool exited {proc.returncode}: " + " | ".join(job["log"][-5:]))
+        last = job["log"][-1] if job["log"] else "no output"
+        raise RuntimeError(f"{last} (exit code {proc.returncode})")
     last = stdout.decode().strip().splitlines()[-1] if stdout.strip() else "{}"
     result = json.loads(last)
     result["files"] = [f for f in result.get("files", []) if (outdir / f).is_file()]

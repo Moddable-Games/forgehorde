@@ -25,3 +25,14 @@ async def chat(model_id, messages, options=None, think=None):
     backend, name = split(model_id)
     async for piece in backend.chat(name, messages, options, think):
         yield piece
+
+
+def absorb(answer, piece):
+    """Add one streamed piece to an answer {"content", "thinking", "stats"}."""
+    if "replace" in piece:
+        answer.update(piece["replace"])
+    answer["content"] += piece.get("delta", "")
+    answer["thinking"] += piece.get("thinking", "")
+    if "done" in piece:
+        answer["stats"] = piece["done"]
+    return answer

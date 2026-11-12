@@ -155,3 +155,13 @@ table.list td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical
 a.button { text-decoration: none; display: inline-block; }
 a.button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .checks label input { margin: 0; }
+
+/* ---- message actions (copy, compare) ---- */
+.msg.user-wrap { align-self: flex-end; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 80ch; }
+.msg.user-wrap .msg.user { align-self: auto; }
+.msg-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.msg-actions .meta { margin-top: 0; }
+.msg.assistant .msg-actions { margin-top: 4px; }
+button.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+button.ghost:hover { color: var(--accent); border-color: var(--line); }
+.msg .meta { font-size: var(--fs-xs); color: var(--muted); }

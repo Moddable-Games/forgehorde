@@ -2,15 +2,17 @@
 // a render(view) function. Adding a page = a module here and a nav link.
 import { get } from "./api.js";
 import * as chat from "./chat.js";
+import * as compare from "./compare.js";
 import * as bench from "./bench.js";
 import * as tools from "./tools.js";
 import * as jobs from "./jobs.js";
 import * as research from "./research.js";
 import * as roadmap from "./roadmap.js";
 import * as keys from "./keys.js";
+import * as logs from "./logs.js";
 import * as docs from "./docs.js";
 
-const PAGES = { chat, bench, tools, jobs, research, roadmap, keys, docs };
+const PAGES = { chat, compare, bench, tools, jobs, research, roadmap, keys, logs, docs };
 const view = document.getElementById("view");
 let leave = null;
 

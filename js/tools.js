@@ -54,11 +54,13 @@ export async function render(view, [toolId]) {
 function follow(jobId, box, finished) {
   const timer = setInterval(async () => {
     const job = await get(`/api/jobs/${jobId}`);
-    box.replaceChildren(el("p.lede", {}, `${job.status}`), job.log.length ? el("div.log", {}, job.log.slice(-8).join("\n")) : null);
+    const working = job.status === "queued" || job.status === "running";
+    box.replaceChildren(el("p.lede", {}, `${job.status}`), working && job.log.length ? el("div.log", {}, job.log.slice(-8).join("\n")) : null);
     if (job.status === "done" || job.status === "failed") {
       clearInterval(timer);
       finished();
-      if (job.status === "failed") box.append(el("p.error", {}, job.error));
+      if (job.status === "failed") box.append(el("p.error", {}, `The tool stopped: ${job.error.split("\n")[0]}`),
+        el("p.lede", {}, "The full log is on the ", el("a", { href: "#logs" }, "Logs page"), "."));
       else box.append(outputs(job));
     }
   }, 1500);

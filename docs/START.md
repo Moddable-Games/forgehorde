@@ -13,7 +13,7 @@ The browser on this machine is signed in as the owner automatically. Anything el
 ## Models
 
 - **Ollama** models appear as soon as they are pulled: `ollama pull qwen3.5:9b`. Remove with `ollama rm <name>`.
-- **MLX** models are listed in `forge.json` under `mlx_models` (Hugging Face repo ids). The first chat with one downloads it; only one MLX model is held in memory at a time.
+- **MLX** models are listed in `forge.json` under `mlx_models` (Hugging Face repo ids). A model not on disk says so in Chat with a Download button (a job; progress on the Jobs page). Only one MLX model is held in memory at a time.
 
 On a 16 GB Mac, keep to models of about 9B parameters at 4-bit. A 9B model takes about 6-8 GB while loaded. Ollama unloads a model five minutes after its last use.
 
@@ -22,12 +22,14 @@ On a 16 GB Mac, keep to models of about 9B parameters at 4-bit. A 9B model takes
 | Page | What it is for |
 |---|---|
 | Chat | Talk to any local model. Pick a model, a system prompt (or a saved one), thinking on or off. Conversations are saved; you can switch model mid-chat and each answer keeps its model and speed. |
+| Compare | One prompt to several models in turn, answers side by side; Copy all gives a Markdown digest. Every prompt in Chat has Compare and Copy. |
 | Bench | One coding task to several models in turn, answers side by side, tests run on each answer. |
 | Tools | A form for each tool plug-in, built from its manifest. Results play or show in place. |
 | Jobs | Every tool and bench run, with logs and files. |
 | Research | One card per repo or dataset under consideration: licence, what it does, fit, effort. |
 | Roadmap | What comes next. |
-| Keys | Make and revoke agent keys; the audit log of every call. |
+| Keys | Make and revoke agent keys. |
+| Logs | Events (jobs, errors with full detail) and Calls (the audit log of every API and MCP call). |
 
 ## Settings
 

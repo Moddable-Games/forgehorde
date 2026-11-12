@@ -63,16 +63,14 @@ async def _run(job, outdir):
     results = []
     for model in p["models"]:
         jobs.log(job, f"{model}: answering")
-        started, answer, thinking, stats = time.time(), "", "", {}
+        started, answer = time.time(), {"content": "", "thinking": "", "stats": {}}
         try:
             async for piece in backends.chat(model, [{"role": "system", "content": SYSTEM},
                                                      {"role": "user", "content": t["prompt"]}],
                                              {"temperature": 0.2, "num_predict": 4096}, think=p.get("think", False)):
-                answer += piece.get("delta", "")
-                thinking += piece.get("thinking", "")
-                stats = piece.get("done", stats)
-            entry = {"model": model, "answer": answer, "thinking": thinking, "stats": stats,
-                     "wall_seconds": round(time.time() - started, 1)}
+                backends.absorb(answer, piece)
+            entry = {"model": model, "answer": answer["content"], "thinking": answer["thinking"],
+                     "stats": answer["stats"], "wall_seconds": round(time.time() - started, 1)}
             entry["code"] = extract_code(answer)
             if p.get("run_tests", True) and t.get("tests"):
                 jobs.log(job, f"{model}: testing")

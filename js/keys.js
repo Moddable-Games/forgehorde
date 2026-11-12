@@ -3,7 +3,7 @@
 import { el, get, send } from "./api.js";
 
 export async function render(view) {
-  const [{ scopes, keys }, audit] = await Promise.all([get("/api/keys"), get("/api/audit?limit=150")]);
+  const { scopes, keys } = await get("/api/keys");
   const name = el("input", { placeholder: "agent name, e.g. claude-code", maxlength: 40 });
   const boxes = scopes.map((s) => el("label", {}, el("input", { type: "checkbox", value: s, checked: s !== "admin" ? true : null }), s));
   const shown = el("div", {});
@@ -30,9 +30,5 @@ export async function render(view) {
           view.replaceChildren();
           render(view);
         } }, "Revoke")))))) : el("p.empty", {}, "No agent keys yet.")),
-    el("section.panel", {}, el("div.label", {}, "Audit log (latest 150)"), el("div.scroll-x", {}, el("table.list", {},
-      el("tr", {}, ["When", "Who", "Via", "Action", "Status", "ms"].map((h) => el("th", {}, h))),
-      audit.map((a) => el("tr", {}, el("td.num", {}, a.at.replace("T", " ")), el("td", {}, a.who), el("td", {}, a.via),
-        el("td", {}, a.action, a.detail ? el("div.lede", {}, a.detail) : null),
-        el("td", {}, el("span.pill" + (a.status < 300 ? ".ok" : ".bad"), {}, a.status)), el("td.num", {}, a.ms)))))));
+    el("p.lede", {}, "Every call each key makes is on the ", el("a", { href: "#logs/calls" }, "Logs page"), "."));
 }

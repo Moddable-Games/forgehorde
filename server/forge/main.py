@@ -13,10 +13,13 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import audit, bench, jobs, mcp_server, tools  # noqa: F401  (bench and tools register job kinds)
+from . import audit, bench, events, jobs, mcp_server, tools  # noqa: F401  (bench and tools register job kinds)
 from .auth import UI_COOKIE, UI_TOKEN, identify, is_local
 from .config import ROOT, SETTINGS, VERSION
 from .routes import api
+from .backends import mlx as _mlx
+
+jobs.register("download", _mlx.download)
 
 mcp_guarded, mcp_inner = mcp_server.app()
 
@@ -38,9 +41,18 @@ web.include_router(api)
 @web.middleware("http")
 async def log_calls(request: Request, call_next):
     if not request.url.path.startswith("/api/") or request.url.path.startswith(("/api/docs", "/api/openapi")):
-        return await call_next(request)
+        response = await call_next(request)
+        if request.url.path.startswith(("/js/", "/css/")) or request.url.path == "/":
+            # ES modules import each other without ?v=, so always revalidate (cheap: ETag, 304)
+            response.headers["Cache-Control"] = "no-cache"
+        return response
     started = time.time()
-    response = await call_next(request)
+    try:
+        response = await call_next(request)
+    except Exception as e:
+        import traceback
+        events.record("error", "server", f"{request.method} {request.url.path}: {e}", detail=traceback.format_exc(limit=8))
+        response = JSONResponse({"detail": f"server error: {e} (details on the Logs page)"}, 500)
     c = getattr(request.state, "caller", None)
     if c and c.via == "ui" and request.url.path == "/api/status":
         return response   # the page's own 5 s heartbeat; agents' status calls are still logged

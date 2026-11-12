@@ -34,6 +34,7 @@ No key: 401. Missing scope: 403 with the scope named. Every call, allowed or not
 |---|---|---|
 | `GET /api/status` | any | version, you and your scopes, model and tool counts, the queue |
 | `GET /api/models` | chat | `[{id, backend, name, size_gb, params, quant}]`; ids look like `ollama:qwen3.5:9b` or `mlx:mlx-community/Qwen3.5-9B-4bit` |
+| `POST /api/models/download` | run-tools | `{model: "mlx:<repo>"}` -> a download job (MLX only; chat never downloads by itself) |
 | `POST /api/chat` | chat | streams NDJSON (below) |
 | `GET /api/conversations` | read-outputs | saved conversations, newest first |
 | `GET /api/conversations/{id}` | read-outputs | one conversation with every message |
@@ -55,7 +56,8 @@ No key: 401. Missing scope: 403 with the scope named. Every call, allowed or not
 | `GET /api/keys` | admin | keys (names, scopes, dates; never hashes) |
 | `POST /api/keys` | admin | `{name, scopes}` -> `{key}` once |
 | `DELETE /api/keys/{name}` | admin | revoke (also removes it from the Keychain) |
-| `GET /api/audit?limit=200` | admin | latest audit entries |
+| `GET /api/audit?limit=200` | admin | latest audit entries (calls) |
+| `GET /api/logs?limit=300&level=error` | admin | latest events: jobs queued, started, done, failed (with detail), chat, MCP and server errors |
 
 ## Chat
 
@@ -74,6 +76,10 @@ The response is one JSON object per line:
 {"delta": "lo"}
 {"done": {"tokens": 12, "prompt_tokens": 20, "seconds": 0.9, "tokens_per_s": 31.5}}
 ```
+
+Two rarer pieces: `{"replace": {"content", "thinking"}}` resets the answer so far (see below), and `{"error", "code"}` ends it (`code: "not_downloaded"` for an MLX model not on disk yet).
+
+Some models think whatever the switch says (Qwen3 "Thinking" editions such as `qwen3:4b` open a think block on every reply). With thinking off, Forge moves their reasoning into `thinking` pieces and marks `done.thinks_regardless: true`.
 
 Pass the returned conversation id to continue. `save: false` keeps nothing. `options` go to the model (`temperature`, `top_p`, `num_predict`, `num_ctx`).
 

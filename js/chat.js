@@ -1,7 +1,7 @@
 // Chat: a saved conversation per chat, any local model, a system prompt, and
 // the model can be switched mid-conversation (each answer keeps its model).
 import { el, get, stream } from "./api.js";
-import { render as md } from "./md.js";
+import { absorb, bubble } from "./message.js";
 
 let state = { convo: null, models: [], prompts: [], busy: false, abort: null };
 
@@ -12,7 +12,7 @@ export async function render(view, [cid]) {
   state.convo = cid ? await get(`/api/conversations/${cid}`) : null;
 
   const modelSelect = el("select", { id: "model", "aria-label": "Model" },
-    models.map((m) => el("option", { value: m.id }, `${m.backend === "mlx" ? "MLX " : ""}${m.name}${m.params ? ` · ${m.params}` : ""}${m.size_gb ? ` · ${m.size_gb} GB` : ""}${m.downloaded === false ? " · downloads on first use" : ""}`)));
+    models.map((m) => el("option", { value: m.id }, `${m.backend === "mlx" ? "MLX " : ""}${m.name}${m.params ? ` · ${m.params}` : ""}${m.size_gb ? ` · ${m.size_gb} GB` : ""}${m.downloaded === false ? " · not downloaded yet" : ""}`)));
   const saved = localPick();
   modelSelect.value = state.convo?.model || saved || models[0]?.id || "";
 
@@ -49,7 +49,7 @@ export async function render(view, [cid]) {
     messages,
     el("div.composer", {}, input, el("div.row", {}, sendButton, stopButton)))));
 
-  for (const m of state.convo?.messages || []) messages.append(bubble(m));
+  for (const m of state.convo?.messages || []) messages.append(bubble(m, { system: state.convo.system }));
   messages.scrollTop = messages.scrollHeight;
   input.focus();
 
@@ -61,7 +61,7 @@ export async function render(view, [cid]) {
     sendButton.disabled = true;
     stopButton.disabled = false;
     input.value = "";
-    messages.append(bubble({ role: "user", content: text }));
+    messages.append(bubble({ role: "user", content: text }, { system: system.value }));
     const answer = { role: "assistant", content: "", thinking: "", model: modelSelect.value, stats: null };
     messages.append(bubble(answer));
     state.abort = new AbortController();
@@ -76,10 +76,7 @@ export async function render(view, [cid]) {
           state.convo = { id: piece.conversation };
           history.replaceState(null, "", `#chat/${piece.conversation}`);
         }
-        if (piece.delta) answer.content += piece.delta;
-        if (piece.thinking) answer.thinking += piece.thinking;
-        if (piece.done) answer.stats = piece.done;
-        if (piece.error) answer.error = piece.error;
+        absorb(answer, piece);
         redraw();
       }, state.abort.signal);
     } catch (e) {
@@ -107,18 +104,6 @@ export async function render(view, [cid]) {
       if (nearBottom) messages.scrollTop = messages.scrollHeight;
     }
   }
-}
-
-function bubble(m) {
-  if (m.role === "user") return el("div.msg.user", {}, m.content);
-  const stats = m.stats;
-  const meta = [m.model?.replace(/^ollama:/, ""), stats?.tokens_per_s && `${stats.tokens_per_s} tok/s`,
-    stats?.tokens && `${stats.tokens} tokens`, stats?.seconds && `${stats.seconds} s`].filter(Boolean).join(" · ");
-  return el("div.msg.assistant", {},
-    m.thinking ? el("details", {}, el("summary", {}, "Thinking"), el("div", {}, m.thinking)) : null,
-    el("div.body", {}, m.content ? md(m.content) : el("span.empty", {}, m.error ? "" : "…")),
-    m.error ? el("p.error", {}, m.error) : null,
-    el("div.meta", {}, meta));
 }
 
 function localPick() {

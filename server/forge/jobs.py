@@ -15,6 +15,7 @@ import time
 import traceback
 import uuid
 
+from . import events
 from .config import DATA
 
 JOBS = DATA / "jobs"
@@ -49,6 +50,7 @@ def submit(kind, params, who):
            "result": None, "error": None, "log": []}
     _write(job)
     _queue.put_nowait(job["id"])
+    events.record("info", kind, f"queued by {who}", job=job["id"])
     return job
 
 
@@ -67,13 +69,21 @@ async def worker():
         _write(job)
         outdir = OUTPUTS / job_id
         outdir.mkdir(parents=True, exist_ok=True)
+        events.record("info", job["kind"], "started", job=job_id)
         try:
             job["result"] = await _runners[job["kind"]](job, outdir)
             job["status"] = "done"
         except Exception as e:   # a failed job must never stop the worker
-            job["status"], job["error"] = "failed", f"{e}\n{traceback.format_exc(limit=3)}"
+            job["status"], job["error"] = "failed", str(e)
+            job["trace"] = traceback.format_exc(limit=5)
         job["finished"] = time.time()
         _write(job)
+        took = f"{job['finished'] - job['started']:.1f} s"
+        if job["status"] == "done":
+            events.record("info", job["kind"], f"done in {took}", job=job_id)
+        else:
+            events.record("error", job["kind"], f"failed after {took}: {job['error'][:200]}",
+                          detail="\n".join(job["log"][-40:]) + "\n\n" + job.get("trace", ""), job=job_id)
 
 
 def start():

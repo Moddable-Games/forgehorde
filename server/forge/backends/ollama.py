@@ -28,11 +28,52 @@ async def models():
     return out
 
 
+CLOSE = "</think>"
+
+
+class _ForcedThinking:
+    """Some models think whatever the switch says (Qwen3 'Thinking' editions: their
+    template opens <think> on every reply). With thinking off, Ollama then passes the
+    reasoning through as answer text, ending in a bare </think>. This splits it back
+    out: text up to </think> is thinking, the rest the answer. If no </think> ever
+    comes, the text was the answer after all and is handed back as such."""
+
+    def __init__(self):
+        self.held = ""      # text not yet sure of: could hold the start of </think>
+        self.seen = False   # past </think>: everything is answer
+        self.thought = ""
+
+    def feed(self, text):
+        if self.seen:
+            return [{"delta": text}]
+        self.held += text
+        cut = self.held.find(CLOSE)
+        if cut >= 0:
+            thinking, answer = self.held[:cut], self.held[cut + len(CLOSE):].lstrip("\n")
+            self.seen, self.held = True, ""
+            out = [{"thinking": thinking.replace("<think>", "")}] if thinking else []
+            return out + ([{"delta": answer}] if answer else [])
+        safe = len(self.held) - len(CLOSE)   # keep a tail that might be half a </think>
+        if safe <= 0:
+            return []
+        piece, self.held = self.held[:safe], self.held[safe:]
+        self.thought += piece
+        return [{"thinking": piece.replace("<think>", "")}]
+
+    def finish(self):
+        if self.seen:
+            return []
+        # Never closed: it was all answer. The UI swaps its thinking back to the answer.
+        return [{"replace": {"content": (self.thought + self.held).replace("<think>", ""), "thinking": ""}}]
+
+
 async def chat(model, messages, options=None, think=None):
-    """Yields {"delta": text} and {"thinking": text} pieces, then one {"done": stats}."""
+    """Yields {"delta": text} and {"thinking": text} pieces, then one {"done": stats}.
+    A {"replace": {...}} piece, rare, resets the whole answer (see _ForcedThinking)."""
     body = {"model": model, "messages": messages, "stream": True, "options": options or {}}
     if think is not None:
         body["think"] = think
+    forced = None
     async with httpx.AsyncClient(timeout=httpx.Timeout(600, connect=5)) as client:
         async with client.stream("POST", f"{SETTINGS['ollama_url']}/api/chat", json=body) as r:
             if r.status_code != 200:
@@ -47,11 +88,35 @@ async def chat(model, messages, options=None, think=None):
                 if msg.get("thinking"):
                     yield {"thinking": msg["thinking"]}
                 if msg.get("content"):
-                    yield {"delta": msg["content"]}
+                    if think is False and forced is None and await _always_thinks(model):
+                        forced = _ForcedThinking()
+                    for piece in (forced.feed(msg["content"]) if forced else [{"delta": msg["content"]}]):
+                        yield piece
                 if part.get("done"):
+                    if forced:
+                        for piece in forced.finish():
+                            yield piece
                     tokens = part.get("eval_count", 0)
                     secs = part.get("eval_duration", 0) / 1e9
                     yield {"done": {"tokens": tokens, "prompt_tokens": part.get("prompt_eval_count", 0),
                                     "seconds": round(part.get("total_duration", 0) / 1e9, 2),
                                     "load_seconds": round(part.get("load_duration", 0) / 1e9, 2),
-                                    "tokens_per_s": round(tokens / secs, 1) if secs else None}}
+                                    "tokens_per_s": round(tokens / secs, 1) if secs else None,
+                                    "thinks_regardless": bool(forced and forced.seen)}}
+
+
+_template_cache = {}
+
+
+async def _always_thinks(model):
+    """True when the model's chat template opens <think> on every reply, whatever the switch."""
+    if model not in _template_cache:
+        try:
+            async with httpx.AsyncClient(timeout=5) as client:
+                r = await client.post(f"{SETTINGS['ollama_url']}/api/show", json={"model": model})
+            template = r.json().get("template", "")
+            tail = template[template.rfind("<|im_start|>assistant"):] if "<|im_start|>assistant" in template else ""
+            _template_cache[model] = "<think>" in tail and "IsThinkSet" not in tail
+        except (httpx.HTTPError, ValueError):
+            _template_cache[model] = False
+    return _template_cache[model]

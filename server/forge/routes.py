@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import audit, backends, bench, conversations, jobs, keys, tools
+from . import audit, backends, bench, conversations, events, jobs, keys, tools
 from .auth import Caller, caller, scoped
 from .config import CATALOG, VERSION
 
@@ -30,6 +30,19 @@ async def status(c: Caller = Depends(caller)):
 @api.get("/models")
 async def models(c: Caller = Depends(scoped("chat"))):
     return await backends.all_models()
+
+
+class DownloadIn(BaseModel):
+    model: str
+
+
+@api.post("/models/download")
+def model_download(body: DownloadIn, c: Caller = Depends(scoped("run-tools"))):
+    """Queue the download of an MLX model (a job: progress in its log). Ollama models: `ollama pull`."""
+    backend, name = backends.split(body.model)
+    if backend.NAME != "mlx":
+        raise HTTPException(400, "only MLX models download through Forge; use `ollama pull` for Ollama")
+    return jobs.submit("download", {"repo": name, "model": body.model}, c.name)
 
 
 # ---- chat ---------------------------------------------------------------------
@@ -63,17 +76,17 @@ async def chat(body: ChatIn, c: Caller = Depends(scoped("chat"))):
 
     async def stream():
         yield json.dumps({"conversation": convo["id"]}) + "\n"
-        answer, thinking, stats = "", "", {}
+        answer = {"content": "", "thinking": "", "stats": {}}
         try:
             async for piece in backends.chat(body.model, conversations.prompt_messages(convo), body.options, body.think):
-                answer += piece.get("delta", "")
-                thinking += piece.get("thinking", "")
-                stats = piece.get("done", stats)
+                backends.absorb(answer, piece)
                 yield json.dumps(piece) + "\n"
         except Exception as e:
-            yield json.dumps({"error": str(e)}) + "\n"
-        convo["messages"].append({"role": "assistant", "content": answer, "thinking": thinking,
-                                  "model": body.model, "stats": stats, "at": time.strftime("%H:%M")})
+            code = "not_downloaded" if type(e).__name__ == "NotDownloaded" else None
+            yield json.dumps({"error": str(e), "code": code}) + "\n"
+            answer["error"] = str(e)
+            events.record("warn" if code else "error", "chat", f"{body.model}: {e}")
+        convo["messages"].append({"role": "assistant", **answer, "model": body.model, "at": time.strftime("%H:%M")})
         if body.save and convo["id"]:
             conversations.save(convo)
 
@@ -254,3 +267,9 @@ def key_revoke(name: str, c: Caller = Depends(scoped("admin"))):
 @api.get("/audit")
 def audit_log(limit: int = 200, c: Caller = Depends(scoped("admin"))):
     return audit.tail(min(limit, 2000))
+
+
+@api.get("/logs")
+def logs(limit: int = 300, level: str | None = None, c: Caller = Depends(scoped("admin"))):
+    """Events (jobs, errors) newest first; level = info, warn or error."""
+    return events.tail(min(limit, 3000), level)

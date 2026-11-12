@@ -11,7 +11,7 @@ import time
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-from . import audit, backends, bench, conversations, jobs, tools
+from . import audit, backends, bench, conversations, events, jobs, tools
 from .auth import current, identify
 from .config import VERSION
 
@@ -46,6 +46,8 @@ def _logged(name, scope):
             except Exception as e:
                 audit.record(c.name if c else "?", "mcp", name, 403 if isinstance(e, PermissionError) else 500,
                              (time.time() - started) * 1000, detail=str(e)[:200])
+                if not isinstance(e, PermissionError):
+                    events.record("error", "mcp", f"{name} failed for {c.name if c else '?'}: {e}")
                 raise ToolError(str(e)) from e   # the agent sees the reason, not a bare failure
         return inner
     return wrap
@@ -73,15 +75,12 @@ async def chat(model: str, message: str, system: str = "", conversation_id: str 
         convo["system"] = system
     convo["model"] = model
     convo["messages"].append({"role": "user", "content": message, "at": time.strftime("%H:%M")})
-    answer, thinking, stats = "", "", {}
+    answer = {"content": "", "thinking": "", "stats": {}}
     async for piece in backends.chat(model, conversations.prompt_messages(convo), {"temperature": temperature}, think):
-        answer += piece.get("delta", "")
-        thinking += piece.get("thinking", "")
-        stats = piece.get("done", stats)
-    convo["messages"].append({"role": "assistant", "content": answer, "thinking": thinking, "model": model,
-                              "stats": stats, "at": time.strftime("%H:%M")})
+        backends.absorb(answer, piece)
+    convo["messages"].append({"role": "assistant", **answer, "model": model, "at": time.strftime("%H:%M")})
     conversations.save(convo)
-    return {"conversation_id": convo["id"], "answer": answer, "stats": stats}
+    return {"conversation_id": convo["id"], "answer": answer["content"], "stats": answer["stats"]}
 
 
 @server.tool()
