@@ -13,7 +13,7 @@
    ]},
   {"title": "2. Local chat and coding assistants", "why": "Know what open models can do on this laptop before paying for anything bigger.",
    "steps": [
-    {"text": "Ollama chat: Qwen3.5 9B (general), Qwen2.5-Coder 7B and MiMo-V2.6 9B (coding)", "status": "done"},
+    {"text": "Ollama chat: Qwen3.5 9B (general), Qwen2.5-Coder 7B and MiMo-V2.6 9B (coding); MiMo still downloading on 2026-11-12", "status": "now"},
     {"text": "MLX chat beside Ollama on the same model (Qwen3.5 9B 4-bit) to compare speed and memory", "status": "now"},
     {"text": "Coding bench: four tasks with tests, side by side; grow it to 20 tasks from our own repos (walk-grid, bump.sh, autotiles, the job pipeline)", "status": "now"},
     {"text": "Agentic coding test: an open model driving an editor loop on a throwaway branch (open coding assistants such as Aider, OpenHands or Continue, picked after a licence check)", "status": "next"},
