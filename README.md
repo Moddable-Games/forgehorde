@@ -47,6 +47,8 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 ## Changelog
 
 #### 2026-11-12
+- The Mac no longer idle-sleeps while a job runs (a sleep paused a bench model for half an hour); the display still sleeps and the lid still closes it
+- Bench scoreboard, 20 tasks with tests: Qwen3.5 9B 10 (Ollama 26 tok/s, MLX 33 tok/s), MiMo-V2.6 9B 8, Qwen2.5-Coder 7B 5, Qwen3 4B 1
 - Compare runs carry on when another page is opened and are there on return; each column counts the seconds until a model's first word, and a notice says when a heavy job holds the machine
 - Voice check tool: Whisper listens to every scripted Neon Knights line (intros, crowd, scenes, tables, conversations, Neon, announcements: 744) and ranks them by word error rate against the script, numbers and titles spelled out first, native lines against their own text
 - Art check tool: finds key colour, pink or dark-magenta rims, grey and white fringes, small holes and soft alpha on transparent art, ranks a whole folder and writes repaired copies beside it (sources untouched)

@@ -15,6 +15,8 @@ data/outputs/<id>/.
 """
 import asyncio
 import json
+import os
+import subprocess
 import time
 import traceback
 import uuid
@@ -26,6 +28,28 @@ JOBS = DATA / "jobs"
 OUTPUTS = DATA / "outputs"
 _queues: dict[str, asyncio.Queue] = {}   # "heavy" and "light"
 _runners = {}   # kind -> async function(job, outdir) returning a result dict
+
+
+# While any job runs, the Mac must not idle-sleep: sleep pauses every process,
+# and a model call frozen mid-answer can time out after the wake (a bench ran
+# 39 minutes for one model across a sleep on 2026-11-12). caffeinate -i holds
+# an idle-sleep assertion; -w ties it to this server, so it can never outlive
+# ForgeHorde. The display still sleeps; closing the lid still sleeps the Mac.
+_awake = {"busy": 0, "proc": None}
+
+
+def _hold_awake(on):
+    _awake["busy"] += 1 if on else -1
+    proc = _awake["proc"]
+    if _awake["busy"] > 0 and (proc is None or proc.poll() is not None):
+        try:
+            _awake["proc"] = subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())])
+        except OSError:   # not on macOS: nothing to hold
+            _awake["proc"] = None
+    elif _awake["busy"] <= 0 and proc is not None:
+        _awake["busy"] = 0
+        proc.terminate()
+        _awake["proc"] = None
 
 
 def register(kind, runner):
@@ -76,12 +100,15 @@ async def worker(queue):
         outdir.mkdir(parents=True, exist_ok=True)
         events.record("info", job["kind"], "started", job=job_id)
         watch = memory.Watch()
+        _hold_awake(True)
         try:
             job["result"] = await _runners[job["kind"]](job, outdir)
             job["status"] = "done"
         except Exception as e:   # a failed job must never stop the worker
             job["status"], job["error"] = "failed", str(e)
             job["trace"] = traceback.format_exc(limit=5)
+        finally:
+            _hold_awake(False)
         job["finished"] = time.time()
         job["memory"] = await watch.result()
         _write(job)
