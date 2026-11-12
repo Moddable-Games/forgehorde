@@ -13,5 +13,7 @@
  "needs": "A ForgeHorde key with the chat scope (OPENAI_API_KEY read from the Keychain at launch), OPENAI_API_BASE=http://127.0.0.1:8765/v1, model openai/<forge model id>. Whole-file edit format suits small local models.",
  "next": "Try it on a real small issue in a throwaway branch of one of our repos; compare qwen2.5-coder:7b (fast) with qwen3.5:9b; Continue in an editor later.",
  "checked": "2026-11-12: licence from the installed package's metadata (Apache Software License, LICENSE.txt); installed and run under sandbox-exec with writes limited to the trial folder and private folders, the Keychain and ~/.ssh unreadable; analytics and update checks off",
- "trials": []
+ "trials": [
+  "aider-whole-tiles.md"
+ ]
 }

@@ -64,6 +64,9 @@ No key: 401. Missing scope: 403 with the scope named. Every call, allowed or not
 | `GET /api/evals/{name}` | read-outputs | every question with each model's latest reply |
 | `POST /api/evals/{name}/run` | run-tools | `{models: [...], retrieval: false, search: "words"}` -> a job asking each model every question: closed book, or with the top corpus passages from word search (BM25) or `hybrid` (BM25 and embeddings) |
 | `POST /api/corpus/{name}/embed` | run-tools | queue the embedding index for hybrid search (heavy job) |
+| `GET /api/reviews` | read-outputs | things waiting on the owner and decisions made (`?open=true`: waiting only) |
+| `POST /api/reviews` | run-tools | `{title, question, links: [{label, href}]}` -> ask the owner to review or decide something (links inside ForgeHorde) |
+| `POST /api/reviews/{id}` | admin | `{status: approved\|changes, note}`: the owner's decision; no agent key can make it |
 | `GET /api/research` | any | research cards (`trials`: comparison images served at `/trials/<file>`) |
 | `GET /api/roadmap` | any | the roadmap |
 | `GET /api/keys` | admin | keys (names, scopes, dates; never hashes) |

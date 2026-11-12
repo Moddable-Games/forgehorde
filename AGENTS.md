@@ -19,6 +19,8 @@ Start it with `bin/forge`; it serves `http://127.0.0.1:8765`.
 
 Every call needs `Authorization: Bearer <key>`. Keys are scoped (`chat`, `run-tools`, `read-outputs`, `admin`), made with `bin/forge-key new <agent> <scopes> --quiet` and kept in the macOS Keychain as `forge-agent-<agent>`. Read a key inline where it is used and never write it to a file, log, issue or commit.
 
+Anything that needs the owner's say (a review, a decision) goes to `POST /api/reviews` and shows on the Overview under Waiting on you; read the answer back from `GET /api/reviews`. Agents cannot decide reviews.
+
 Heavy jobs (anything loading a model of a few GB) run one at a time on a 16 GB machine; light jobs have their own lane. Queue work rather than running models beside a job.
 
 ## Working on the code

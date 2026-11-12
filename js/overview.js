@@ -3,6 +3,7 @@
 // trials, open roadmap steps, evaluation scores and open issues.
 import { el, get, link, pageHead } from "./api.js";
 import { historyPanel } from "./history.js";
+import { reviewsPanel } from "./reviews.js";
 
 const STATUS = { idea: "", reading: ".warn", trying: ".warn", adopted: ".ok", parked: "", rejected: ".bad",
   done: ".ok", now: ".warn", next: ".cool" };
@@ -11,6 +12,7 @@ export async function render(view) {
   const o = await get("/api/overview");
   view.append(pageHead("Overview", o.intro));
   const names = Object.fromEntries(o.projects.map((p) => [p.id, p.name]));
+  view.append(await reviewsPanel());
   view.append(running(o.running));
   view.append(el("div.projects", {}, o.projects.map((p) => project(p, names))));
   if (o.bench) view.append(bench(o.bench));

@@ -47,6 +47,10 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 ## Changelog
 
 #### 2026-11-12
+- Waiting on you: reviews and decisions agents ask for show first on the Overview with Approve / Needs changes and a note; only the owner can decide
+- Evals score partial credit: a two-part answer with one part right earns half a point, an engine issue the share of fix files named; points lead the board, charts and history
+- art-check fix mode writes before/after pages with a 4x close-up of each piece's busiest repairs; #jobs/<id> opens one job
+- Aider trial record readable on its research card
 - Evals page: quality against time per mode (right answers against time for the set, tokens read and written on hover), token counts recorded per answer
 - Eval scoring accepts an answer's key terms in any order (a number must stand by the word it counts); Baristasaurus answer corrected to "up to 2" from the rulebook
 - Aider trial: fixed a two-bug function through the /v1 endpoint on qwen3.5:9b, tests passing after its own retry

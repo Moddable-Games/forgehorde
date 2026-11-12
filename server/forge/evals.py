@@ -15,6 +15,9 @@ Two modes, run on the same questions so they compare directly:
   "the model had it and still missed".
 A fine-tuned model is a third column later: the same set, its own model id.
 
+Credit: a reply earns the share of the answer it gets right (both parts of a
+two-part answer, every file of an engine fix: 1 point; one of two: 0.5), and
+a run's points are the sum; "right" counts replies with full credit.
 Scoring is strict: a reply counts as right only when it contains the answer
 or an accepted wording as whole words ("no" is not found inside "know"), or
 every key term of one in any order (numbers, names, no/not; filler words
@@ -73,22 +76,30 @@ def files_named(reply: str, item) -> int:
         r"(?<![\w.-])" + re.escape(Path(f).name) + r"(?![\w.-])", text) is not None) for f in item["files"])
 
 
+def credit(reply: str, item) -> float:
+    """Share of the answer the reply gets: files named of the fix's files, parts met of a
+    several-part answer (each part from the quote), else 1 or 0."""
+    if "files" in item:
+        return files_named(reply, item) / len(item["files"])
+    if item.get("parts"):   # the accepted wordings of a several-part answer are single parts: never full credit alone
+        if contains(reply, item["answer"]) or has_terms(reply, item["answer"]):
+            return 1.0
+        met = sum(any(contains(reply, a) or has_terms(reply, a) for a in part) for part in item["parts"])
+        return met / len(item["parts"])
+    return 1.0 if is_right(reply, item) else 0.0
+
+
 def verdict(reply: str, item, tokens=None) -> str:
-    """right, wrong, abstained or no answer."""
+    """right (all of it), partly right, wrong, abstained or no answer."""
     if not reply.strip():
         return "no answer"
-    if "files" in item:   # a list of paths is long by nature: only the token limit means cut off
-        if tokens is not None and tokens >= LIMIT:
-            return "no answer"
-        named = files_named(reply, item)
-        if named == 0 and ABSTAIN.search(plain(reply)):
-            return "abstained"
-        return "right" if named * 2 >= len(item["files"]) else "wrong"
-    if (tokens is not None and tokens >= LIMIT) or len(reply) > RAMBLE:
+    long_ok = "files" in item   # a list of paths is long by nature: only the token limit means cut off
+    if (tokens is not None and tokens >= LIMIT) or (not long_ok and len(reply) > RAMBLE):
         return "no answer"
-    if ABSTAIN.search(plain(reply)):
+    share = credit(reply, item)
+    if share == 0 and ABSTAIN.search(plain(reply)):
         return "abstained"
-    return "right" if is_right(reply, item) else "wrong"
+    return "right" if share >= 1 else "partly right" if share > 0 else "wrong"
 
 
 FILLER = set("a an the in on at of to with and or is are be by for its their it as".split())
@@ -135,10 +146,12 @@ def rescore(run, items):
         if item:
             x["verdict"] = "no answer" if x.get("error") else verdict(x["reply"], item, x.get("tokens"))
             x["right"] = x["verdict"] == "right"
+            x["score"] = round(credit(x["reply"], item), 3) if x["verdict"] in ("right", "partly right") else 0.0
             if "files" in item:
                 x["named"] = files_named(x["reply"], item)
             x["yes_no"] = yes_no(item)
     run["right"] = sum(x["right"] for x in run["results"])
+    run["points"] = round(sum(x.get("score", 0) for x in run["results"]), 1)
     return run
 
 
@@ -176,6 +189,8 @@ def check(spec):
             problems[item["id"]] = "quote not found word for word in the source"
         elif not is_right(item["quote"], item):
             problems[item["id"]] = "neither the answer nor an accepted wording is in the quote"
+        elif item.get("parts") and credit(item["quote"], item) < 1:
+            problems[item["id"]] = "a part of the answer is not in the quote"
     return problems
 
 
@@ -208,7 +223,7 @@ def latest_by_model(set_name):
         key = (r["model"], mode_of(r))
         if key not in best or r["at"] > best[key]["at"]:
             best[key] = r
-    return sorted(best.values(), key=lambda r: (-r["right"], r["model"], mode_of(r)))
+    return sorted(best.values(), key=lambda r: (-r["points"], r["model"], mode_of(r)))
 
 
 def compare(set_name):
@@ -219,7 +234,8 @@ def compare(set_name):
         row = rows.setdefault(r["model"], {"model": r["model"], "closed": None, "words": None, "hybrid": None})
         took = [x.get("seconds", 0) for x in r["results"] if not x.get("error")]
         res = r["results"]
-        row[mode] = {"right": r["right"], "of": r["of"], "at": r["at"], "seconds": round(sum(took), 1),
+        row[mode] = {"right": r["right"], "points": r["points"], "of": r["of"], "at": r["at"], "seconds": round(sum(took), 1),
+                     "partly": sum(x["verdict"] == "partly right" for x in res),
                      "median": sorted(took)[len(took) // 2] if took else None,
                      "abstained": sum(x["verdict"] == "abstained" for x in res),
                      "no_answer": sum(x["verdict"] == "no answer" for x in res),
@@ -227,7 +243,7 @@ def compare(set_name):
                      "yes_no_of": sum(x["yes_no"] for x in res),
                      "tokens_out": sum(x.get("tokens") or 0 for x in res) if all(x.get("tokens") is not None for x in res) else None,
                      "tokens_in": sum(x.get("prompt_tokens") or 0 for x in res) if all(x.get("prompt_tokens") is not None for x in res) else None,
-                     "seconds_per_right": round(sum(took) / r["right"], 1) if r["right"] else None}
+                     "seconds_per_point": round(sum(took) / r["points"], 1) if r["points"] else None}
         if mode != "closed":
             got = [x for x in r["results"] if "found" in x]
             row[mode]["found"] = sum(x["found"] for x in got)
@@ -235,9 +251,9 @@ def compare(set_name):
     out = list(rows.values())
     for row in out:
         c = row["closed"]
-        best = max((row[m] for m in ("words", "hybrid") if row[m]), key=lambda s: s["right"], default=None)
-        row["gain"] = best["right"] - c["right"] if c and best else None
-    return sorted(out, key=lambda r: -max((r[m] or {"right": -1})["right"] for m in MODES))
+        best = max((row[m] for m in ("words", "hybrid") if row[m]), key=lambda s: s["points"], default=None)
+        row["gain"] = round(best["points"] - c["points"], 1) if c and best else None
+    return sorted(out, key=lambda r: -max((r[m] or {"points": -1})["points"] for m in MODES))
 
 
 def sets():
@@ -246,7 +262,7 @@ def sets():
         spec = json.loads(p.read_text())
         out.append({"name": p.stem, "corpus": spec["name"], "about": spec.get("about", ""),
                     "items": len(spec["items"]), "problems": check(spec),
-                    "scores": [{k: r.get(k) for k in ("model", "right", "of", "at", "retrieval")} | {"mode": mode_of(r)}
+                    "scores": [{k: r.get(k) for k in ("model", "right", "points", "of", "at", "retrieval")} | {"mode": mode_of(r)}
                                for r in latest_by_model(p.stem)],
                     "modes": MODES, "embeddings": retrieve.status(spec["name"]),
                     "compare": compare(p.stem)})

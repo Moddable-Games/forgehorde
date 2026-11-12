@@ -2,7 +2,7 @@
 import { el, get, pageHead, send } from "./api.js";
 import { render as md } from "./md.js";
 
-export async function render(view) {
+export async function render(view, [focus] = []) {
   const list = el("div.job-list", {});
   view.append(pageHead("Jobs", "Tool runs, bench runs, evaluations and model downloads, newest first. Two lanes: one heavy job (a big model) and one light job (image checks, small models) run at a time; the rest wait in line. Each finished job records its memory peak."), list);
   // Only cards whose job changed are rebuilt; the rest keep their DOM, so an open
@@ -33,6 +33,13 @@ export async function render(view) {
     return jobs.some((j) => j.status === "running" || j.status === "queued");
   };
   let live = await draw();
+  // #jobs/<id> opens on one job: scrolled to, marked, its details open.
+  const target = focus && shown.get(focus)?.node;
+  if (target) {
+    target.classList.add("focus");
+    target.querySelectorAll("details").forEach((d) => { d.open = true; });
+    target.scrollIntoView({ block: "start" });
+  }
   // Refresh every 3 s while anything is queued or running; stops when the page is left.
   const timer = setInterval(async () => {
     if (live) live = await draw();

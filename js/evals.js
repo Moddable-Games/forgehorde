@@ -41,6 +41,7 @@ function board(set) {
       "Word search: each question is sent with the four corpus passages a word search (BM25) ranks top. " +
       "Word and meaning search: the same, ranked by word search and a local embedding model together. " +
       "Gain is the better search over closed book: what the corpus adds before any fine-tuning; a fine-tuned model will be its own row. " +
+      "Points: a reply earns the share of the answer it gets (both parts of a two-part answer, or every file of an engine fix, is 1 point; one of two is 0.5). " +
       "Scoring is strict: a reply is right only when it contains the quoted answer or an accepted wording as whole words, " +
       "and never when it says it does not know or is reasoning cut off before an answer. " +
       "Closed book has no sources, so a right answer there is training or a guess: public games are in every model's training, and yes/no questions are a coin toss."));
@@ -48,8 +49,10 @@ function board(set) {
 
 function score(s) {
   if (!s) return el("td.muted.small", {}, "not run");
-  const td = el("td.num", {}, `${s.right} of ${s.of}`, el("span.score", {}, scoreBar(s.right / s.of)));
-  const notes = [`yes/no ${s.yes_no_right} of ${s.yes_no_of}`];
+  const td = el("td.num", {}, `${s.points} of ${s.of} points`, el("span.score", {}, scoreBar(s.points / s.of)));
+  const notes = [`fully right ${s.right}`];
+  if (s.partly) notes.push(`partly right ${s.partly}`);
+  if (s.yes_no_of) notes.push(`yes/no ${s.yes_no_right} of ${s.yes_no_of}`);
   if (s.abstained) notes.push(`said it did not know ${s.abstained}`);
   if (s.no_answer) notes.push(`no answer ${s.no_answer}`);
   td.append(el("span.block.small.muted", {}, notes.join("; ")));
@@ -115,7 +118,8 @@ function questions(d) {
       el("details", {}, el("summary.small.muted", {}, "Source quote"),
         el("blockquote.small", {}, q.quote), el("p.small.machine", {}, q.source)),
       Object.keys(q.replies).length ? el("ul.plain.replies", {}, Object.entries(q.replies).map(([m, r]) => el("li.small", {},
-        el("span.pill" + (r ? (r.right ? ".ok" : r.verdict === "wrong" ? ".bad" : "") : ""), {}, r ? (r.verdict || (r.right ? "right" : "wrong")) : "not asked"),
+        el("span.pill" + (r ? (r.right ? ".ok" : r.verdict === "wrong" ? ".bad" : r.verdict === "partly right" ? ".warn" : "") : ""), {},
+          r ? (r.verdict === "partly right" ? `partly right (${Math.round(r.score * 100)}%)` : r.verdict || (r.right ? "right" : "wrong")) : "not asked"),
         " ", el("span.machine", {}, m.replace(/^ollama:/, "")),
         r ? el("span.muted", {}, ` ${r.seconds} s`) : null,
         r && r.found !== undefined ? el("span.muted", {}, r.found ? ", answer was in the passages" : ", answer not in the passages") : null,

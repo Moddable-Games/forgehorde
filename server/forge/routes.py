@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import audit, backends, bench, conversations, corpus, evals, events, history, jobs, keys, memory, overview, retrieve, tools, uploads
+from . import audit, backends, bench, conversations, corpus, evals, events, history, jobs, keys, memory, overview, retrieve, reviews, tools, uploads
 from .auth import Caller, caller, scoped
 from .config import CATALOG, DATA, VERSION
 
@@ -316,6 +316,41 @@ def corpus_embed(name: str, c: Caller = Depends(scoped("run-tools"))):
     """Queue the embedding index for a corpus (heavy job), for hybrid search."""
     try:
         return retrieve.submit_index(name, c.name)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@api.get("/reviews")
+def review_list(open: bool = False, c: Caller = Depends(scoped("read-outputs"))):
+    """Things waiting on the owner, and decisions already made (newest first)."""
+    return reviews.listing(open)
+
+
+class ReviewIn(BaseModel):
+    title: str
+    question: str
+    links: list[dict] = []
+
+
+@api.post("/reviews")
+def review_add(body: ReviewIn, c: Caller = Depends(scoped("run-tools"))):
+    """Ask the owner to review or decide something; links point inside ForgeHorde."""
+    try:
+        return reviews.add(body.title, body.question, body.links, c.name)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+class Decision(BaseModel):
+    status: str
+    note: str = ""
+
+
+@api.post("/reviews/{review_id}")
+def review_decide(review_id: str, body: Decision, c: Caller = Depends(scoped("admin"))):
+    """The owner's decision: approved, or changes (with a note). Admin scope: no agent decides."""
+    try:
+        return reviews.decide(review_id, body.status, body.note, c.name)
     except ValueError as e:
         raise HTTPException(400, str(e))
 

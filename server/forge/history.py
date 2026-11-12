@@ -15,8 +15,7 @@ from . import bench, corpus, evals
 def _eval_series():
     groups = defaultdict(lambda: defaultdict(list))
     for r in evals.runs():
-        mode = "with retrieval" if r.get("retrieval") else "closed book"
-        groups[f"Eval {r['set']}, {mode}"][r["model"]].append({"at": r["at"], "value": r["right"], "of": r["of"]})
+        groups[f"Eval {r['set']}, {evals.MODES[evals.mode_of(r)]}"][r["model"]].append({"at": r["at"], "value": r["points"], "of": r["of"]})
     return groups
 
 

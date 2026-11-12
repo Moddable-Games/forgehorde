@@ -2,6 +2,7 @@
 // catalog/research/*.json. Licence, what it does, fit for the RPG work,
 // effort to try, and what trying it would mean.
 import { el, get, link, pageHead } from "./api.js";
+import { render as renderMarkdown } from "./md.js";
 
 const STATUS = { idea: "", reading: ".warn", trying: ".warn", adopted: ".ok", parked: "", rejected: ".bad" };
 
@@ -32,7 +33,20 @@ function card(c) {
       el("dt", {}, "Effort"), el("dd", {}, meter(c.effort), " ", c.effort_why),
       c.needs ? [el("dt", {}, "Needs"), el("dd", {}, c.needs)] : null,
       c.checked ? [el("dt", {}, "Checked"), el("dd", {}, c.checked)] : null),
-    (c.trials || []).length ? el("div.trial-shots", {}, c.trials.map((f) =>
+    (c.trials || []).filter((f) => !f.endsWith(".md")).length ? el("div.trial-shots", {}, c.trials.filter((f) => !f.endsWith(".md")).map((f) =>
       el("a", { href: `/trials/${f}`, target: "_blank", rel: "noopener" }, el("img", { src: `/trials/${f}`, alt: `Trial comparison: ${f.replace(/[-.]/g, " ")}`, loading: "lazy" })))) : null,
+    (c.trials || []).filter((f) => f.endsWith(".md")).map(trialRecord),
     c.next ? el("p.try", {}, el("strong", {}, c.status === "idea" ? "To try: " : "Next: "), c.next) : null);
+}
+
+// A written trial record (docs/trials/<name>.md), read in place when opened.
+function trialRecord(f) {
+  const body = el("div.trial-record", {});
+  const box = el("details", {}, el("summary", {}, "Trial record"), body);
+  box.addEventListener("toggle", async () => {
+    if (!box.open || body.childElementCount) return;
+    const text = await fetch(`/trials/${f}`).then((r) => r.text()).catch(() => "");
+    body.append(text ? renderMarkdown(text) : el("p.error", {}, "Could not read the trial record."));
+  });
+  return box;
 }

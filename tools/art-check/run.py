@@ -231,7 +231,7 @@ def scan(folder, outdir, opts):
     pngs = sorted(p for p in folder.rglob("*.png") if not any(part.startswith("_") for part in p.relative_to(folder).parts))
     if len(pngs) > MAX_FILES:
         raise SystemExit(f"{len(pngs)} PNGs in {folder}: pick a smaller folder (at most {MAX_FILES})")
-    rows, sheets, files = [], [], []
+    rows, sheets, files, pairs = [], [], [], []
     for p in pngs:
         rgba = np.array(Image.open(p).convert("RGBA"))
         masks, counts, fixed = analyse(rgba, opts)
@@ -244,16 +244,60 @@ def scan(folder, outdir, opts):
             dest.parent.mkdir(parents=True, exist_ok=True)
             Image.fromarray(fixed).save(dest)
             files.append(f"fixed/{rel}")
+            pairs.append((score(counts), rel, rgba, fixed))
     rows.sort(key=lambda r: -r["score"])
     sheets.sort(key=lambda s: -s[0])
     if sheets:
         contact(sheets[:24]).save(outdir / "worst.png")
         files.insert(0, "worst.png")
+    pairs.sort(key=lambda x: -x[0])
+    for n in range(0, len(pairs), 5):   # before/after review pages, worst first
+        name = f"before-after-{n // 5 + 1}.png"
+        before_after(pairs[n:n + 5]).save(outdir / name)
+        files.append(name)
     (outdir / "report.json").write_text(json.dumps(rows, indent=1))
     files.insert(0, "report.json")
     flagged = [r for r in rows if r["score"]]
     return files, {"folder": str(folder), "checked": len(rows), "flagged": len(flagged),
                    "worst": flagged[:15], "legend": legend()}
+
+
+def busiest(changed, size=48):
+    """Top-left corner of the size x size window holding the most changed pixels."""
+    h, w = changed.shape
+    if h <= size or w <= size:
+        return 0, 0
+    sums = changed.astype(np.int32).cumsum(0).cumsum(1)
+    pad = np.pad(sums, ((1, 0), (1, 0)))
+    win = pad[size:, size:] - pad[:-size, size:] - pad[size:, :-size] + pad[:-size, :-size]
+    y, x = np.unravel_index(np.argmax(win), win.shape)
+    return int(y), int(x)
+
+
+def before_after(pairs, thumb=300, zoom=4, size=48):
+    """One row per repaired file: before and after whole, then the busiest 48 px of
+    changes at 4x, before and after, so single-pixel repairs can be judged."""
+    big = size * zoom
+    row_h = max(thumb, big) + 30
+    sheet = Image.new("RGB", (2 * thumb + 2 * big + 50, row_h * len(pairs) + 10), (24, 24, 30))
+    draw = ImageDraw.Draw(sheet)
+    for n, (sc, rel, before, after) in enumerate(pairs):
+        y = n * row_h + 8
+        changed = np.any(before != after, axis=2)
+        cy, cx = busiest(changed, size)
+        draw.text((10, y), f"{rel}  score {sc}  {int(changed.sum())} px changed   before | after | close-up before | after",
+                  fill=(230, 230, 230))
+        x = 10
+        for img in (before, after):
+            whole = Image.fromarray(on_checker(img))
+            whole.thumbnail((thumb, thumb), Image.NEAREST)
+            sheet.paste(whole, (x, y + 18))
+            x += thumb + 10
+        for img in (before, after):
+            crop = Image.fromarray(on_checker(img[cy:cy + size, cx:cx + size]))
+            sheet.paste(crop.resize((crop.width * zoom, crop.height * zoom), Image.NEAREST), (x, y + 18))
+            x += big + 10
+    return sheet
 
 
 def contact(items, width=1600, thumb=360, label=18):
