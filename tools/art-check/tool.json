@@ -1,0 +1,26 @@
+{
+ "id": "art-check",
+ "name": "Art check and clean-up",
+ "summary": "Finds what a background cut left behind on transparent art: magenta key colour, a pink rim, white or grey fringe pixels round complex shapes, small holes cut into the picture, and soft alpha. Marks each on a check image, and in fix mode writes a repaired copy (the source is never changed). Give one image, or a folder of PNGs to scan and rank.",
+ "category": "image",
+ "runtime": "audio",
+ "entry": "run.py",
+ "heavy": false,
+ "inputs": {
+  "image": {"type": "image", "label": "Image",
+            "help": "One transparent PNG. Leave empty to scan a folder instead."},
+  "folder": {"type": "text", "label": "Folder to scan", "default": "", "max_length": 400,
+             "help": "A folder under the Neon Knights art folder (/Applications/MAMP/htdocs/rpgjs/art), e.g. art/noodle-bars/BUILDINGS. Every PNG in it and below is checked and ranked; at most 400."},
+  "mode": {"type": "choice", "label": "Mode", "default": "check",
+           "choices": [{"value": "check", "label": "Check only"}, {"value": "fix", "label": "Check and write repaired copies"}]},
+  "white": {"type": "choice", "label": "Light fringe", "default": "edge",
+            "choices": [{"value": "edge", "label": "Grey or white pixels on the outline, lighter than the art inside"}, {"value": "off", "label": "Leave white edges alone (white signs, snow)"}]},
+  "max_hole": {"type": "number", "label": "Largest hole to fill (px)", "default": 24, "min": 0, "max": 400, "step": 1,
+               "help": "Enclosed transparent areas up to this size count as holes; bigger ones (windows, gaps between pipes) are left as they are."},
+  "pockets": {"type": "choice", "label": "Enclosed key colour", "default": "keep",
+              "choices": [{"value": "keep", "label": "Keep it (pink neon looks the same)"}, {"value": "clear", "label": "Clear pure #FF00FF even when enclosed (fresh cuts with no pink neon)"}]}
+ },
+ "outputs": ["image"],
+ "licence": "Our own code: rules ported from rpgjs tools/studio/check-art.mjs and normalise.mjs",
+ "source": "/Applications/MAMP/htdocs/rpgjs/tools/studio/normalise.mjs"
+}

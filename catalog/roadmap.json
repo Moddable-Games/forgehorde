@@ -46,12 +46,13 @@
     {"text": "Depth Anything V2 depth maps for parallax and elevation tests", "status": "later"},
     {"text": "SDXL + pixel-art-xl and controlnet-tile image generation (heavy: queue only)", "status": "done", "result": "Wrapped as the sdxl-image tool (image, seamless, structure; base, pixel LoRA, pixel-party): 768 px pixel-art test in 28 s load + 51 s on MPS, offline from the local cache."},
     {"text": "Image tools need an image input field in tool.json (upload, then path to run.py)", "status": "done", "result": "image and points input types: upload in the form (or POST /api/uploads, MCP upload_image), or another job's file as job:<id>/<file>; points are clicks on the image, shift-click to leave out."},
-    {"text": "Whisper voice check (whisper-large-v3-turbo, MIT): transcribe each voiced line and compare it with its script, as CLAP checks the beds", "status": "now"},
-    {"text": "BiRefNet cut-outs (MIT) beside SAM 2.1: whole-object background removal without clicks, compared on the same art", "status": "now"},
-    {"text": "Art clean-up tools from rpgjs normalise.mjs and check-art.mjs: find magenta left in, white fringes round complex shapes and holes cut into textures, then re-cut; first on the early buildings and noodle bars", "status": "now"},
+    {"text": "Whisper voice check (whisper-large-v3-turbo, MIT): transcribe each voiced line and compare it with its script, as CLAP checks the beds", "status": "done", "result": "voice-check tool: every scripted line (intros, crowd, scenes, tables, talk, Neon, announcer: 744) mapped to its recording; word error rate after spelling out numbers and abbreviations; native lines against their own text. First full run queued."},
+    {"text": "BiRefNet cut-outs (MIT) beside SAM 2.1: whole-object background removal without clicks, compared on the same art", "status": "done", "result": "birefnet-cutout tool, sandboxed first; clean edge where normalise.mjs left a grey fringe (docs/trials/birefnet-vs-normalise.png)."},
+    {"text": "Art clean-up tools from rpgjs normalise.mjs and check-art.mjs: find magenta left in, white fringes round complex shapes and holes cut into textures, then re-cut; first on the early buildings and noodle bars", "status": "done", "result": "art-check tool: key colour, pink and dark-magenta rim, grey or white fringe, small holes, soft alpha; folder scans ranked, repaired copies beside. Scan 2026-11-12: 32 of 35 buildings-v001, all four noodle bars, 19 of 30 landmarks-v001 worth repairing; v003 mostly clean."},
     {"text": "Local vision model (Qwen2.5-VL 7B through Ollama): caption the art library, check generated images against their prompt, describe rooms for the interiors directory", "status": "next"},
     {"text": "Demucs stem separation (MIT): drums, bass and the rest from library samples for LMMS song plans", "status": "later"},
-    {"text": "Basic Pitch audio to MIDI (Apache 2.0): melodies from samples or a hum into notes for lmms-song.py", "status": "later"}
+    {"text": "Basic Pitch audio to MIDI (Apache 2.0): melodies from samples or a hum into notes for lmms-song.py", "status": "later"},
+    {"text": "Apply art-check repairs to the in-game buildings: review the repaired copies, then rebuild and upload the master sheets (pieces keep their Studio settings)", "status": "next"}
    ]},
   {"title": "5. Sprite and map pipeline research", "why": "The repos on the Research page, tried one at a time, kept only if they beat what we have.",
    "steps": [

@@ -26,10 +26,11 @@ mcp_guarded, mcp_inner = mcp_server.app()
 
 @contextlib.asynccontextmanager
 async def lifespan(app):
-    worker = jobs.start()
+    workers = jobs.start()
     async with mcp_server.server.session_manager.run():
         yield
-    worker.cancel()
+    for w in workers:
+        w.cancel()
 
 
 web = FastAPI(title="ForgeHorde", version=VERSION, lifespan=lifespan, docs_url="/api/docs", redoc_url=None,

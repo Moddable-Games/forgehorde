@@ -47,6 +47,11 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 ## Changelog
 
 #### 2026-11-12
+- Voice check tool: Whisper listens to every scripted Neon Knights line (intros, crowd, scenes, tables, conversations, Neon, announcements: 744) and ranks them by word error rate against the script, numbers and titles spelled out first, native lines against their own text
+- Art check tool: finds key colour, pink or dark-magenta rims, grey and white fringes, small holes and soft alpha on transparent art, ranks a whole folder and writes repaired copies beside it (sources untouched)
+- BiRefNet cut-out tool: foreground cut with no clicks; tried first in a sandbox with no network, then compared with the normaliser on a ChatGPT source
+- Light jobs (image checks, small models) run in their own lane beside the heavy one instead of waiting behind a bench or SDXL
+- Job results show their lists as tables and Markdown reports in place
 - Long pages scroll instead of squashing their lower panels (the bench page showed its scoreboard and past runs as empty slivers on shorter windows)
 - Roadmap: Whisper voice checks, BiRefNet cut-outs, art clean-up tools and a local vision model; retrieval with a local embedding model and engine issues as an evaluation next; an OpenAI-compatible endpoint so any agent can use the models
 - Named ForgeHorde (folder, package, `forge-agent-*` Keychain services and `FORGE_*` settings keep their short name, so existing keys and agent configs still work)

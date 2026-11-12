@@ -94,7 +94,7 @@ def submit(tool_id, inputs, who):
     tool = get(tool_id)
     if not tool:
         raise ValueError(f"no tool {tool_id}")
-    return jobs.submit("tool", {"tool": tool_id, "inputs": validate(tool, inputs)}, who)
+    return jobs.submit("tool", {"tool": tool_id, "inputs": validate(tool, inputs)}, who, heavy=tool.get("heavy", True))
 
 
 async def _run(job, outdir):

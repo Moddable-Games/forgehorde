@@ -1,6 +1,6 @@
 # Writing a tool
 
-A tool is a folder in `tools/` with a manifest and a script. ForgeHorde finds it on the next request (no restart), builds its form in the UI, lists it over REST and MCP, and runs it on the job queue.
+A tool is a folder in `tools/` with a manifest and a script. ForgeHorde finds it on the next request (no restart), builds its form in the UI, lists it over REST and MCP, and runs it on a job queue: `"heavy": true` (the default; a model of a few GB) waits for the heavy lane, one at a time, so two big models never share the 16 GB; `"heavy": false` (image checks, models under about 1 GB) runs in the light lane beside it.
 
 ## tool.json
 

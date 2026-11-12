@@ -226,6 +226,7 @@ details[open] > summary { margin-bottom: 8px; }
 .outputs { display: flex; flex-direction: column; gap: 10px; }
 .output { display: grid; gap: 4px; }
 .output .file { font-size: var(--fs-xs); color: var(--muted); font-family: var(--font-mono); }
+.outputs .report { max-height: 480px; overflow-y: auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--panel); }
 .outputs audio { width: 100%; max-width: 520px; }
 .outputs img { max-width: 100%; border-radius: var(--radius-s); border: 1px solid var(--line); }
 .log { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--muted); white-space: pre-wrap;

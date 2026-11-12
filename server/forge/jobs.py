@@ -1,8 +1,12 @@
-"""The heavy-job queue: one heavy job at a time on this machine.
+"""The job queues: one heavy job at a time on this machine, and beside it one
+light job at a time.
 
-Tool runs and bench runs are jobs. A job is queued, then run by a single
-worker, so two model jobs never compete for the 16 GB of memory (Stable Audio
-and an LMMS render together nearly took the laptop down once). Chat streams
+Tool runs and bench runs are jobs. A heavy job (a model of a few GB: bench,
+evals, SDXL, Stable Audio, Whisper) waits for the heavy lane, so two model
+jobs never compete for the 16 GB of memory (Stable Audio and an LMMS render
+together nearly took the laptop down once). Light jobs (image checks, small
+models under about 1 GB; a tool's `"heavy": false`) take their own lane, so a
+quick check never waits an hour behind a bench. Chat streams
 are not jobs: they talk to Ollama or MLX directly, and Ollama keeps its own
 queue.
 
@@ -20,7 +24,7 @@ from .config import DATA
 
 JOBS = DATA / "jobs"
 OUTPUTS = DATA / "outputs"
-_queue: asyncio.Queue | None = None
+_queues: dict[str, asyncio.Queue] = {}   # "heavy" and "light"
 _runners = {}   # kind -> async function(job, outdir) returning a result dict
 
 
@@ -42,14 +46,15 @@ def listing(limit=50):
     return [json.loads(p.read_text()) for p in files]
 
 
-def submit(kind, params, who):
+def submit(kind, params, who, heavy=True):
     if kind not in _runners:
         raise ValueError(f"unknown job kind {kind}")
+    lane = "heavy" if heavy else "light"
     job = {"id": time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6], "kind": kind, "params": params,
-           "who": who, "status": "queued", "queued": time.time(), "started": None, "finished": None,
+           "who": who, "lane": lane, "status": "queued", "queued": time.time(), "started": None, "finished": None,
            "result": None, "error": None, "log": []}
     _write(job)
-    _queue.put_nowait(job["id"])
+    _queues[lane].put_nowait(job["id"])
     events.record("info", kind, f"queued by {who}", job=job["id"])
     return job
 
@@ -59,9 +64,9 @@ def log(job, line):
     _write(job)
 
 
-async def worker():
+async def worker(queue):
     while True:
-        job_id = await _queue.get()
+        job_id = await queue.get()
         job = get(job_id)
         if not job:
             continue
@@ -92,10 +97,10 @@ async def worker():
 
 def start():
     """Called once the event loop runs. Jobs left queued or running by a stop are marked failed."""
-    global _queue
-    _queue = asyncio.Queue()
+    for lane in ("heavy", "light"):
+        _queues[lane] = asyncio.Queue()
     for job in listing(limit=10_000):
         if job["status"] in ("queued", "running"):
             job["status"], job["error"] = "failed", "ForgeHorde stopped before this job finished"
             _write(job)
-    return asyncio.create_task(worker())
+    return [asyncio.create_task(worker(q)) for q in _queues.values()]

@@ -1,5 +1,6 @@
 // Jobs: everything queued, running or finished, with its files.
 import { el, get, pageHead, send } from "./api.js";
+import { render as md } from "./md.js";
 
 export async function render(view) {
   const list = el("div.job-list", {});
@@ -64,8 +65,39 @@ export function outputs(job) {
     const url = `/api/outputs/${job.id}/${name}`;
     if (/\.(wav|mp3|ogg|flac)$/i.test(name)) box.append(el("div.output", {}, el("span.file", {}, name), el("audio", { controls: true, src: url, preload: "none" })));
     else if (/\.(png|jpe?g|webp|gif)$/i.test(name)) box.append(el("div.output", {}, el("span.file", {}, name), el("a", { href: url, target: "_blank" }, el("img", { src: url, alt: name }))));
+    else if (/\.md$/i.test(name)) box.append(report(url, name));
     else box.append(el("a", { href: url }, name));
   }
-  if (job.result?.data) box.append(el("div.meta", {}, Object.entries(job.result.data).map(([k, v]) => el("span", {}, `${k.replace(/_/g, " ")}: ${v}`))));
+  const data = Object.entries(job.result?.data || {});
+  const simple = data.filter(([, v]) => v === null || typeof v !== "object");
+  const lists = data.filter(([, v]) => Array.isArray(v) && v.length && typeof v[0] === "object");
+  const listed = new Set(lists.map(([k]) => k));
+  const other = data.filter(([k, v]) => v !== null && typeof v === "object" && !listed.has(k));
+  if (simple.length) box.append(el("div.meta", {}, simple.map(([k, v]) => el("span", {}, `${label(k)}: ${v}`))));
+  for (const [k, rows] of lists) box.append(table(label(k), rows));
+  for (const [k, v] of other)
+    if (!Array.isArray(v) || v.length) box.append(el("details.small", {}, el("summary", {}, label(k)), el("pre", {}, JSON.stringify(v, null, 1))));
   return box;
+}
+
+const label = (k) => k.replace(/_/g, " ");
+
+// A list of findings (worst files, worst lines) as a table; nested values as compact text.
+function table(title, rows) {
+  const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))];
+  const cell = (v) => v !== null && typeof v === "object"
+    ? Object.entries(v).filter(([, x]) => x).map(([a, x]) => `${label(a)} ${x}`).join(", ") : String(v ?? "");
+  return el("div.output", {}, el("span.file", {}, title),
+    el("div.scroll-x", {}, el("table.list.small", {},
+      el("thead", {}, el("tr", {}, cols.map((c) => el("th", {}, label(c))))),
+      el("tbody", {}, rows.map((r) => el("tr", {}, cols.map((c) => el("td", {}, cell(r[c])))))))));
+}
+
+// A Markdown report shown in place, with the file still a link.
+function report(url, name) {
+  const body = el("div.report", {}, el("p.small.muted", {}, "Loading the report…"));
+  fetch(url).then((r) => r.ok ? r.text() : Promise.reject(new Error(r.statusText)))
+    .then((text) => body.replaceChildren(md(text)))
+    .catch((e) => body.replaceChildren(el("p.error", {}, `Could not load ${name}: ${e.message}`)));
+  return el("div.output", {}, el("a.file", { href: url }, name), body);
 }
