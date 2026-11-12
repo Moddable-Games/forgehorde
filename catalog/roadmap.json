@@ -8,7 +8,7 @@
     {"text": "MCP server at /mcp with the same keys and scopes", "status": "done"},
     {"text": "One-at-a-time heavy-job queue (16 GB machine)", "status": "done"},
     {"text": "Tool plug-in pattern (tool.json + run.py, any Python runtime); Kokoro voices as the first tool", "status": "done"},
-    {"text": "Register Forge's MCP with Claude Code (one key per agent) and use it from the rpgjs project", "status": "next"},
+    {"text": "Register Forge's MCP with Claude Code (one key per agent) and use it from the rpgjs project", "status": "done", "result": "Registered in the rpgjs project (local scope) as forge, with key claude-code (chat, run-tools, read-outputs). bin/forge-mcp-headers reads the key from the Keychain at each connection (Claude Code headersHelper); ~/.claude.json holds no key."},
     {"text": "Memory and GPU readout per job (peak RAM, which model is loaded) so heavy jobs can be planned", "status": "done", "result": "Footer: memory in use, swap and models held (Ollama /api/ps, the MLX model); every job records its peak (machine, Forge and tools, Ollama, MLX, swap growth). MLX now unloads after 5 idle minutes like Ollama."}
    ]},
   {"title": "2. Local chat and coding assistants", "why": "Know what open models can do on this laptop before paying for anything bigger.",
