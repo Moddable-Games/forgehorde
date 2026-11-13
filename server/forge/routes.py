@@ -25,6 +25,7 @@ async def status(c: Caller = Depends(caller)):
             "ollama": any(m["backend"] == "ollama" for m in models),
             "models": len(models), "tools": len(tools.listing()),
             "queue": [{"id": j["id"], "kind": j["kind"], "status": j["status"]} for j in queue],
+            "waiting": len(reviews.listing(True)),   # reviews waiting on the owner: the badge by the logo
             "memory": await memory.now()}
 
 

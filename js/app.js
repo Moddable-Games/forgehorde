@@ -22,25 +22,43 @@ const PAGES = { overview, chat, compare, bench, tools, jobs, research, corpus, e
 
 // section -> its pages, in tab order, with each page's tab label
 const SECTIONS = {
-  chat: [["chat", "Chat"], ["compare", "Compare models"]],
-  tools: [["tools", "Tools"]],
-  jobs: [["jobs", "Jobs"]],
-  tests: [["evals", "Evals"], ["bench", "Coding bench"]],
+  chat: [["chat", "Chat"], ["compare", "Compare"]],
+  tools: [["tools", "Tools"]],     // second row: tool types (toolTypes below)
+  jobs: [["jobs", "Jobs"]],        // second row: filters (jobs.FILTERS)
+  tests: [["evals", "Evals"], ["bench", "Workbench"]],
   notes: [["overview", "Overview"], ["roadmap", "Roadmap"], ["research", "Research"], ["corpus", "Corpus"]],
   admin: [["keys", "Keys"], ["logs", "Logs"], ["docs", "Docs"]],
 };
 const HOME = "chat";   // the page ForgeHorde opens on
 const SECTION_OF = Object.fromEntries(Object.entries(SECTIONS).flatMap(([s, pages]) => pages.map(([p]) => [p, s])));
 
-function drawNav(name) {
+// The second row for a page: [href, label, on]. Most sections list their pages;
+// Tools lists the tool types (one word each, so it scales as tools are added) and
+// Jobs its filters.
+async function secondRow(section, name, rest) {
+  if (section === "tools") {
+    const all = await toolList();
+    const current = all.find((t) => t.id === rest[0])?.category || rest[0] || tools.types(all)[0];
+    return tools.types(all).map((type) => [`#tools/${type}`, tools.typeLabel(type), type === current]);
+  }
+  if (section === "jobs") {
+    const current = jobs.FILTERS.some(([f]) => f === rest[0]) ? rest[0] : "";
+    return jobs.FILTERS.map(([f, label]) => [f ? `#jobs/${f}` : "#jobs", label, f === current]);
+  }
+  return SECTIONS[section].map(([p, label]) => [`#${p}`, label, p === name]);
+}
+
+let toolsCache = null;
+const toolList = () => (toolsCache ||= get("/api/tools").catch(() => { toolsCache = null; return []; }));
+
+async function drawNav(name, rest) {
   const section = SECTION_OF[name];
   document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("on", a.dataset.group === section));
   const sub = document.getElementById("subnav");
-  sub.hidden = !section || SECTIONS[section].length < 2;   // one page: no tabs
-  if (!sub.hidden) {
-    sub.replaceChildren(...SECTIONS[section].map(([p, label]) =>
-      el("a" + (p === name ? ".on" : ""), { href: `#${p}`, "aria-current": p === name ? "page" : null }, label)));
-  }
+  const items = section ? await secondRow(section, name, rest) : [];
+  sub.hidden = items.length < 2;
+  sub.replaceChildren(...items.map(([href, label, on]) =>
+    el("a" + (on ? ".on" : ""), { href, "aria-current": on ? "page" : null }, label)));
 }
 const view = document.getElementById("view");
 let leave = null;
@@ -48,7 +66,7 @@ let leave = null;
 async function route() {
   const [name, ...rest] = (location.hash.slice(1) || HOME).split("/");
   const page = PAGES[name] || PAGES[HOME];
-  drawNav(PAGES[name] ? name : HOME);
+  drawNav(PAGES[name] ? name : HOME, PAGES[name] ? rest : []);
   const input = document.getElementById("search-input");
   if (name !== "search" && document.activeElement !== input) input.value = "";
   if (leave) leave();
@@ -88,6 +106,12 @@ async function status() {
     sub.replaceChildren(el("span.dot" + (s.ollama ? ".ok" : ".bad")), s.ollama ? "Ollama up" : "Ollama down",
       m.loaded.length ? `, holding ${m.loaded.map((x) => x.name.replace(/^ollama:|^mlx:mlx-community\//, "")).join(" and ")}` : ", no model held",
       q.length ? `, ${running} job running${queued ? `, ${queued} queued` : ""}` : "");
+    // things waiting on you (reviews to decide): a count by the logo, linking to them
+    const badge = document.getElementById("waiting");
+    badge.hidden = !s.waiting;
+    badge.textContent = s.waiting || "";
+    badge.title = `${s.waiting} waiting on you: open the Overview under Notes`;
+    badge.setAttribute("aria-label", badge.title);
     document.getElementById("version").textContent = s.version;
     document.getElementById("queue").textContent = `${s.models} models, ${s.tools} tools`;
   } catch (e) {

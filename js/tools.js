@@ -3,12 +3,24 @@
 import { el, get, link, pageHead, send, tabs } from "./api.js";
 import { outputs } from "./jobs.js";
 
-export async function render(view, [toolId]) {
+// Tool types (each tool.json's category), most tools first: the second row of the
+// nav. #tools/<type> opens a type's first tool; #tools/<id> opens one tool.
+export function types(tools) {
+  const count = {};
+  tools.forEach((t) => (count[t.category] = (count[t.category] || 0) + 1));
+  return Object.keys(count).sort((a, b) => count[b] - count[a] || a.localeCompare(b));
+}
+
+export const typeLabel = (type) => type ? type[0].toUpperCase() + type.slice(1) : "Other";
+
+export async function render(view, [arg]) {
   const [tools, recent] = await Promise.all([get("/api/tools"), get("/api/jobs").catch(() => [])]);
-  view.append(pageHead("Tools", "Models wrapped as tools: fill in the form and run. Runs wait their turn on the one-at-a-time queue and stay on the Jobs page."));
-  const tool = tools.find((t) => t.id === toolId) || tools[0];
+  const type = tools.find((t) => t.id === arg)?.category || (types(tools).includes(arg) ? arg : types(tools)[0]);
+  const ofType = tools.filter((t) => t.category === type);
+  const tool = ofType.find((t) => t.id === arg) || ofType[0];
+  view.append(pageHead(type ? `${typeLabel(type)} tools` : "Tools", "Models wrapped as tools: fill in the form and run. Runs wait their turn on the one-at-a-time queue and stay on the Jobs page."));
   if (!tool) return view.append(el("p.empty", {}, "No tools installed. A tool is a folder in tools/ with a tool.json and a run.py (see Docs, Writing a tool)."));
-  view.append(tabs(tools.map((t) => [`#tools/${t.id}`, t.name]), `#tools/${tool.id}`));
+  view.append(tabs(ofType.map((t) => [`#tools/${t.id}`, t.name]), `#tools/${tool.id}`));
 
   const fields = {};
   const form = el("div.tool-form", {});

@@ -54,7 +54,7 @@ def _records():
         yield "Bench task", t["title"], f"{t['id']} {t.get('language', '')} {t.get('notes', '')} {t.get('prompt', '')}", "#bench", 0
     for s in bench.suites():
         board = ", ".join(f"{b['model']} {b['passed']} of {b['total']}" for b in s["board"])
-        yield "Bench run", f"Coding bench, every task ({s['when']})", board, "#bench", 0
+        yield "Bench run", f"Workbench, every task ({s['when']})", board, "#bench", 0
     for spec in evals.sets():
         yield "Eval set", spec["title"], spec["about"], f"#evals/{spec['name']}", 0
         for item in evals.load(spec["name"])["items"]:

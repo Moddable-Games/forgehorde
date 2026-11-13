@@ -31,6 +31,12 @@ pre { background: var(--code-bg); color: var(--code-text); padding: 12px 14px; b
        background: var(--panel); flex-wrap: wrap; min-height: 54px; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--text); text-decoration: none;
          font-size: var(--fs-l); letter-spacing: -0.01em; }
+.brand-wrap { display: flex; align-items: center; gap: 8px; }
+/* the count of things waiting on you, beside the logo */
+.waiting-badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent);
+  color: var(--accent-ink); font-size: var(--fs-xs); font-weight: 700; line-height: 20px; text-align: center;
+  text-decoration: none; font-variant-numeric: tabular-nums; }
+.waiting-badge:hover { filter: brightness(1.1); }
 .brand-mark { width: 13px; height: 13px; border-radius: 3px; background: var(--accent);
               box-shadow: 0 0 10px var(--accent); }
 .nav { display: flex; gap: 2px; flex-wrap: wrap; align-self: stretch; }

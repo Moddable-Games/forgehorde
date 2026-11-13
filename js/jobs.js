@@ -2,19 +2,36 @@
 import { el, get, pageHead, send } from "./api.js";
 import { render as md } from "./md.js";
 
-export async function render(view, [focus] = []) {
+// The filters in the nav's second row: #jobs/<filter>. Anything else after
+// #jobs/ is a job id to open on.
+export const FILTERS = [["", "All"], ["active", "Active"], ["tools", "Tools"], ["evals", "Evals"],
+  ["bench", "Bench"], ["downloads", "Downloads"], ["failed", "Failed"]];
+const KEEP = {
+  active: (j) => j.status === "running" || j.status === "queued",
+  tools: (j) => j.kind === "tool",
+  evals: (j) => j.kind === "eval" || j.kind === "embed-index",
+  bench: (j) => j.kind === "bench",
+  downloads: (j) => j.kind === "download",
+  failed: (j) => j.status === "failed",
+};
+const EMPTY = { active: "Nothing is running or waiting.", failed: "No job has failed." };
+
+export async function render(view, [arg] = []) {
+  const keep = KEEP[arg] || (() => true);
+  const focus = KEEP[arg] ? null : arg;
   const list = el("div.job-list", {});
   view.append(pageHead("Jobs", "Tool runs, bench runs, evaluations and model downloads, newest first. Two lanes: one heavy job (a big model) and one light job (image checks, small models) run at a time; the rest wait in line. Each finished job records its memory peak."), list);
   // Only cards whose job changed are rebuilt; the rest keep their DOM, so an open
   // details section, a scrolled report or a playing audio player is left alone.
   const shown = new Map();   // job id -> {sig, node}
   const draw = async () => {
-    const jobs = await get("/api/jobs");
-    const places = linePlaces(jobs);
+    const every = await get("/api/jobs");
+    const places = linePlaces(every);   // places in line count every waiting job
+    const jobs = every.filter(keep);
     if (!jobs.length) {
       shown.clear();
-      list.replaceChildren(el("p.empty", {}, "No jobs yet. Runs from the Tools and Bench pages appear here."));
-      return false;
+      list.replaceChildren(el("p.empty", {}, EMPTY[arg] || (every.length ? "No jobs of this kind yet." : "No jobs yet. Runs from the Tools and Bench pages appear here.")));
+      return every.some((j) => j.status === "running" || j.status === "queued");
     }
     const nodes = jobs.map((j) => {
       const sig = JSON.stringify([j.status, j.log.length, j.finished, j.error, places[j.id]]);
@@ -30,7 +47,7 @@ export async function render(view, [focus] = []) {
     // Re-order only when the list itself changed (a new job, a deleted one).
     const current = [...list.children];
     if (current.length !== nodes.length || nodes.some((n, i) => current[i] !== n)) list.replaceChildren(...nodes);
-    return jobs.some((j) => j.status === "running" || j.status === "queued");
+    return every.some((j) => j.status === "running" || j.status === "queued");
   };
   let live = await draw();
   // #jobs/<id> opens on one job: scrolled to, marked, its details open.

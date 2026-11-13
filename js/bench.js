@@ -39,7 +39,7 @@ export async function render(view, [runId, suiteId]) {
   } }, "Run");
 
   view.append(
-    pageHead("Coding bench", `${tasks.length} coding tasks with tests. The same task goes to each model in turn, then its tests run on each answer (separate Python, empty folder, 20 s limit; not a sandbox).`),
+    pageHead("Workbench", `${tasks.length} coding tasks with tests. The same task goes to each model in turn, then its tests run on each answer (separate Python, empty folder, 20 s limit; not a sandbox).`),
     el("section.panel.setup", {},
       el("label.field", {}, el("span.label", {}, "Task"), taskSelect),
       prompt,
