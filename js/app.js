@@ -1,5 +1,5 @@
 // ForgeHorde UI: one page per hash (#chat, #bench, ...), each its own module with
-// a render(view) function. Pages sit in six sections (the top nav); a section
+// a render(view) function. Pages sit in six sections (the top nav: Chat, Tools, Jobs, Tests, Notes, Admin); a section
 // with several pages shows them as a row of tabs under the bar. Adding a page =
 // a module here and an entry in SECTIONS.
 import { el, get } from "./api.js";
@@ -22,21 +22,22 @@ const PAGES = { overview, chat, compare, bench, tools, jobs, research, corpus, e
 
 // section -> its pages, in tab order, with each page's tab label
 const SECTIONS = {
-  overview: [["overview", "Overview"], ["roadmap", "Roadmap"]],
   chat: [["chat", "Chat"], ["compare", "Compare models"]],
+  tools: [["tools", "Tools"]],
+  jobs: [["jobs", "Jobs"]],
   tests: [["evals", "Evals"], ["bench", "Coding bench"]],
-  tools: [["tools", "Tools"], ["jobs", "Jobs"]],
-  research: [["research", "Research"], ["corpus", "Corpus"]],
+  notes: [["overview", "Overview"], ["roadmap", "Roadmap"], ["research", "Research"], ["corpus", "Corpus"]],
   admin: [["keys", "Keys"], ["logs", "Logs"], ["docs", "Docs"]],
 };
+const HOME = "chat";   // the page ForgeHorde opens on
 const SECTION_OF = Object.fromEntries(Object.entries(SECTIONS).flatMap(([s, pages]) => pages.map(([p]) => [p, s])));
 
 function drawNav(name) {
   const section = SECTION_OF[name];
   document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("on", a.dataset.group === section));
   const sub = document.getElementById("subnav");
-  sub.hidden = !section;
-  if (section) {
+  sub.hidden = !section || SECTIONS[section].length < 2;   // one page: no tabs
+  if (!sub.hidden) {
     sub.replaceChildren(...SECTIONS[section].map(([p, label]) =>
       el("a" + (p === name ? ".on" : ""), { href: `#${p}`, "aria-current": p === name ? "page" : null }, label)));
   }
@@ -45,9 +46,9 @@ const view = document.getElementById("view");
 let leave = null;
 
 async function route() {
-  const [name, ...rest] = (location.hash.slice(1) || "overview").split("/");
-  const page = PAGES[name] || overview;
-  drawNav(PAGES[name] ? name : "overview");
+  const [name, ...rest] = (location.hash.slice(1) || HOME).split("/");
+  const page = PAGES[name] || PAGES[HOME];
+  drawNav(PAGES[name] ? name : HOME);
   const input = document.getElementById("search-input");
   if (name !== "search" && document.activeElement !== input) input.value = "";
   if (leave) leave();

@@ -52,7 +52,7 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 - Engine-issue scoring reads only a reply's final answer: files named while thinking aloud (or inside think tags) no longer earn credit
 - Research: colibri (SSD-streamed mixture-of-experts engine) card, trial under way
 - Search everything from the top bar (research, trial records, roadmap, tools, bench, evals, jobs, reviews, conversations, docs); press / to jump to it
-- Navigation in six sections (Overview, Chat, Tests, Tools, Research, Admin), each section's pages as tabs under the bar
+- Navigation in six sections: Chat (opens first), Tools, Jobs, Tests, Notes (Overview, Roadmap, Research, Corpus) and Admin; a section's pages as tabs under the bar
 - Downloads: one job kind for Ollama pulls, MLX models and any Hugging Face repo, in the heavy or light lane, with progress in the job log
 
 #### 2026-11-12
