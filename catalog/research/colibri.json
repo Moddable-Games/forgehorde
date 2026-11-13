@@ -1,0 +1,17 @@
+{
+ "id": "colibri",
+ "name": "colibri",
+ "url": "https://github.com/JustVugg/colibri",
+ "area": "local inference",
+ "licence": "Apache 2.0 (LICENSE in the repository, read 2026-11-13); each model keeps its own licence",
+ "status": "trialling",
+ "what": "A C engine for large mixture-of-experts models: the always-used parts stay in RAM, routed experts are read from the SSD when the router asks for them, through a cache that learns which experts the work uses. Reads GGUF files in place and serves an OpenAI-compatible API (coli serve).",
+ "fit": 3,
+ "fit_why": "Could put a 35B mixture-of-experts model (Qwen3.6-35B-A3B, 3B active) on a 16 GB laptop, a rung above our 4-9B models. Its Metal backend covers only some engines (GLM, Inkling, Kimi), not Qwen3.6, so here it runs on the CPU; published figures are 6.0 tok/s on a Ryzen CPU, none for a Mac. The giant models (GLM-5.2: 0.05-0.1 tok/s on a 25 GB laptop) are out of reach.",
+ "effort": 2,
+ "effort_why": "make in c/ (no Python at run time), a 22 GB GGUF from unsloth, coli import; a ForgeHorde backend would talk to coli serve like any OpenAI-style server.",
+ "needs": "About 22 GB of disk for Qwen3.6-35B-A3B UD-Q4_K_M and an 8 GB RAM budget; Ollama models unloaded while it runs (heavy lane).",
+ "next": "Trial running (2026-11-13): CPU build done under sandbox-exec with no network (the Metal build stops on a missing C++ header in the Command Line Tools, and Metal does not cover Qwen3.6 anyway); the 21 GB download runs at about 1 MB/s, about 6 hours; then three timed runs (cold, warm, warm) of a 128-token answer. If it is usable (several tokens a second), add a colibri backend and run the eval sets.",
+ "checked": "2026-11-13: repository cloned at 0a5504a (2026-10-31); Makefile and launcher read before building (no downloads in the build); model from unsloth/Qwen3.6-35B-A3B-GGUF (Apache 2.0, the base model's licence too); the setup script, which downloads a prebuilt engine, is not used",
+ "trials": []
+}

@@ -76,11 +76,28 @@ def files_named(reply: str, item) -> int:
         r"(?<![\w.-])" + re.escape(Path(f).name) + r"(?![\w.-])", text) is not None) for f in item["files"])
 
 
+# A reply that thinks aloud: reasoning in think tags, or prose that opens by
+# talking about the task. Only where it lands is the answer; paths and numbers
+# mentioned on the way there earn nothing.
+ALOUD = re.compile(r"^(the user'?s?|we are given|we need|okay|ok,|let me|let's|hmm|first,|i need|i will|i'll|alright|so,)\b", re.I)
+
+
+def final_answer(reply: str) -> str:
+    """The part of a reply that is its answer: after the last </think>, or the last
+    paragraph of a reply that thinks aloud; otherwise the whole reply."""
+    text = reply.strip()
+    if "</think>" in text:
+        return text.rsplit("</think>", 1)[1].strip()
+    if ALOUD.match(text):
+        return re.split(r"\n\s*\n", text)[-1].strip()
+    return text
+
+
 def credit(reply: str, item) -> float:
     """Share of the answer the reply gets: files named of the fix's files, parts met of a
     several-part answer (each part from the quote), else 1 or 0."""
     if "files" in item:
-        return files_named(reply, item) / len(item["files"])
+        return files_named(final_answer(reply), item) / len(item["files"])
     if item.get("parts"):   # the accepted wordings of a several-part answer are single parts: never full credit alone
         if contains(reply, item["answer"]) or has_terms(reply, item["answer"]):
             return 1.0
@@ -93,7 +110,9 @@ def verdict(reply: str, item, tokens=None) -> str:
     """right (all of it), partly right, wrong, abstained or no answer."""
     if not reply.strip():
         return "no answer"
-    long_ok = "files" in item   # a list of paths is long by nature: only the token limit means cut off
+    long_ok = "files" in item
+    if long_ok and not final_answer(reply):   # reasoning with nothing after it
+        return "no answer"   # a list of paths is long by nature: only the token limit means cut off
     if (tokens is not None and tokens >= LIMIT) or (not long_ok and len(reply) > RAMBLE):
         return "no answer"
     share = credit(reply, item)
@@ -148,7 +167,7 @@ def rescore(run, items):
             x["right"] = x["verdict"] == "right"
             x["score"] = round(credit(x["reply"], item), 3) if x["verdict"] in ("right", "partly right") else 0.0
             if "files" in item:
-                x["named"] = files_named(x["reply"], item)
+                x["named"] = files_named(final_answer(x["reply"]), item)
             x["yes_no"] = yes_no(item)
     run["right"] = sum(x["right"] for x in run["results"])
     run["points"] = round(sum(x.get("score", 0) for x in run["results"]), 1)
@@ -241,8 +260,8 @@ def compare(set_name):
                      "no_answer": sum(x["verdict"] == "no answer" for x in res),
                      "yes_no_right": sum(x["right"] and x["yes_no"] for x in res),
                      "yes_no_of": sum(x["yes_no"] for x in res),
-                     "tokens_out": sum(x.get("tokens") or 0 for x in res) if all(x.get("tokens") is not None for x in res) else None,
-                     "tokens_in": sum(x.get("prompt_tokens") or 0 for x in res) if all(x.get("prompt_tokens") is not None for x in res) else None,
+                     "tokens_out": sum(x.get("tokens") or 0 for x in res) if any(x.get("tokens") is not None for x in res) else None,
+                     "tokens_in": sum(x.get("prompt_tokens") or 0 for x in res) if any(x.get("prompt_tokens") is not None for x in res) else None,
                      "seconds_per_point": round(sum(took) / r["points"], 1) if r["points"] else None}
         if mode != "closed":
             got = [x for x in r["results"] if "found" in x]

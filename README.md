@@ -49,6 +49,8 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 #### 2026-11-13
 - Evals page: a tab per question set (rulebook questions, engine issues), replies shown one mode at a time, long reasoning folded under each answer, issue text folded, the run form folded away
 - Eval runs keep a backend's separate reasoning apart from the answer
+- Engine-issue scoring reads only a reply's final answer: files named while thinking aloud (or inside think tags) no longer earn credit
+- Research: colibri (SSD-streamed mixture-of-experts engine) card, trial under way
 
 #### 2026-11-12
 - Waiting on you: reviews and decisions agents ask for show first on the Overview with Approve / Needs changes and a note; only the owner can decide

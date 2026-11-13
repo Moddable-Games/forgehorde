@@ -178,6 +178,11 @@ function reply(model, r) {
 function split(r) {
   const text = (r.reply || r.error || "(no reply)").trim();
   if (r.thinking) return { answer: text, reasoning: r.thinking };
+  const close = text.lastIndexOf("</think>");
+  if (close >= 0) {   // reasoning in think tags inside the reply: the answer is what follows
+    const after = text.slice(close + 8).trim();
+    return { answer: after || el("em.muted", {}, "Reasoned, then gave no answer."), reasoning: text.slice(0, close).replace(/<\/?think>/g, "").trim() };
+  }
   if (text.length <= REASONING) return { answer: text, reasoning: "" };
   if (r.verdict === "no answer") return { answer: el("em.muted", {}, "Cut off while still reasoning."), reasoning: text };
   const paras = text.split(/\n\s*\n/).filter((p) => p.trim());

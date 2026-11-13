@@ -45,7 +45,10 @@
    "sections": [
     2
    ],
-   "ladder": true
+   "ladder": true,
+   "research": [
+    "colibri"
+   ]
   },
   {
    "id": "the-house",
