@@ -129,7 +129,8 @@ async def download(job, outdir):
     from huggingface_hub import snapshot_download
     from .. import jobs
     repo = job["params"]["repo"]
-    task = asyncio.get_running_loop().run_in_executor(None, lambda: snapshot_download(repo))
+    files = job["params"].get("files") or None   # only these files (a big repo, one file needed)
+    task = asyncio.get_running_loop().run_in_executor(None, lambda: snapshot_download(repo, allow_patterns=files))
     while not task.done():
         await asyncio.sleep(5)
         jobs.log(job, f"{folder_gb(repo)} GB on disk")

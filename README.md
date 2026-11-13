@@ -54,7 +54,7 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 - Search everything from the top bar (research, trial records, roadmap, tools, bench, evals, jobs, reviews, conversations, docs); press / to jump to it
 - Navigation in six sections: Chat (opens first), Tools, Jobs, Tests, Notes (Overview, Roadmap, Research, Corpus) and Admin, each with a second row of one-word tabs: Tools by type (Image, Audio), Jobs by filter (Active, Tools, Evals, Bench, Downloads, Failed); the coding bench is now Workbench
 - A count beside the logo of things waiting on you, linking to them
-- Downloads: one job kind for Ollama pulls, MLX models and any Hugging Face repo, in the heavy or light lane, with progress in the job log
+- Downloads: one job kind for Ollama pulls, MLX models and any Hugging Face repo (or chosen files from it), in the heavy or light lane, with progress in the job log
 
 #### 2026-11-12
 - Waiting on you: reviews and decisions agents ask for show first on the Overview with Approve / Needs changes and a note; only the owner can decide

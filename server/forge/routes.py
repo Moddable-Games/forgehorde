@@ -38,6 +38,7 @@ class DownloadIn(BaseModel):
     model: str | None = None   # an MLX or Ollama model id (mlx:..., ollama:...)
     repo: str | None = None    # or any Hugging Face repo (owner/name), e.g. an image model
     heavy: bool = True         # False: the light lane, so it downloads while an eval runs
+    files: list[str] = []      # with repo: only these files (paths or patterns in the repo)
 
 
 @api.post("/models/download")
@@ -47,7 +48,8 @@ def model_download(body: DownloadIn, c: Caller = Depends(scoped("run-tools"))):
     if body.repo:
         if not re.fullmatch(r"[\w.-]+/[\w.-]+", body.repo):
             raise HTTPException(400, "repo is owner/name")
-        return jobs.submit("download", {"repo": body.repo, "backend": "hf"}, c.name, heavy=body.heavy)
+        params = {"repo": body.repo, "backend": "hf"} | ({"files": body.files} if body.files else {})
+        return jobs.submit("download", params, c.name, heavy=body.heavy)
     if not body.model:
         raise HTTPException(400, "give a model id or a repo")
     try:
