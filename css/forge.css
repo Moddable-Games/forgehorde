@@ -92,6 +92,8 @@ pre { background: var(--code-bg); color: var(--code-text); padding: 12px 14px; b
 
 /* ---- shared pieces ---- */
 .lede { color: var(--muted); max-width: 72ch; }
+/* intros wrap to even lines: no orphan word, no ragged last line under a title */
+p.lede { text-wrap: balance; }
 .muted { color: var(--muted); }
 .small { font-size: var(--fs-s); }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
