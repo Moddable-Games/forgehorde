@@ -52,6 +52,11 @@ OPEN_BOOK = ("Answer the question about a Moddable Games rulebook or Moddable's 
              "in one short sentence, using the passages below. If they do not say, say you do not know.")
 PASSAGES = 4
 LIMIT = 1500       # answer tokens: room for a model that thinks whatever the switch says
+FILES_LIMIT = 4000  # engine issues: a reasoning model reads the issue and the code before naming files
+
+
+def limit_for(item):
+    return FILES_LIMIT if "files" in item else LIMIT
 RAMBLE = 800       # characters: a one-sentence answer is far shorter; longer is reasoning
 ABSTAIN = re.compile(r"\b(do not|don't|don’t|cannot|can't) (know|say|determine|find)\b|\bnot sure\b|\bno information\b")
 SAME = str.maketrans({"×": "x", "−": "-", "–": "-", "—": "-", "’": "'", "‘": "'", "“": '"', "”": '"'})
@@ -106,14 +111,15 @@ def credit(reply: str, item) -> float:
     return 1.0 if is_right(reply, item) else 0.0
 
 
-def verdict(reply: str, item, tokens=None) -> str:
-    """right (all of it), partly right, wrong, abstained or no answer."""
+def verdict(reply: str, item, tokens=None, limit=None) -> str:
+    """right (all of it), partly right, wrong, abstained or no answer. limit is the token
+    limit the reply ran under (runs before 2026-11-13 all had LIMIT)."""
     if not reply.strip():
         return "no answer"
     long_ok = "files" in item
     if long_ok and not final_answer(reply):   # reasoning with nothing after it
         return "no answer"   # a list of paths is long by nature: only the token limit means cut off
-    if (tokens is not None and tokens >= LIMIT) or (not long_ok and len(reply) > RAMBLE):
+    if (tokens is not None and tokens >= (limit or LIMIT)) or (not long_ok and len(reply) > RAMBLE):
         return "no answer"
     share = credit(reply, item)
     if share == 0 and ABSTAIN.search(plain(reply)):
@@ -163,7 +169,7 @@ def rescore(run, items):
     for x in run["results"]:
         item = items.get(x["id"])
         if item:
-            x["verdict"] = "no answer" if x.get("error") else verdict(x["reply"], item, x.get("tokens"))
+            x["verdict"] = "no answer" if x.get("error") else verdict(x["reply"], item, x.get("tokens"), x.get("limit"))
             x["right"] = x["verdict"] == "right"
             x["score"] = round(credit(x["reply"], item), 3) if x["verdict"] in ("right", "partly right") else 0.0
             if "files" in item:
@@ -335,11 +341,11 @@ def doc_path(doc_id):
     return doc_id.split("/", 1)[1] if "/" in doc_id else doc_id
 
 
-async def _ask(model, question, system=SYSTEM):
+async def _ask(model, question, system=SYSTEM, limit=LIMIT):
     started, answer = time.time(), {"content": "", "thinking": "", "stats": {}}
     async for piece in backends.chat(model, [{"role": "system", "content": system},
                                              {"role": "user", "content": question}],
-                                     {"temperature": 0, "num_predict": LIMIT}, think=False):
+                                     {"temperature": 0, "num_predict": limit}, think=False):
         backends.absorb(answer, piece)
     stats = dict(answer["stats"])
     if answer["thinking"].strip():   # reasoning the backend kept apart from the answer
@@ -367,12 +373,12 @@ async def _run(job, outdir):
                     found = (any(doc_path(h["doc"]) in item["files"] for h in hits) if files
                              else any(is_right(h["text"], item) for h in hits))
                     extra = {"found": found, "passages": [f"{h['doc']}#{h['n']}" for h in hits]}
-                    reply, seconds, stats = await _ask(model, message, FILES_OPEN_BOOK if files else OPEN_BOOK)
+                    reply, seconds, stats = await _ask(model, message, FILES_OPEN_BOOK if files else OPEN_BOOK, limit_for(item))
                 else:
-                    reply, seconds, stats = await _ask(model, item["question"], FILES_SYSTEM if files else SYSTEM)
-                v = verdict(reply, item, stats.get("tokens"))
+                    reply, seconds, stats = await _ask(model, item["question"], FILES_SYSTEM if files else SYSTEM, limit_for(item))
+                v = verdict(reply, item, stats.get("tokens"), limit_for(item))
                 results.append({"id": item["id"], "right": v == "right", "verdict": v, "reply": reply,
-                                "tokens": stats.get("tokens"), "prompt_tokens": stats.get("prompt_tokens"),
+                                "tokens": stats.get("tokens"), "limit": limit_for(item), "prompt_tokens": stats.get("prompt_tokens"),
                                 **({"thinking": stats["thinking"]} if stats.get("thinking") else {}),
                                 "expected": item["answer"], "seconds": seconds} | extra)
             except Exception as e:
