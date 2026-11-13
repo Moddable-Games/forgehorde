@@ -24,6 +24,11 @@ DEFAULTS = {
     # MLX models (Hugging Face repo ids) offered beside the Ollama ones.
     "mlx_models": ["mlx-community/Qwen3.5-9B-4bit"],
     "mlx_keep_alive_s": 300,              # unload the MLX model after this many idle seconds (0 = keep)
+    # colibri: big mixture-of-experts models streamed from disk (backends/colibri.py).
+    "colibri_dir": "~/.local/share/forge/colibri",   # src/ (engine checkout) and models/<name>/
+    "colibri_ram_gb": 8,                  # memory budget handed to coli serve --ram
+    "colibri_keep_alive_s": 300,          # stop the colibri server after this many idle seconds
+    "colibri_python": None,               # interpreter for the coli launcher (default: system python3)
     # Python interpreters tools can ask for by name (tool.json "runtime").
     "runtimes": {
         "forge": str(ROOT / ".venv" / "bin" / "python"),

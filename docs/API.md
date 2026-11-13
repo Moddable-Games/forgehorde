@@ -33,7 +33,7 @@ No key: 401. Missing scope: 403 with the scope named. Every call, allowed or not
 | Method and path | Scope | Does |
 |---|---|---|
 | `GET /api/status` | any | version, you and your scopes, model and tool counts, the queue, memory (in use, swap, models held) |
-| `GET /api/models` | chat | `[{id, backend, name, size_gb, params, quant}]`; ids look like `ollama:qwen3.5:9b` or `mlx:mlx-community/Qwen3.5-9B-4bit` |
+| `GET /api/models` | chat | `[{id, backend, name, size_gb, params, quant}]`; ids look like `ollama:qwen3.5:9b`, `mlx:mlx-community/Qwen3.5-9B-4bit` or `colibri:qwen36-q4km` |
 | `POST /api/models/download` | run-tools | `{model: "mlx:<repo>" \| "ollama:<name>"}` or `{repo: "<owner>/<name>", files?: [...]}` (any Hugging Face repo, or only the listed files of it), optional `heavy: false` for the light lane -> a download job, progress in its log (chat never downloads by itself) |
 | `POST /api/chat` | chat | streams NDJSON (below) |
 | `GET /api/conversations` | read-outputs | saved conversations, newest first |

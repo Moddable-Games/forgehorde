@@ -1,0 +1,14 @@
+(version 1)
+; The colibri engine (outside code) runs under this profile: sandbox-exec -D COLI_DIR=<colibri_dir>.
+(allow default)
+; network only on this machine: its own API port, nothing outside
+(deny network*)
+(allow network* (local ip "localhost:*") (remote ip "localhost:*"))
+; writes only in the colibri folder (engine, models, tuning profiles) and temp
+(deny file-write*)
+(allow file-write* (subpath (param "COLI_DIR")) (subpath "/private/var/folders") (subpath "/private/tmp")
+       (literal "/dev/null") (literal "/dev/tty") (regex #"^/dev/fd/"))
+; no secrets and no other projects
+(deny file-read* (subpath (string-append (param "HOME") "/.ssh")) (subpath (string-append (param "HOME") "/Library/Keychains"))
+       (subpath (string-append (param "HOME") "/.claude")) (subpath (string-append (param "HOME") "/.aws"))
+       (subpath "/Applications/MAMP/htdocs"))

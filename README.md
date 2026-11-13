@@ -51,7 +51,8 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 - Eval runs keep a backend's separate reasoning apart from the answer
 - Engine-issue scoring reads only a reply's final answer: files named while thinking aloud (or inside think tags) no longer earn credit
 - Engine-issue replies get 4000 tokens (rulebook answers keep 1500), so reasoning models can finish; each result records the limit it ran under, so older runs keep their verdicts
-- Research: colibri (SSD-streamed mixture-of-experts engine) card, trial under way
+- colibri backend: Qwen3.6-35B-A3B (a 35B mixture-of-experts model, 22 GB) on the 16 GB laptop in under 3 GB of memory, about 2 tokens a second; in Chat, Compare and the eval runs, its server started on first use (sandboxed, local network only) and stopped after 5 idle minutes
+- Research: colibri trial record (download, three timed runs, verdict)
 - Search everything from the top bar (research, trial records, roadmap, tools, bench, evals, jobs, reviews, conversations, docs); press / to jump to it
 - Navigation in six sections: Chat (opens first), Tools, Jobs, Tests, Notes (Overview, Roadmap, Research, Corpus) and Admin, each with a second row of one-word tabs: Tools by type (Image, Audio), Jobs by filter (Active, Tools, Evals, Bench, Downloads, Failed); the coding bench is now Workbench
 - A count beside the logo of things waiting on you, linking to them
