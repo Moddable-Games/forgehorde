@@ -97,7 +97,7 @@ function memoryLine(m) {
 function title(job) {
   if (job.kind === "tool") return job.params.tool;
   if (job.kind === "bench") return `bench: ${job.params.task}`;
-  if (job.kind === "download") return `download: ${job.params.repo}`;
+  if (job.kind === "download") return `download: ${job.params.name || job.params.repo}${job.params.backend === "ollama" ? " (Ollama)" : ""}`;
   if (job.kind === "eval") return `eval: ${job.params.set}, ${job.params.models.length} models`;
   return job.kind;
 }

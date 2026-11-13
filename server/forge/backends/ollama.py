@@ -129,3 +129,31 @@ async def _always_thinks(model):
         except (httpx.HTTPError, ValueError):
             _template_cache[model] = False
     return _template_cache[model]
+
+
+async def pull(job, outdir):
+    """Job runner: `ollama pull` through Ollama's API, logging progress about every 5%.
+    Resumes: Ollama keeps the layers it already has."""
+    from .. import jobs
+    name = job["params"]["name"]
+    last, status = -5, ""
+    async with httpx.AsyncClient(timeout=None) as client:
+        async with client.stream("POST", f"{SETTINGS['ollama_url']}/api/pull", json={"model": name}) as r:
+            if r.status_code != 200:
+                raise RuntimeError(f"Ollama {r.status_code}: {(await r.aread()).decode()[:300]}")
+            async for line in r.aiter_lines():
+                if not line.strip():
+                    continue
+                part = json.loads(line)
+                if part.get("error"):
+                    raise RuntimeError(part["error"])
+                total, done = part.get("total"), part.get("completed")
+                if total and done is not None:
+                    share = int(done * 100 / total)
+                    if share >= last + 5:
+                        last = share
+                        jobs.log(job, f"{part.get('status', '')}: {share}% of {total / 1e9:.1f} GB")
+                elif part.get("status") != status:
+                    status = part["status"]
+                    jobs.log(job, status)
+    return {"files": [], "data": {"model": f"ollama:{name}"}}

@@ -20,7 +20,18 @@ from .routes import api
 from .openai_api import v1
 from .backends import mlx as _mlx
 
-jobs.register("download", _mlx.download)
+from .backends import ollama as _ollama
+
+
+async def _download(job, outdir):
+    """One job kind for every model download: an Ollama pull, or a Hugging Face repo
+    (MLX models, and image models such as Z-Image-Turbo) into the HF cache."""
+    if job["params"].get("backend") == "ollama":
+        return await _ollama.pull(job, outdir)
+    return await _mlx.download(job, outdir)
+
+
+jobs.register("download", _download)
 
 mcp_guarded, mcp_inner = mcp_server.app()
 

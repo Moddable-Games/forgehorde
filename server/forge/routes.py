@@ -34,15 +34,29 @@ async def models(c: Caller = Depends(scoped("chat"))):
 
 
 class DownloadIn(BaseModel):
-    model: str
+    model: str | None = None   # an MLX or Ollama model id (mlx:..., ollama:...)
+    repo: str | None = None    # or any Hugging Face repo (owner/name), e.g. an image model
+    heavy: bool = True         # False: the light lane, so it downloads while an eval runs
 
 
 @api.post("/models/download")
 def model_download(body: DownloadIn, c: Caller = Depends(scoped("run-tools"))):
-    """Queue the download of an MLX model (a job: progress in its log). Ollama models: `ollama pull`."""
-    backend, name = backends.split(body.model)
+    """Queue a model download (a heavy-lane job, so downloads run one at a time; progress
+    in its log): an Ollama pull, an MLX model, or a plain Hugging Face repo."""
+    if body.repo:
+        if not re.fullmatch(r"[\w.-]+/[\w.-]+", body.repo):
+            raise HTTPException(400, "repo is owner/name")
+        return jobs.submit("download", {"repo": body.repo, "backend": "hf"}, c.name, heavy=body.heavy)
+    if not body.model:
+        raise HTTPException(400, "give a model id or a repo")
+    try:
+        backend, name = backends.split(body.model)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if backend.NAME == "ollama":
+        return jobs.submit("download", {"name": name, "model": body.model, "backend": "ollama"}, c.name, heavy=body.heavy)
     if backend.NAME != "mlx":
-        raise HTTPException(400, "only MLX models download through ForgeHorde; use `ollama pull` for Ollama")
+        raise HTTPException(400, f"{backend.NAME} models do not download through ForgeHorde")
     return jobs.submit("download", {"repo": name, "model": body.model}, c.name)
 
 

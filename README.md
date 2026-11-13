@@ -51,6 +51,7 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 - Eval runs keep a backend's separate reasoning apart from the answer
 - Engine-issue scoring reads only a reply's final answer: files named while thinking aloud (or inside think tags) no longer earn credit
 - Research: colibri (SSD-streamed mixture-of-experts engine) card, trial under way
+- Downloads: one job kind for Ollama pulls, MLX models and any Hugging Face repo, in the heavy or light lane, with progress in the job log
 
 #### 2026-11-12
 - Waiting on you: reviews and decisions agents ask for show first on the Overview with Approve / Needs changes and a note; only the owner can decide
