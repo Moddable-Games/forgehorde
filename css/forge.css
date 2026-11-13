@@ -39,6 +39,18 @@ pre { background: var(--code-bg); color: var(--code-text); padding: 12px 14px; b
 .nav a:hover { color: var(--text); }
 .nav a.on { color: var(--text); border-bottom-color: var(--accent); }
 
+/* search everything: in the bar, between the sections and the gauge */
+.search-box { margin-left: auto; }
+.search-box input { width: 220px; padding: 6px 10px; font-size: var(--fs-s); }
+.search-box + .gauge { margin-left: 0; }
+/* the pages of the current section, as tabs under the bar */
+.subnav { display: flex; gap: 4px; flex-wrap: wrap; padding: 0 24px; background: var(--panel);
+  border-bottom: 1px solid var(--line); }
+.subnav a { padding: 9px 12px; color: var(--muted); text-decoration: none; font-size: var(--fs-s); font-weight: 500;
+  border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.subnav a:hover { color: var(--text); }
+.subnav a.on { color: var(--text); border-bottom-color: var(--accent); }
+
 /* The gauge: machine memory as a bar, held models as segments, hotter when full */
 .gauge { margin-left: auto; display: grid; grid-template-columns: auto 180px; gap: 3px 10px; align-items: center;
          font-size: var(--fs-xs); color: var(--muted); font-variant-numeric: tabular-nums; padding: 6px 0; }
@@ -472,7 +484,7 @@ details.reasoning { margin-top: 4px; }
 .history-chart .line.series-4, .history-chart .line.series-5, .history-chart .line.series-6 { fill: none; }
 .history-chart .dot.series-1, .history-chart .dot.series-2, .history-chart .dot.series-3,
 .history-chart .dot.series-4, .history-chart .dot.series-5, .history-chart .dot.series-6 { stroke: var(--panel); }
-.job-list > .focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cards > .focus, .job-list > .focus { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Waiting on you (Overview) */
 .review-list { display: grid; gap: var(--gap); }
@@ -480,3 +492,21 @@ details.reasoning { margin-top: 4px; }
 .review:first-child { border-top: 0; padding-top: 0; }
 .review p { margin: 0; }
 .review-note { width: 100%; }
+
+/* ---- search results ---- */
+.search-kinds { align-self: start; flex-wrap: wrap; }
+.search-hits { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-width: 110ch; }
+.search-hit { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: baseline; padding: 12px 16px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-s); color: var(--text);
+  text-decoration: none; }
+.search-hit:hover, .search-hit:focus-visible { border-color: var(--accent); }
+.search-hit > .pill { justify-self: start; }
+.search-title { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.search-snippet { grid-column: 2; min-width: 0; overflow-wrap: anywhere; }
+.search-hit mark { background: var(--accent-soft); color: inherit; border-radius: 2px; padding: 0 1px; }
+@media (max-width: 900px) {
+  .search-box { margin-left: 0; width: 100%; }
+  .search-box input { width: 100%; }
+  .search-hit { grid-template-columns: 1fr; }
+  .search-snippet { grid-column: 1; }
+}

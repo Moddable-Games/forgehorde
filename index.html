@@ -4,40 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ForgeHorde</title>
-<link rel="stylesheet" href="css/fonts.css?v=0.1.26">
-<link rel="stylesheet" href="css/tokens.css?v=0.1.26">
-<link rel="stylesheet" href="css/forge.css?v=0.1.26">
-<script type="module" src="js/app.js?v=0.1.26"></script>
+<link rel="stylesheet" href="css/fonts.css?v=0.1.27">
+<link rel="stylesheet" href="css/tokens.css?v=0.1.27">
+<link rel="stylesheet" href="css/forge.css?v=0.1.27">
+<script type="module" src="js/app.js?v=0.1.27"></script>
 </head>
 <body>
 <header class="bar">
   <a class="brand" href="#overview"><span class="brand-mark"></span>ForgeHorde</a>
-  <nav class="nav" id="nav">
-    <a href="#overview">Overview</a>
-    <a href="#chat">Chat</a>
-    <a href="#compare">Compare</a>
-    <a href="#bench">Bench</a>
-    <a href="#tools">Tools</a>
-    <a href="#jobs">Jobs</a>
-    <a href="#research">Research</a>
-    <a href="#corpus">Corpus</a>
-    <a href="#evals">Evals</a>
-    <a href="#roadmap">Roadmap</a>
-    <a href="#keys">Keys</a>
-    <a href="#logs">Logs</a>
-    <a href="#docs">Docs</a>
+  <nav class="nav" id="nav" aria-label="Sections">
+    <a href="#overview" data-group="overview">Overview</a>
+    <a href="#chat" data-group="chat">Chat</a>
+    <a href="#evals" data-group="tests">Tests</a>
+    <a href="#tools" data-group="tools">Tools</a>
+    <a href="#research" data-group="research">Research</a>
+    <a href="#keys" data-group="admin">Admin</a>
   </nav>
+  <form class="search-box" id="search-form" role="search">
+    <input type="search" id="search-input" name="q" placeholder="Search everything" aria-label="Search everything" autocomplete="off">
+  </form>
   <div class="gauge offline" id="gauge" title="Memory in use on this machine; blue segments are the models held">
     <span class="gauge-label" id="gauge-label">connecting</span>
     <span class="gauge-bar" id="gauge-bar"></span>
     <span class="gauge-sub" id="gauge-sub"></span>
   </div>
 </header>
+<nav class="subnav" id="subnav" aria-label="Pages in this section" hidden></nav>
 
 <main id="view" class="view"></main>
 
 <footer class="foot">
-  <span>ForgeHorde <span id="version">0.1.26</span></span>
+  <span>ForgeHorde <span id="version">0.1.27</span></span>
   <span id="queue"></span>
 </footer>
 </body>

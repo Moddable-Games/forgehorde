@@ -6,7 +6,7 @@ import { render as renderMarkdown } from "./md.js";
 
 const STATUS = { idea: "", reading: ".warn", trying: ".warn", adopted: ".ok", parked: "", rejected: ".bad" };
 
-export async function render(view) {
+export async function render(view, [focus] = []) {
   const cards = await get("/api/research");
   const filter = el("select", { "aria-label": "Filter" }, el("option", { value: "" }, "All areas"),
     [...new Set(cards.map((c) => c.area))].sort().map((a) => el("option", { value: a }, a)));
@@ -16,6 +16,13 @@ export async function render(view) {
   filter.addEventListener("change", draw);
   view.append(pageHead("Research", `${cards.length} repos and datasets that run fully on this machine, weighed up for our projects. Trials run sandboxed first; their comparison images are on the card. Fit and effort are out of five; best fit and least effort first. Licences were read from each repository.`, filter), grid);
   draw();
+  // #research/<id>: open on that card (from search or another page)
+  const target = focus && grid.querySelector(`[data-id="${CSS.escape(focus)}"]`);
+  if (target) {
+    target.classList.add("focus");
+    target.querySelectorAll("details").forEach((d) => (d.open = true));
+    requestAnimationFrame(() => target.scrollIntoView({ block: "start", behavior: "smooth" }));
+  }
 }
 
 function meter(n) {
@@ -23,7 +30,7 @@ function meter(n) {
 }
 
 function card(c) {
-  return el("article.panel.card", {},
+  return el("article.panel.card", { "data-id": c.id },
     el("div.panel-head", {}, el("h3", {}, link(c.url, c.name)), el("span.pill" + (STATUS[c.status] ?? ""), {}, c.status)),
     el("p", {}, c.what),
     el("dl", {},

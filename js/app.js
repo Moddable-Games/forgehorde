@@ -1,5 +1,7 @@
 // ForgeHorde UI: one page per hash (#chat, #bench, ...), each its own module with
-// a render(view) function. Adding a page = a module here and a nav link.
+// a render(view) function. Pages sit in six sections (the top nav); a section
+// with several pages shows them as a row of tabs under the bar. Adding a page =
+// a module here and an entry in SECTIONS.
 import { el, get } from "./api.js";
 import * as chat from "./chat.js";
 import * as compare from "./compare.js";
@@ -14,15 +16,40 @@ import * as docs from "./docs.js";
 import * as overview from "./overview.js";
 import * as corpus from "./corpus.js";
 import * as evals from "./evals.js";
+import * as search from "./search.js";
 
-const PAGES = { overview, chat, compare, bench, tools, jobs, research, corpus, evals, roadmap, keys, logs, docs };
+const PAGES = { overview, chat, compare, bench, tools, jobs, research, corpus, evals, roadmap, keys, logs, docs, search };
+
+// section -> its pages, in tab order, with each page's tab label
+const SECTIONS = {
+  overview: [["overview", "Overview"], ["roadmap", "Roadmap"]],
+  chat: [["chat", "Chat"], ["compare", "Compare models"]],
+  tests: [["evals", "Evals"], ["bench", "Coding bench"]],
+  tools: [["tools", "Tools"], ["jobs", "Jobs"]],
+  research: [["research", "Research"], ["corpus", "Corpus"]],
+  admin: [["keys", "Keys"], ["logs", "Logs"], ["docs", "Docs"]],
+};
+const SECTION_OF = Object.fromEntries(Object.entries(SECTIONS).flatMap(([s, pages]) => pages.map(([p]) => [p, s])));
+
+function drawNav(name) {
+  const section = SECTION_OF[name];
+  document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("on", a.dataset.group === section));
+  const sub = document.getElementById("subnav");
+  sub.hidden = !section;
+  if (section) {
+    sub.replaceChildren(...SECTIONS[section].map(([p, label]) =>
+      el("a" + (p === name ? ".on" : ""), { href: `#${p}`, "aria-current": p === name ? "page" : null }, label)));
+  }
+}
 const view = document.getElementById("view");
 let leave = null;
 
 async function route() {
   const [name, ...rest] = (location.hash.slice(1) || "overview").split("/");
   const page = PAGES[name] || overview;
-  document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("on", a.hash === `#${name}`));
+  drawNav(PAGES[name] ? name : "overview");
+  const input = document.getElementById("search-input");
+  if (name !== "search" && document.activeElement !== input) input.value = "";
   if (leave) leave();
   leave = null;
   view.replaceChildren();
@@ -68,6 +95,19 @@ async function status() {
     sub.textContent = "";
   }
 }
+
+// Search: Enter opens the results page; "/" anywhere (outside a field) jumps to the box.
+document.getElementById("search-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const q = document.getElementById("search-input").value.trim();
+  if (q) location.hash = `#search/${encodeURIComponent(q)}`;
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.closest("input, textarea, select, [contenteditable]")) return;
+  e.preventDefault();
+  document.getElementById("search-input").focus();
+});
 
 window.addEventListener("hashchange", route);
 route();

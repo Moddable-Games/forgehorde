@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import audit, backends, bench, conversations, corpus, evals, events, history, jobs, keys, memory, overview, retrieve, reviews, tools, uploads
+from . import audit, backends, bench, conversations, corpus, evals, events, history, jobs, keys, memory, overview, retrieve, reviews, search, tools, uploads
 from .auth import Caller, caller, scoped
 from .config import CATALOG, DATA, VERSION
 
@@ -404,6 +404,15 @@ def eval_run(name: str, body: EvalRun, c: Caller = Depends(scoped("run-tools")))
         return evals.submit(name, body.models, c.name, body.retrieval, body.search)
     except ValueError as e:
         raise HTTPException(400, str(e))
+
+
+# ---- search ------------------------------------------------------------------
+
+@api.get("/search")
+def search_all(q: str = "", c: Caller = Depends(scoped("read-outputs"))):
+    """Every word of q, across research cards and trial records, roadmap, tools, bench,
+    evals, jobs, reviews, conversations and docs: [{kind, title, snippet, href}]."""
+    return search.search(q[:200])
 
 
 # ---- research cards and roadmap ---------------------------------------------
