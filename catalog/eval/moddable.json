@@ -1,5 +1,6 @@
 {
  "name": "moddable",
+ "title": "Rulebook questions",
  "about": "Questions on Moddable's own rulebooks, engine, tools and site. Every answer is backed by a quote that bin/eval-check.py finds word for word in the corpus (data/corpus/moddable). Written 2026-11-12 from sampled corpus lines; for Mark to review.",
  "items": [
   {"id": "asalto-soldiers-win", "question": "In Asalto (Royal Garrison), when do the Soldiers win?", "answer": "when all three Officers are simultaneously immobilized", "accept": ["all three Officers immobilized", "immobilize all three Officers"], "source": "moddable-rules/games/asalto/content/variants/royal-garrison.md", "quote": "**Soldiers win** when all three Officers are simultaneously immobilized — no legal move available for any Officer."},

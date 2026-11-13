@@ -75,7 +75,7 @@ def main():
                       "files": sorted(files), "commits": [s[:9] for s in shas]})
         if len(items) >= limit:
             break
-    spec = {"name": "moddable", "kind": "files",
+    spec = {"name": "moddable", "title": "Engine issues", "kind": "files",
             "about": "Closed moddable-engine issues: given only the issue, name the source files its fix changed "
                      "(answer key: the commits citing the issue). Right when at least half of those files are named.",
             "repo": REPO_NAME, "items": items}

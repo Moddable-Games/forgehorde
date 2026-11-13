@@ -46,6 +46,10 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 
 ## Changelog
 
+#### 2026-11-13
+- Evals page: a tab per question set (rulebook questions, engine issues), replies shown one mode at a time, long reasoning folded under each answer, issue text folded, the run form folded away
+- Eval runs keep a backend's separate reasoning apart from the answer
+
 #### 2026-11-12
 - Waiting on you: reviews and decisions agents ask for show first on the Overview with Approve / Needs changes and a note; only the owner can decide
 - Evals score partial credit: a two-part answer with one part right earns half a point, an engine issue the share of fix files named; points lead the board, charts and history

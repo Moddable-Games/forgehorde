@@ -260,7 +260,7 @@ def sets():
     out = []
     for p in sorted(SETS.glob("*.json")):
         spec = json.loads(p.read_text())
-        out.append({"name": p.stem, "corpus": spec["name"], "about": spec.get("about", ""),
+        out.append({"name": p.stem, "title": spec.get("title", p.stem), "corpus": spec["name"], "about": spec.get("about", ""),
                     "items": len(spec["items"]), "problems": check(spec),
                     "scores": [{k: r.get(k) for k in ("model", "right", "points", "of", "at", "retrieval")} | {"mode": mode_of(r)}
                                for r in latest_by_model(p.stem)],
@@ -270,13 +270,18 @@ def sets():
 
 
 def detail(name):
+    """Every question with each model's latest reply, grouped by mode (closed, words, hybrid)."""
     spec = load(name)
-    latest = latest_by_model(name)
-    label = lambda r: r["model"] + ("" if mode_of(r) == "closed" else f" ({MODES[mode_of(r)]})")
-    replies = {label(r): {x["id"]: x for x in r["results"]} for r in latest}
-    return {"name": name, "about": spec.get("about", ""), "problems": check(spec),
-            "models": [label(r) for r in latest],
-            "items": [item | {"replies": {m: replies[m].get(item["id"]) for m in replies}} for item in spec["items"]]}
+    by_mode = {}
+    for r in latest_by_model(name):
+        by_mode.setdefault(mode_of(r), {})[r["model"]] = {x["id"]: x for x in r["results"]}
+    modes = [m for m in MODES if m in by_mode]
+    return {"name": name, "title": spec.get("title", name), "about": spec.get("about", ""),
+            "kind": spec.get("kind", "answer"), "problems": check(spec),
+            "modes": [{"id": m, "label": MODES[m]} for m in modes],
+            "models": sorted({model for runs in by_mode.values() for model in runs}),
+            "items": [item | {"replies": {m: {model: res.get(item["id"]) for model, res in by_mode[m].items()}
+                                          for m in modes}} for item in spec["items"]]}
 
 
 def submit(name, models, who, retrieval=False, search="words"):
@@ -317,7 +322,10 @@ async def _ask(model, question, system=SYSTEM):
                                              {"role": "user", "content": question}],
                                      {"temperature": 0, "num_predict": LIMIT}, think=False):
         backends.absorb(answer, piece)
-    return answer["content"].strip(), round(time.time() - started, 1), answer["stats"]
+    stats = dict(answer["stats"])
+    if answer["thinking"].strip():   # reasoning the backend kept apart from the answer
+        stats["thinking"] = answer["thinking"].strip()
+    return answer["content"].strip(), round(time.time() - started, 1), stats
 
 
 async def _run(job, outdir):
@@ -346,6 +354,7 @@ async def _run(job, outdir):
                 v = verdict(reply, item, stats.get("tokens"))
                 results.append({"id": item["id"], "right": v == "right", "verdict": v, "reply": reply,
                                 "tokens": stats.get("tokens"), "prompt_tokens": stats.get("prompt_tokens"),
+                                **({"thinking": stats["thinking"]} if stats.get("thinking") else {}),
                                 "expected": item["answer"], "seconds": seconds} | extra)
             except Exception as e:
                 results.append({"id": item["id"], "right": False, "verdict": "no answer", "reply": "", "error": str(e),

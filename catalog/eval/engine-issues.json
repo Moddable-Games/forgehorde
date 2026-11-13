@@ -1,5 +1,6 @@
 {
  "name": "moddable",
+ "title": "Engine issues",
  "kind": "files",
  "about": "Closed moddable-engine issues: given only the issue, name the source files its fix changed (answer key: the commits citing the issue). Right when at least half of those files are named.",
  "repo": "Moddable-Games/moddable-engine",

@@ -404,15 +404,40 @@ ul.plain.licences { font-size: var(--fs-s); margin: 8px 0 18px; }
   padding: 12px; margin: 12px 0 0; }
 
 /* ---- evals: scoreboard and run form, then the questions ---- */
-.eval-top { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--gap); align-items: start; }
+.eval-about { margin: 0; max-width: 90ch; }
+.board-points { font-size: var(--fs-l); font-weight: 600; font-variant-numeric: tabular-nums; }
+details.how { margin-top: 14px; }
+details.how ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; max-width: 90ch; }
+details.how summary, details.reasoning summary, .question details summary { cursor: pointer; }
+details.run-form > summary { cursor: pointer; list-style-position: inside; }
+details.run-form > summary h2.inline { display: inline; margin: 0; }
+details.run-form[open] > summary { margin-bottom: 14px; }
+.question-bar { gap: 10px 16px; }
+.question-bar h2 { margin: 0; }
+/* one choice of several, pressed in place (which mode's replies to show) */
+.segmented { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--radius-s); overflow: hidden; }
+.segmented button { border: 0; border-radius: 0; background: transparent; color: var(--muted); padding: 5px 12px;
+  font-size: var(--fs-s); font-weight: 500; }
+.segmented button + button { border-left: 1px solid var(--line-strong); }
+.segmented button.on { background: var(--accent-soft); color: var(--text); }
 .questions { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.question { display: grid; gap: 6px; padding: 14px 18px; }
+.question { display: grid; gap: 8px; padding: 14px 18px; }
 .question p { margin: 0; }
-.question blockquote { margin: 6px 0 0; padding-left: 12px; border-left: 2px solid var(--cool); }
-.replies { margin-top: 4px; }
+.question-text { font-weight: 600; white-space: pre-line; }
+.issue-text { margin: 6px 0 0; max-width: 90ch; white-space: pre-line; color: var(--muted); }
+.question blockquote { margin: 6px 0 4px; padding-left: 12px; border-left: 2px solid var(--cool); }
+.replies { margin-top: 2px; padding-top: 10px; border-top: 1px solid var(--line); gap: 10px; }
+/* each reply: verdict, model and time on one line, the answer under them */
+.reply { display: grid; grid-template-columns: auto auto 1fr; gap: 4px 10px; align-items: baseline; font-size: var(--fs-s); }
+.reply > .pill { justify-self: start; }
+.reply-text { grid-column: 1 / -1; min-width: 0; overflow-wrap: anywhere; }
+details.reasoning { margin-top: 4px; }
+.reasoning-text { white-space: pre-wrap; margin-top: 6px; padding: 10px 12px; max-height: 320px; overflow-y: auto;
+  background: var(--field); border: 1px solid var(--line); border-radius: var(--radius-s); color: var(--muted);
+  font-size: var(--fs-xs); line-height: 1.6; }
 
 @media (max-width: 900px) {
-  .project-grid, .project-grid.cols-1, .project-grid.cols-2, .corpus-top, .corpus-split, .eval-top { grid-template-columns: 1fr; }
+  .project-grid, .project-grid.cols-1, .project-grid.cols-2, .corpus-top, .corpus-split { grid-template-columns: 1fr; }
   .ladder-track { grid-template-columns: 1fr; gap: 10px; }
   .rung { padding: 0 0 0 26px; }
   .rung::before { top: 0; bottom: -10px; left: 6px; right: auto; width: 2px; height: auto; }
