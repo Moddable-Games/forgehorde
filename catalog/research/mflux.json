@@ -1,0 +1,19 @@
+{
+ "id": "mflux",
+ "name": "mflux",
+ "url": "https://github.com/mflux-community/mflux",
+ "area": "image generation",
+ "licence": "MIT (licence text in the mflux 0.24.0 package on PyPI, read 2026-11-15); each model keeps its own licence",
+ "status": "adopted",
+ "what": "Image models ported to Apple's MLX: FLUX.2 Klein (with reference images through flux2-edit), Z-Image-Turbo and others, with 4-bit community copies of the weights. Command-line tools per model.",
+ "fit": 4,
+ "fit_why": "FLUX.2 Klein 4B (Apache 2.0) draws in about a minute in 9 GB on this laptop, half SDXL's time in half its memory, and keeps a character from a reference image: the best of the image trial for game art.",
+ "effort": 1,
+ "effort_why": "pip install into its own venv; weights from the mflux-community 4-bit repos; one command per picture.",
+ "needs": "Python 3.10+ venv (~/.local/share/forge/mflux-venv), about 4-6 GB per model in the Hugging Face cache, 9-12 GB of memory while it runs.",
+ "next": "Adopted 2026-11-15 in the image-models tool (sandboxed by tools/image-models/engine.sb). Later: LoRAs for pixel art on Klein 4B.",
+ "checked": "2026-11-15: mflux 0.24.0 from PyPI, licence text read from the package metadata; model licences read from each Hugging Face model card",
+ "trials": [
+  "image-models.md"
+ ]
+}

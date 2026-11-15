@@ -22,13 +22,19 @@ export async function render(view, [arg]) {
   if (!tool) return view.append(el("p.empty", {}, "No tools installed. A tool is a folder in tools/ with a tool.json and a run.py (see Docs, Writing a tool)."));
   view.append(tabs(ofType.map((t) => [`#tools/${t.id}`, t.name]), `#tools/${tool.id}`));
 
+  // "Run again" or "Use as reference" on the Gallery page leaves the inputs to start from.
+  let pre = null;
+  try { pre = JSON.parse(sessionStorage.getItem("forge-rerun") || "null"); } catch { /* ignore */ }
+  if (pre?.tool === tool.id) sessionStorage.removeItem("forge-rerun"); else pre = null;
+  const given = pre?.inputs || {};
+
   const fields = {};
   const form = el("div.tool-form", {});
   const pickers = {};   // image input name -> its click stage (for a points input)
   for (const [name, spec] of Object.entries(tool.inputs || {})) {
     let input;
     if (spec.type === "image") {
-      const field = imageInput(spec, (url) => pickers[name]?.show(url));
+      const field = imageInput(spec, (url) => pickers[name]?.show(url), given[name]);
       fields[name] = { spec, value: field.value };
       form.append(field.node);
       continue;
@@ -50,11 +56,20 @@ export async function render(view, [arg]) {
     } else {
       input = el("input", { type: "text", maxlength: spec.max_length });
     }
-    if (spec.default !== undefined) input.value = spec.default;
+    if (given[name] !== undefined) input.value = given[name];
+    else if (spec.default !== undefined) input.value = spec.default;
     fields[name] = { spec, value: () => (spec.type === "number" ? Number(input.value) : input.value) };
     form.append(el("label.field", {}, el("span.label", {}, spec.label || name), input,
       spec.help ? el("span.hint", {}, spec.help) : null));
   }
+  // Optional grouping for the Gallery page: a collection (a trial, a batch) and
+  // this run's label in it, so a collection can be compared prompt by model.
+  const collection = el("input", { type: "text", maxlength: 80, placeholder: "for example Title screens", value: pre?.collection || "" });
+  const label = el("input", { type: "text", maxlength: 80, placeholder: "for example rooftop", value: pre?.label || "" });
+  form.append(el("div.tool-group", {},
+    el("label.field", {}, el("span.label", {}, "Gallery collection"), collection),
+    el("label.field", {}, el("span.label", {}, "Label in it"), label),
+    el("span.hint", {}, "Optional. Runs in one collection can be compared prompt against model on the Gallery page.")));
   const result = el("div.tool-result", {});
   const run = el("button.primary", { onclick: async () => {
     const inputs = {};
@@ -65,7 +80,8 @@ export async function render(view, [arg]) {
     run.disabled = true;
     result.replaceChildren(el("span.pill.warn", {}, "queued"));
     try {
-      const job = await send("POST", `/api/tools/${tool.id}/run`, { inputs });
+      const job = await send("POST", `/api/tools/${tool.id}/run`,
+        { inputs, collection: collection.value.trim() || null, label: label.value.trim() || null });
       follow(job.id, result, () => (run.disabled = false));
     } catch (e) {
       result.replaceChildren(el("p.error", {}, e.message));
@@ -80,14 +96,15 @@ export async function render(view, [arg]) {
       el("h2", {}, tool.name), el("p", {}, tool.summary),
       el("dl", {},
         el("dt", {}, "Licence"), el("dd", {}, tool.licence || "not recorded"),
-        tool.source ? [el("dt", {}, "Source"), el("dd", {}, link(tool.source, tool.source.replace(/^https?:\/\//, "")))] : null,
+        tool.source ? [el("dt", {}, "Source"), el("dd", {}, tool.source.split(/,\s*/).map((src) =>
+          el("div", {}, link(src, src.replace(/^https?:\/\//, "")))))] : null,
         el("dt", {}, "Runs in"), el("dd", {}, `the ${tool.runtime || "forge"} Python environment`),
         lastRun(recent, tool.id)))));
 }
 
 // What the last finished run of this tool cost, to plan the next one.
 function lastRun(jobs, toolId) {
-  const job = jobs.find((j) => j.kind === "tool" && j.params?.tool === toolId && j.status === "done" && j.memory);
+  const job = jobs.find((j) => j.kind === "tool" && j.params?.tool === toolId && j.status === "done" && j.memory?.total_gb && !j.imported);
   if (!job) return null;
   const m = job.memory;
   return [el("dt", {}, "Last run"), el("dd.machine", {},
@@ -96,10 +113,14 @@ function lastRun(jobs, toolId) {
 }
 
 // An image input: pick a file, it uploads at once (POST /api/uploads) and the
-// field's value is the upload id.
-function imageInput(spec, onImage) {
-  let id = null;
-  const status = el("span.hint", {}, spec.help || "");
+// field's value is the upload id. `preset` (an upload id or job:<id>/<file>)
+// starts it filled, as when the Gallery sends a picture over.
+function imageInput(spec, onImage, preset) {
+  let id = preset || null;
+  const status = el("span.hint", {}, preset ? `Using ${preset.startsWith("job:") ? "a picture from the gallery" : "an earlier upload"}. Pick a file to replace it.` : spec.help || "");
+  const preview = el("img.input-preview", { alt: "", hidden: !preset,
+    src: preset ? (preset.startsWith("job:") ? `/api/outputs/${preset.slice(4)}` : `/api/uploads/${preset}`) : null });
+  if (preset) setTimeout(() => onImage(preview.src));
   const file = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif" });
   file.addEventListener("change", async () => {
     const f = file.files[0];
@@ -113,12 +134,15 @@ function imageInput(spec, onImage) {
       if (!r.ok) throw new Error(body.detail || r.statusText);
       id = body.id;
       status.textContent = `${f.name}, ${(f.size / 1e6).toFixed(2)} MB, uploaded`;
-      onImage(URL.createObjectURL(f));
+      const url = URL.createObjectURL(f);
+      preview.src = url;
+      preview.hidden = false;
+      onImage(url);
     } catch (e) {
       status.textContent = `Upload failed: ${e.message}`;
     }
   });
-  return { node: el("label.field", {}, el("span.label", {}, spec.label || "Image"), file, status), value: () => id };
+  return { node: el("label.field", {}, el("span.label", {}, spec.label || "Image"), file, preview, status), value: () => id };
 }
 
 // A points input: click the image to keep that part, shift-click to leave

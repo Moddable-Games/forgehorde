@@ -41,7 +41,7 @@ claude mcp add-json forge '{"type": "http", "url": "http://127.0.0.1:8765/mcp",
 | `chat(model, message, system?, conversation_id?, temperature?, think?)` | chat | one message, the whole answer back; saves the conversation and returns its id |
 | `list_tools` | run-tools | tool plug-ins with their inputs and allowed choices |
 | `upload_image(data_base64)` | run-tools | an image for a tool's image input; returns `{id}` |
-| `run_tool(tool_id, inputs_json)` | run-tools | queue a tool job; returns the job |
+| `run_tool(tool_id, inputs_json, collection?, label?)` | run-tools | queue a tool job; returns the job. `collection` and `label` group it on the Gallery page |
 | `get_job(job_id)` | read-outputs | status, log, result |
 | `read_output(job_id, name)` | read-outputs | text files as text; other files as a local path and REST URL |
 | `list_conversations` | read-outputs | saved conversations |

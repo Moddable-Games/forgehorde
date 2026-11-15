@@ -3,6 +3,7 @@
  "name": "Art check and clean-up",
  "summary": "Finds what a background cut left behind on transparent art: magenta key colour, a pink rim, white or grey fringe pixels round complex shapes, small holes cut into the picture, and soft alpha. Marks each on a check image, and in fix mode writes a repaired copy (the source is never changed). Give one image, or a folder of PNGs to scan and rank.",
  "category": "image",
+ "checker": true,
  "runtime": "audio",
  "entry": "run.py",
  "heavy": false,

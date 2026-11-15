@@ -1,0 +1,14 @@
+(version 1)
+; The image engines (mflux, stable-diffusion.cpp: outside code) run under this profile:
+; sandbox-exec -f engine.sb -D WORK=<temp folder> -D HOME=<home>.
+(allow default)
+; no network at all: weights come from the local cache
+(deny network*)
+; writes only in the job's temp folder and the system temp folders (Metal shader cache)
+(deny file-write*)
+(allow file-write* (subpath (param "WORK")) (subpath "/private/var/folders") (subpath "/private/tmp")
+       (literal "/dev/null") (literal "/dev/tty") (regex #"^/dev/fd/"))
+; no secrets and no projects
+(deny file-read* (subpath (string-append (param "HOME") "/.ssh")) (subpath (string-append (param "HOME") "/Library/Keychains"))
+       (subpath (string-append (param "HOME") "/.claude")) (subpath (string-append (param "HOME") "/.aws"))
+       (subpath "/Applications/MAMP/htdocs"))

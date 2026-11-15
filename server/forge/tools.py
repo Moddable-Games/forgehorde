@@ -25,7 +25,7 @@ import os
 import time
 from pathlib import Path
 
-from . import jobs, uploads
+from . import children, jobs, uploads
 from .config import SETTINGS
 
 
@@ -91,11 +91,20 @@ def validate(tool, inputs):
     return clean
 
 
-def submit(tool_id, inputs, who):
+def submit(tool_id, inputs, who, collection=None, label=None):
+    """Queue a run. `collection` groups runs in the gallery (a trial, a batch of title
+    screens) and `label` names this run's place in it (the prompt it tried), so the
+    gallery can lay a collection out as prompts against models."""
     tool = get(tool_id)
     if not tool:
         raise ValueError(f"no tool {tool_id}")
-    return jobs.submit("tool", {"tool": tool_id, "inputs": validate(tool, inputs)}, who, heavy=tool.get("heavy", True))
+    params = {"tool": tool_id, "inputs": validate(tool, inputs)}
+    for key, value in (("collection", collection), ("label", label)):
+        if value:
+            if len(str(value)) > 80:
+                raise ValueError(f"{key} is too long (80 characters at most)")
+            params[key] = str(value).strip()
+    return jobs.submit("tool", params, who, heavy=tool.get("heavy", True))
 
 
 async def _run(job, outdir):
@@ -109,7 +118,18 @@ async def _run(job, outdir):
     proc = await asyncio.create_subprocess_exec(
         python, "-I", "-W", "ignore", str(Path(tool["dir"]) / tool.get("entry", "run.py")),   # -I skips PYTHONWARNINGS
         stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
-        cwd=str(outdir), env=env)
+        cwd=str(outdir), env=env, start_new_session=True)   # one process group with the engine it starts
+    children.track(proc.pid, f"tool {tool['id']} (job {job['id']})")
+    try:
+        return await _follow(proc, job, tool, outdir)
+    finally:
+        if proc.returncode is None:   # the job was abandoned (server stopping): stop the engine too
+            children.stop(proc.pid)
+        else:
+            children.untrack(proc.pid)
+
+
+async def _follow(proc, job, tool, outdir):
     inputs = dict(job["params"]["inputs"])
     for name, spec in tool.get("inputs", {}).items():   # image inputs reach run.py as paths
         if spec["type"] == "image" and name in inputs:
@@ -146,7 +166,8 @@ def write_provenance(job, tool, result, outdir):
     base = {"made_by": f"ForgeHorde {VERSION}", "job": job["id"], "who": job["who"],
             "made_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "tool": tool["id"], "tool_name": tool["name"],
             "model": tool.get("model"), "licence": tool.get("licence"), "source": tool.get("source"),
-            "inputs": job["params"]["inputs"], "result": result.get("data")}
+            "inputs": job["params"]["inputs"], "result": result.get("data"),
+            "collection": job["params"].get("collection"), "label": job["params"].get("label")}
     for name in result["files"]:
         (outdir / f"{name}.provenance.json").write_text(json.dumps(base | {"file": name}, indent=1, ensure_ascii=False))
 

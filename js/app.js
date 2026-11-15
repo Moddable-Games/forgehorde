@@ -17,13 +17,15 @@ import * as overview from "./overview.js";
 import * as corpus from "./corpus.js";
 import * as evals from "./evals.js";
 import * as search from "./search.js";
+import * as gallery from "./gallery.js";
 
-const PAGES = { overview, chat, compare, bench, tools, jobs, research, corpus, evals, roadmap, keys, logs, docs, search };
+const PAGES = { overview, chat, compare, bench, tools, gallery, jobs, research, corpus, evals, roadmap, keys, logs, docs, search };
 
 // section -> its pages, in tab order, with each page's tab label
 const SECTIONS = {
   chat: [["chat", "Chat"], ["compare", "Compare"]],
   tools: [["tools", "Tools"]],     // second row: tool types (toolTypes below)
+  gallery: [["gallery", "Gallery"]],
   jobs: [["jobs", "Jobs"]],        // second row: filters (jobs.FILTERS)
   tests: [["evals", "Evals"], ["bench", "Workbench"]],
   notes: [["overview", "Overview"], ["roadmap", "Roadmap"], ["research", "Research"], ["corpus", "Corpus"]],

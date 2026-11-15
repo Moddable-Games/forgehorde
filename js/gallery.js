@@ -1,0 +1,174 @@
+// Gallery: every picture and sound a tool job made, filtered by collection,
+// model, tool and words in the prompt. A collection (a trial, a batch) can be
+// laid out as prompts against models. Any item can be run again with its own
+// inputs, or used as the reference image for a new picture.
+import { el, get, link, pageHead } from "./api.js";
+
+const ALL = "";
+let state = { q: "", collection: ALL, model: ALL, tool: ALL, kind: ALL, layout: "grid", checks: false };
+try { state = { ...state, ...JSON.parse(localStorage.getItem("forge-gallery") || "{}") }; } catch { /* private window */ }
+const remember = () => { try { localStorage.setItem("forge-gallery", JSON.stringify(state)); } catch { /* ignore */ } };
+
+// #gallery/<collection> opens a collection ("all" for every one);
+// #gallery/<collection>/<job id> also opens that job's picture.
+export async function render(view, [arg, jobId]) {
+  const items = await get("/api/gallery");
+  if (arg) state.collection = arg === "all" ? ALL : decodeURIComponent(arg);
+  view.append(pageHead("Gallery", "Everything the tools have made, newest first. Pick a collection to compare its prompts across models; open a picture to see how it was made, run it again or use it as a reference."));
+  if (!items.length) return view.append(el("p.empty", {}, "Nothing yet. Pictures and sounds appear here when a tool job finishes."));
+
+  const dialog = el("dialog.gallery-zoom", {});
+  const body = el("div.gallery-body", {});
+  const bar = el("div.gallery-bar.panel", {});
+  view.append(bar, body, dialog);
+
+  const draw = () => {
+    remember();
+    const shown = filter(items);
+    bar.replaceChildren(...controls(items, shown, draw));
+    if (!shown.length) return body.replaceChildren(el("p.empty", {}, "Nothing matches these filters."));
+    const compare = state.layout === "compare" && state.collection;
+    body.replaceChildren(compare ? compareTable(shown, dialog) : grid(shown, dialog));
+  };
+  draw();
+  const linked = jobId && items.find((i) => i.job === jobId);
+  if (linked) zoom(linked, dialog);
+}
+
+function filter(items) {
+  const words = state.q.toLowerCase().split(/\s+/).filter(Boolean);
+  return items.filter((i) => (state.checks || !i.checker || (state.tool && state.tool === i.tool_name))
+    && (!state.collection || i.collection === state.collection)
+    && (!state.model || i.model === state.model) && (!state.tool || i.tool_name === state.tool)
+    && (!state.kind || i.kind === state.kind)
+    && words.every((w) => `${i.prompt || ""} ${i.label || ""} ${i.file}`.toLowerCase().includes(w)));
+}
+
+// One select per facet, each listing its values with counts among the items
+// the other filters leave.
+function controls(items, shown, draw) {
+  const facet = (key, field, label, name) => {
+    const others = items.filter((i) => {
+      const keep = state[key];
+      state[key] = ALL;
+      const ok = filter([i]).length === 1;
+      state[key] = keep;
+      return ok;
+    });
+    const count = {};
+    others.forEach((i) => { if (i[field]) count[i[field]] = (count[i[field]] || 0) + 1; });
+    const select = el("select", { "aria-label": label, onchange: () => { state[key] = select.value; draw(); } },
+      el("option", { value: ALL }, `${name} (${others.length})`),
+      Object.keys(count).sort().map((v) => el("option", { value: v }, `${v} (${count[v]})`)));
+    select.value = state[key] in count ? state[key] : ALL;
+    if (select.value !== state[key]) state[key] = select.value;
+    return el("label.field", {}, el("span.label", {}, label), select);
+  };
+  const search = el("input", { type: "search", placeholder: "Words in the prompt", value: state.q });
+  search.addEventListener("input", () => { state.q = search.value; clearTimeout(search.t); search.t = setTimeout(draw, 200); });
+  const layout = el("div.checks", { role: "group", "aria-label": "Layout" },
+    ["grid", "compare"].map((v) => {
+      const shown = state.layout === "compare" && state.collection ? "compare" : "grid";   // compare needs a collection
+      const input = el("input", { type: "radio", name: "gallery-layout", value: v, checked: shown === v,
+        disabled: v === "compare" && !state.collection, onchange: () => { state.layout = v; draw(); } });
+      return el("label", { title: v === "compare" ? (state.collection ? "Prompts against models" : "Pick a collection first") : null }, input,
+        v === "grid" ? "Grid" : "Compare");
+    }));
+  const total = shown.length;
+  return [
+    el("label.field.gallery-search", {}, el("span.label", {}, "Search"), search),
+    facet("collection", "collection", "Collection", "All collections"),
+    facet("model", "model", "Model", "All models"),
+    facet("tool", "tool_name", "Tool", "All tools"),
+    facet("kind", "kind", "Kind", "All kinds"),
+    el("div.field.gallery-layout", {}, el("span.label", {}, "Layout"), layout),
+    el("div.field", {}, el("span.label", {}, "Checks"), el("div.checks", {}, el("label", {
+      title: "Reports and repaired copies from check tools such as the art check" },
+      el("input", { type: "checkbox", checked: state.checks, onchange: (e) => { state.checks = e.target.checked; draw(); } }),
+      "Show check outputs"))),
+    el("p.muted.small.gallery-count", {}, `${total} ${total === 1 ? "item" : "items"}`),
+  ];
+}
+
+const cost = (i) => [i.seconds != null ? `${Math.round(i.seconds)} s` : null, i.peak_gb ? `${i.peak_gb} GB` : null]
+  .filter(Boolean).join(", ");
+
+function tile(i, dialog, caption = true) {
+  const media = i.kind === "image"
+    ? el("button.gallery-thumb", { type: "button", onclick: () => zoom(i, dialog), "aria-label": `Open ${i.file}` },
+      el("img", { src: i.thumb, alt: i.prompt || i.file, loading: "lazy" }))
+    : i.kind === "audio" ? el("audio", { controls: true, preload: "none", src: i.url })
+    : el("video", { controls: true, preload: "metadata", src: i.url });
+  return el("figure.gallery-tile", {}, media, caption ? el("figcaption", {},
+    el("strong", {}, i.model), i.variant ? el("span", {}, i.variant) : null, el("span", { title: i.file }, i.label || i.file.split("/").pop()),
+    el("span.machine", {}, cost(i)),
+    i.kind !== "image" ? el("button.small", { type: "button", onclick: () => zoom(i, dialog) }, "Details") : null) : null);
+}
+
+function grid(items, dialog) {
+  return el("div.gallery-grid", {}, items.map((i) => tile(i, dialog)));
+}
+
+// A collection as a table: one row per label (the prompt it tried), one column
+// per model, models ordered by their median time.
+function compareTable(items, dialog) {
+  const median = (xs) => { const s = xs.filter((x) => x != null).sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
+  const models = [...new Set(items.map((i) => i.model))];
+  const time = Object.fromEntries(models.map((m) => [m, median(items.filter((i) => i.model === m).map((i) => i.seconds))]));
+  models.sort((a, b) => (time[a] ?? 1e9) - (time[b] ?? 1e9));
+  const labels = [...new Set(items.map((i) => i.label || "(no label)"))];
+  return el("div.scroll-x.panel.flush", {}, el("table.gallery-compare", {},
+    el("thead", {}, el("tr", {}, el("th", {}, "Prompt"), models.map((m) => el("th", { scope: "col" }, m,
+      el("span.machine", {}, time[m] != null ? `about ${Math.round(time[m])} s` : ""))))),
+    el("tbody", {}, labels.map((label) => el("tr", {}, el("th", { scope: "row" }, label),
+      models.map((m) => {
+        const cell = items.filter((i) => (i.label || "(no label)") === label && i.model === m);
+        return el("td", {}, cell.length ? cell.map((i) => tile(i, dialog, false)) : el("span.muted.small", {}, "not run"));
+      }))))));
+}
+
+// The full picture with how it was made.
+function zoom(i, dialog) {
+  const rerun = (tool, inputs) => {
+    sessionStorage.setItem("forge-rerun", JSON.stringify({ tool, inputs, collection: i.collection, label: i.label }));
+    dialog.close();
+    location.hash = `#tools/${tool}`;
+  };
+  // A new picture from this one: same prompt, a model that takes references.
+  const asReference = () => rerun("image-models", {
+    ...(i.tool === "image-models" ? i.inputs : { prompt: i.prompt || "" }),
+    model: i.tool === "image-models" && /Klein|Qwen/.test(i.model) ? i.inputs.model : "flux2-klein-4b",
+    reference: `job:${i.job}/${i.file}`,
+  });
+  const date = i.made ? new Date(i.made * 1000).toLocaleString() : "";
+  dialog.replaceChildren(el("div.gallery-zoom-inner", {},
+    el("div.gallery-zoom-media", {}, i.kind === "image" ? el("img", { src: i.url, alt: i.prompt || i.file })
+      : i.kind === "audio" ? el("audio", { controls: true, src: i.url }) : el("video", { controls: true, src: i.url })),
+    el("div.gallery-zoom-about.stack", {},
+      el("div.row", {}, el("h2.grow", {}, i.model, i.variant ? `, ${i.variant}` : ""), el("button.ghost", { type: "button", onclick: () => dialog.close() }, "Close")),
+      i.prompt ? el("p", {}, i.prompt) : null,
+      el("dl.gallery-facts", {},
+        el("dt", {}, "Tool"), el("dd", {}, i.tool_name),
+        i.seed != null ? [el("dt", {}, "Seed"), el("dd.num", {}, i.seed)] : null,
+        cost(i) ? [el("dt", {}, "Took"), el("dd.machine", {}, cost(i))] : null,
+        i.collection ? [el("dt", {}, "Collection"), el("dd", {}, i.collection, i.label ? `, ${i.label}` : "")] : null,
+        refs(i.inputs),
+        el("dt", {}, "Licence"), el("dd", {}, i.licence || "not recorded"),
+        el("dt", {}, "Made"), el("dd", {}, date, i.imported ? " (brought in from a script run)" : ""),
+        el("dt", {}, "Job"), el("dd", {}, el("code", {}, i.job))),
+      el("div.row", {},
+        el("button.primary", { type: "button", onclick: () => rerun(i.tool, i.inputs) }, "Run again"),
+        i.kind === "image" ? el("button", { type: "button", onclick: asReference }, "Use as reference") : null,
+        link(i.url, "Open the file")))));
+  dialog.showModal();
+}
+
+// Reference images a run was given (upload ids or job:<id>/<file>), shown small.
+function refs(inputs) {
+  const given = ["reference", "reference2", "structure", "image"].map((k) => inputs?.[k]).filter(Boolean);
+  if (!given.length) return null;
+  const src = (r) => (r.startsWith("job:") ? `/api/outputs/${r.slice(4)}` : `/api/uploads/${r}`);
+  return [el("dt", {}, given.length > 1 ? "References" : "Reference"),
+    el("dd.gallery-refs", {}, given.map((r) => el("a", { href: src(r), target: "_blank", rel: "noopener" },
+      el("img", { src: src(r), alt: "Reference image" }))))];
+}

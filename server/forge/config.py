@@ -33,6 +33,7 @@ DEFAULTS = {
     "runtimes": {
         "forge": str(ROOT / ".venv" / "bin" / "python"),
         "audio": os.path.expanduser("/Applications/MAMP/htdocs/rpgjs/tools/audio/.venv/bin/python"),
+        "mflux": os.path.expanduser("~/.local/share/forge/mflux-venv/bin/python"),   # image-models (has Pillow)
     },
     # Folders scanned for tools (each sub-folder with a tool.json).
     "tool_dirs": [str(ROOT / "tools")],

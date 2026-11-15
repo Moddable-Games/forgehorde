@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import audit, backends, bench, conversations, corpus, evals, events, history, jobs, keys, memory, overview, retrieve, reviews, search, tools, uploads
+from . import audit, backends, bench, gallery, conversations, corpus, evals, events, history, jobs, keys, memory, overview, retrieve, reviews, search, tools, uploads
 from .auth import Caller, caller, scoped
 from .config import CATALOG, DATA, VERSION
 
@@ -213,14 +213,29 @@ def tool_list(c: Caller = Depends(caller)):
 
 class ToolRun(BaseModel):
     inputs: dict = {}
+    collection: str | None = None   # gallery grouping, e.g. "Image trial 2026-11-14"
+    label: str | None = None        # this run's row in the collection, e.g. "title"
 
 
 @api.post("/tools/{tool_id}/run")
 def tool_run(tool_id: str, body: ToolRun, c: Caller = Depends(scoped("run-tools"))):
     try:
-        return tools.submit(tool_id, body.inputs, c.name)
+        return tools.submit(tool_id, body.inputs, c.name, body.collection, body.label)
     except ValueError as e:
         raise HTTPException(400, str(e))
+
+
+@api.get("/gallery")
+def gallery_list(c: Caller = Depends(scoped("read-outputs"))):
+    return gallery.listing()
+
+
+@api.get("/thumbs/{job_id}/{name:path}")
+def thumb_file(job_id: str, name: str, c: Caller = Depends(scoped("read-outputs"))):
+    path = gallery.thumb(job_id, name)
+    if not path:
+        raise HTTPException(404, "no such image")
+    return FileResponse(path, headers={"cache-control": "max-age=86400"})
 
 
 @api.get("/jobs")
@@ -236,12 +251,10 @@ def job_get(job_id: str, c: Caller = Depends(scoped("read-outputs"))):
     return job
 
 
-@api.get("/outputs/{job_id}/{name}")
+@api.get("/outputs/{job_id}/{name:path}")
 def output_file(job_id: str, name: str, c: Caller = Depends(scoped("read-outputs"))):
-    if not re.fullmatch(r"[0-9a-z-]+", job_id) or not re.fullmatch(r"[\w.-]+", name) or name.startswith("."):
-        raise HTTPException(400, "bad path")
-    path = jobs.OUTPUTS / job_id / name
-    if not path.is_file():
+    path = jobs.output_path(job_id, name)   # sub-folders allowed, each part checked
+    if not path:
         raise HTTPException(404, "no such file")
     return FileResponse(path)
 

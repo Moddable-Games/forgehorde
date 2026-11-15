@@ -94,10 +94,11 @@ async def list_tools() -> list[dict]:
 
 @server.tool()
 @_logged("run_tool", "run-tools")
-async def run_tool(tool_id: str, inputs_json: str = "{}") -> dict:
-    """Queue a tool job. inputs_json is a JSON object of the tool's inputs (see list_tools). Returns the job;
-    poll get_job until status is done or failed."""
-    return tools.submit(tool_id, json.loads(inputs_json), current.get().name)
+async def run_tool(tool_id: str, inputs_json: str = "{}", collection: str = "", label: str = "") -> dict:
+    """Queue a tool job. inputs_json is a JSON object of the tool's inputs (see list_tools). collection groups
+    runs on the Gallery page (a trial or a batch) and label names this run in it (for example the prompt's
+    short name). Returns the job; poll get_job until status is done or failed."""
+    return tools.submit(tool_id, json.loads(inputs_json), current.get().name, collection or None, label or None)
 
 
 @server.tool()

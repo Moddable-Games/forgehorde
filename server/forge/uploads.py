@@ -14,7 +14,7 @@ from .config import DATA
 UPLOADS = DATA / "uploads"
 MAX_BYTES = 25_000_000
 ID = re.compile(r"^[0-9a-f]{32}\.(png|jpg|webp|gif)$")
-JOB_FILE = re.compile(r"^job:([0-9]{8}-[0-9]{6}-[0-9a-f]{6})/([A-Za-z0-9._-]+)$")
+JOB_FILE = re.compile(r"^job:([0-9]{8}-[0-9]{6}-[0-9a-f]{6})/([A-Za-z0-9._/-]+)$")   # files may sit in sub-folders
 
 
 def _kind(data: bytes):
@@ -48,7 +48,8 @@ def resolve(ref: str) -> Path:
     if ID.match(ref):
         path = UPLOADS / ref
     elif m := JOB_FILE.match(ref):
-        path = OUTPUTS / m.group(1) / m.group(2)
+        from .jobs import output_path
+        path = output_path(m.group(1), m.group(2)) or OUTPUTS / "missing"
     else:
         raise ValueError("an image input takes an upload id (POST /api/uploads) or job:<job id>/<file>")
     if not path.is_file():

@@ -518,3 +518,52 @@ details.reasoning { margin-top: 4px; }
   .search-hit { grid-template-columns: 1fr; }
   .search-snippet { grid-column: 1; }
 }
+
+/* Gallery (js/gallery.js): filters in one panel, then a grid of tiles or a
+   collection laid out as prompts against models; pictures open in a dialog. */
+.gallery-bar { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; }
+.gallery-bar .field { flex: 0 1 190px; }
+.gallery-bar .gallery-search { flex: 1 1 200px; }
+.gallery-bar .field:nth-child(2) { flex-basis: 240px; }
+.gallery-bar .gallery-layout { flex: 0 0 auto; }
+.gallery-layout .checks { flex-wrap: nowrap; }
+.gallery-bar select { width: 100%; }
+.gallery-count { margin-left: auto; align-self: center; }
+.gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--gap); }
+.gallery-tile { margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.gallery-tile figcaption { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-s); min-width: 0; }
+.gallery-tile figcaption span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gallery-tile figcaption span.machine { color: var(--cool); }
+.gallery-tile audio, .gallery-tile video { width: 100%; }
+button.gallery-thumb { padding: 0; display: block; width: 100%; aspect-ratio: 1; background: var(--panel-2);
+  border: 1px solid var(--line); border-radius: var(--radius-s); overflow: hidden; cursor: zoom-in; }
+button.gallery-thumb:hover { border-color: var(--accent); }
+button.gallery-thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
+table.gallery-compare { border-collapse: collapse; font-size: var(--fs-s); }
+table.gallery-compare th { text-align: left; font-weight: 600; padding: 10px 12px; vertical-align: bottom;
+  border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.gallery-compare thead th .machine { display: block; font-weight: 400; font-size: var(--fs-xs); }
+table.gallery-compare tbody th { vertical-align: middle; color: var(--muted); position: sticky; left: 0; background: var(--panel); }
+table.gallery-compare td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; width: 200px; min-width: 180px; }
+table.gallery-compare tr:last-child td, table.gallery-compare tr:last-child th { border-bottom: 0; }
+dialog.gallery-zoom { width: min(1400px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 0;
+  background: var(--panel); color: var(--text); border: 1px solid var(--line-strong); border-radius: var(--radius); }
+dialog.gallery-zoom::backdrop { background: rgba(0, 0, 0, 0.7); }
+.gallery-zoom-inner { display: grid; grid-template-columns: minmax(0, 1fr) 340px; max-height: calc(100vh - 34px); }
+.gallery-zoom-media { background: var(--field); display: flex; align-items: center; justify-content: center; min-height: 0; padding: 12px; }
+.gallery-zoom-media img { max-width: 100%; max-height: calc(100vh - 60px); object-fit: contain; }
+.gallery-zoom-about { padding: 18px; overflow-y: auto; }
+.gallery-facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: var(--fs-s); }
+.gallery-facts dt { color: var(--muted); }
+.gallery-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.gallery-refs { display: flex; gap: 8px; flex-wrap: wrap; }
+.gallery-refs img { width: 96px; height: 96px; object-fit: contain; background: var(--panel-2); border-radius: var(--radius-s); display: block; }
+table.gallery-compare button.gallery-thumb { aspect-ratio: auto; }
+.tool-group { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.tool-group .hint { grid-column: 1 / -1; font-size: var(--fs-xs); color: var(--muted); }
+img.input-preview { max-width: 160px; max-height: 160px; object-fit: contain; background: var(--field);
+  border: 1px solid var(--line); border-radius: var(--radius-s); }
+@media (max-width: 800px) {
+  .gallery-zoom-inner { grid-template-columns: 1fr; }
+  .tool-group { grid-template-columns: 1fr; }
+}

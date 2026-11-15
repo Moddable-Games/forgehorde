@@ -46,6 +46,16 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 
 ## Changelog
 
+#### 2026-11-15
+- Gallery: every picture and sound the tools have made, filtered by collection, model, tool and words in the prompt; a collection laid out as prompts against models with each model's typical time; a picture opens with its prompt, seed, time, memory, licence and references, and can be run again or used as a reference for a new one
+- Tool runs take an optional gallery collection and label (form, REST, MCP)
+- Image models tool: FLUX.2 Klein 4B and 9B and Z-Image-Turbo (mflux on MLX) and Qwen-Image 2.1 (stable-diffusion.cpp on Metal), with reference images for Klein and Qwen-Image; every engine runs sandboxed with no network
+- The image trial's pictures brought in as jobs with the inputs that make them again (bin/gallery-import.py); trial record and research cards for mflux and stable-diffusion.cpp
+- A tool's page lists several sources as separate links
+- Qwen-Image 2.1 Turbo in the image models tool (8 steps, no guidance pass)
+- Files a tool writes in sub-folders (the art check's repaired sheets) open from the Jobs and Gallery pages and can feed another tool; the Gallery hides check outputs unless asked
+- Engines never outlive ForgeHorde: each tool run and the colibri server run as their own process group, stopped when ForgeHorde stops, and anything a hard kill leaves behind is stopped at the next start (noted in the log)
+
 #### 2026-11-13
 - Evals page: a tab per question set (rulebook questions, engine issues), replies shown one mode at a time, long reasoning folded under each answer, issue text folded, the run form folded away
 - Eval runs keep a backend's separate reasoning apart from the answer

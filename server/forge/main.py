@@ -13,7 +13,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import audit, bench, evals, events, jobs, mcp_server, tools  # noqa: F401  (bench, evals and tools register job kinds)
+from . import audit, bench, children, evals, events, jobs, mcp_server, tools  # noqa: F401  (bench, evals and tools register job kinds)
 from .auth import UI_COOKIE, UI_TOKEN, identify, is_local
 from .config import ROOT, SETTINGS, VERSION
 from .routes import api
@@ -38,11 +38,15 @@ mcp_guarded, mcp_inner = mcp_server.app()
 
 @contextlib.asynccontextmanager
 async def lifespan(app):
+    left = children.sweep()   # engines a hard-killed server left running
+    if left:
+        events.record("warn", "server", f"stopped {len(left)} engine process(es) left by the last run: {', '.join(left)}")
     workers = jobs.start()
     async with mcp_server.server.session_manager.run():
         yield
     for w in workers:
         w.cancel()
+    children.stop_all()
 
 
 web = FastAPI(title="ForgeHorde", version=VERSION, lifespan=lifespan, docs_url="/api/docs", redoc_url=None,

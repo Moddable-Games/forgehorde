@@ -30,6 +30,7 @@ A tool is a folder in `tools/` with a manifest and a script. ForgeHorde finds it
 - `image`: the form shows a file picker that uploads at once; agents upload with `POST /api/uploads` (or MCP `upload_image`) and pass the returned id, or pass `job:<job id>/<file>` to use another job's output. `run.py` receives the file's path. PNG, JPEG, WebP and GIF up to 25 MB, checked by their bytes.
 - `points`: clicks on an image input (`"image": "<input name>"`), as `[[x, y, 1], [x, y, 0]]` in the image's pixels: 1 = keep, 0 = leave out (shift-click in the form). `min` and `max` bound the count.
 - `help` on any input adds a line of guidance under it.
+- `"checker": true` marks a tool whose files are check reports or repaired copies of existing art (the art check): the Gallery hides them unless Show check outputs is ticked.
 - Inputs are checked against the manifest before a job is queued: unknown names, out-of-range numbers and values not in the choices are refused.
 - `licence` and `source` show on the tool's page. Fill them in from the source, not from memory.
 
@@ -48,7 +49,7 @@ print(json.dumps({"files": ["out.wav"], "text": "optional", "data": {"seconds": 
 
 It runs with `python -I` (isolated: no user site, no script folder on the path) and its working folder is the output folder. A non-zero exit fails the job with the last log lines. Files not in the output folder are dropped from the result.
 
-The UI shows audio files as players, images inline, and other files as links.
+The UI shows audio files as players, images inline, and other files as links. Pictures, sounds and videos also appear on the Gallery page, where Run again sends the job's inputs back to its tool. If `data` holds `images: [{"file", "seed", "seconds", "peak_gb"}]`, the gallery shows each file's own time and memory; `data.model` and `data.model_licence` name the model when one tool runs several.
 
 ## Checklist for a new tool
 

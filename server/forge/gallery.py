@@ -1,0 +1,86 @@
+"""The gallery: every picture, sound and video a tool job made, in one list.
+
+Each item is one output file of a finished tool job, with what made it (tool,
+model, prompt, seed), what it cost (seconds, memory peak) and where it belongs
+(the run's collection and label, when it was given one). The Gallery page
+filters and compares these; "Run again" sends the job's own inputs back to its
+tool, so anything in the gallery can be made again here.
+
+Thumbnails are JPEGs made with macOS `sips` on first request and kept in
+data/thumbs/<job>/<file>.jpg.
+"""
+import json
+import subprocess
+from pathlib import Path
+
+from . import tools
+from .config import DATA
+from .jobs import JOBS, output_path
+
+THUMBS = DATA / "thumbs"
+KINDS = {".png": "image", ".jpg": "image", ".jpeg": "image", ".webp": "image", ".gif": "image",
+         ".wav": "audio", ".mp3": "audio", ".flac": "audio", ".ogg": "audio",
+         ".mp4": "video", ".webm": "video", ".mov": "video"}
+SDXL_STYLES = {"pixel-lora": "pixel-art LoRA", "pixel-party": "Pixel Party model"}
+
+
+def _model(job, tool, data):
+    """A short model name for filters and comparison columns."""
+    inputs = job["params"]["inputs"]
+    if job["params"]["tool"] == "image-models" and data.get("model"):
+        return data["model"] + (" + reference" if data.get("references") else "")
+    if job["params"]["tool"] == "sdxl-image":
+        return "SDXL"   # its style is the item's variant, so a comparison keeps SDXL in one column
+    return tool["name"] if tool else job["params"]["tool"]
+
+
+def listing():
+    names = {t["id"]: t for t in tools.listing()}
+    items = []
+    for path in JOBS.glob("*.json"):
+        job = json.loads(path.read_text())
+        if job.get("kind") != "tool" or job.get("status") != "done":
+            continue
+        result = job.get("result") or {}
+        data = result.get("data") or {}
+        per_file = {i["file"]: i for i in data.get("images", []) if isinstance(i, dict) and "file" in i}
+        tool = names.get(job["params"]["tool"])
+        took = round(job["finished"] - job["started"], 1) if job.get("finished") and job.get("started") else None
+        for name in result.get("files", []):
+            kind = KINDS.get(Path(name).suffix.lower())
+            if not kind or not output_path(job["id"], name):
+                continue
+            own = per_file.get(name, {})
+            items.append({
+                "job": job["id"], "file": name, "kind": kind, "url": f"/api/outputs/{job['id']}/{name}",
+                "thumb": f"/api/thumbs/{job['id']}/{name}" if kind == "image" else None,
+                "tool": job["params"]["tool"], "tool_name": tool["name"] if tool else job["params"]["tool"],
+                "checker": bool((tool or {}).get("checker")),   # check reports and repaired copies
+                "model": _model(job, tool, data),
+                "variant": SDXL_STYLES.get(job["params"]["inputs"].get("style")) if job["params"]["tool"] == "sdxl-image" else None,
+                "licence": data.get("model_licence") or (tool or {}).get("licence"),
+                "prompt": job["params"]["inputs"].get("prompt") or job["params"]["inputs"].get("text"),
+                "seed": own.get("seed", job["params"]["inputs"].get("seed")),
+                "seconds": own.get("seconds", took),
+                "peak_gb": own.get("peak_gb") or (job.get("memory") or {}).get("peak_used_gb"),
+                "collection": job["params"].get("collection"), "label": job["params"].get("label"),
+                "inputs": job["params"]["inputs"], "who": job.get("who"), "made": job.get("finished"),
+                "imported": job.get("imported"),
+            })
+    items.sort(key=lambda i: (i["made"] or 0, i["file"]), reverse=True)
+    return items
+
+
+def thumb(job_id, name):
+    """A 480 px JPEG of an output image, made once."""
+    src = output_path(job_id, name)
+    if not src or KINDS.get(src.suffix.lower()) != "image":
+        return None
+    out = THUMBS / job_id / f"{name}.jpg"
+    if not out.exists() or out.stat().st_mtime < src.stat().st_mtime:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        done = subprocess.run(["sips", "-Z", "480", "-s", "format", "jpeg", "-s", "formatOptions", "82",
+                               str(src), "--out", str(out)], capture_output=True)
+        if done.returncode != 0 or not out.exists():
+            return src   # sips could not read it (an odd GIF): serve the original
+    return out

@@ -16,10 +16,12 @@ data/outputs/<id>/.
 import asyncio
 import json
 import os
+import re
 import subprocess
 import time
 import traceback
 import uuid
+from pathlib import Path
 
 from . import events, memory
 from .config import DATA
@@ -58,6 +60,21 @@ def register(kind, runner):
 
 def _write(job):
     (JOBS / f"{job['id']}.json").write_text(json.dumps(job, indent=1))
+
+
+SAFE_PART = re.compile(r"[\w.-]+")
+
+
+def output_path(job_id, name):
+    """A job's output file by its name in result.files, which may sit in sub-folders
+    (the art check writes fixed/BUILDINGS/<file>.png). Each part of the path must be a
+    plain name (no "..", no hidden files) and the file must exist; else None."""
+    parts = str(name).split("/")
+    if not re.fullmatch(r"[0-9a-z-]+", str(job_id)) or not all(
+            SAFE_PART.fullmatch(p) and not p.startswith(".") for p in parts):
+        return None
+    path = OUTPUTS / job_id / Path(*parts)
+    return path if path.is_file() else None
 
 
 def get(job_id):

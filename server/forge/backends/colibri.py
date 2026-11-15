@@ -25,6 +25,7 @@ from pathlib import Path
 
 import httpx
 
+from .. import children
 from ..config import DATA, SETTINGS
 
 NAME = "colibri"
@@ -71,6 +72,8 @@ def _stop():
             os.killpg(proc.pid, signal.SIGTERM)
         except ProcessLookupError:
             pass
+    if proc:
+        children.untrack(proc.pid)
     if _server["log"]:
         _server["log"].close()
     _server.update(name=None, proc=None, port=None, timer=None, log=None)
@@ -113,6 +116,7 @@ async def _ensure(name):
             "--host", "127.0.0.1", "--port", str(port), "--model-id", name,
             "--ram", str(SETTINGS.get("colibri_ram_gb", 8)),
             stdout=log, stderr=asyncio.subprocess.STDOUT, start_new_session=True)
+        children.track(proc.pid, f"colibri server {name}")   # swept at the next start if ForgeHorde is killed
         _server.update(name=name, proc=proc, port=port, log=log)
         deadline = time.time() + STARTUP_S
         async with httpx.AsyncClient(timeout=2) as client:

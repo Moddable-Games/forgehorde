@@ -46,10 +46,12 @@ No key: 401. Missing scope: 403 with the scope named. Every call, allowed or not
 | `GET /api/tools` | any | tool manifests (inputs, choices, outputs, licence) |
 | `POST /api/uploads` | run-tools | the image's bytes as the body (PNG, JPEG, WebP, GIF, up to 25 MB) -> `{id}` for an image input |
 | `GET /api/uploads/{id}` | read-outputs | an uploaded image |
-| `POST /api/tools/{id}/run` | run-tools | `{inputs: {...}}` -> the queued job; image inputs take an upload id or `job:<job id>/<file>` |
+| `POST /api/tools/{id}/run` | run-tools | `{inputs: {...}, collection?, label?}` -> the queued job; image inputs take an upload id or `job:<job id>/<file>`; `collection` (a trial, a batch) and `label` (this run's place in it) group runs on the Gallery page |
 | `GET /api/jobs` | read-outputs | latest jobs |
 | `GET /api/jobs/{id}` | read-outputs | status (`queued`, `running`, `done`, `failed`), log, result, `memory` (peaks while it ran) |
 | `GET /api/outputs/{job}/{file}` | read-outputs | a job's file |
+| `GET /api/gallery` | read-outputs | every picture, sound and video from finished tool jobs: file, tool, model, prompt, seed, seconds, memory peak, licence, collection, label and the inputs that make it again |
+| `GET /api/thumbs/{job}/{file}` | read-outputs | a 480 px JPEG of an output picture (made once, kept in `data/thumbs`) |
 | `DELETE /api/jobs/{id}` | run-tools | delete a finished job and its files |
 | `GET /api/bench/tasks` | any | coding tasks with prompts and tests |
 | `POST /api/bench/run` | run-tools | `{task, models: [...], run_tests: true, think: false}` -> job; `task: "all"` runs every task and the job's result is a scoreboard |
