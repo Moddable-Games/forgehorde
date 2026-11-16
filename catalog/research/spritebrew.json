@@ -1,0 +1,16 @@
+{
+ "id": "spritebrew",
+ "name": "SpriteBrew",
+ "url": "https://github.com/GAlbanese09/spritebrew",
+ "area": "sprite animation",
+ "licence": "AGPL-3.0 (GitHub API)",
+ "status": "parked",
+ "what": "Hosted web app (Next.js, PixiJS, Cloudflare): text to sprite in 21 styles and 'Animate my character' (walk, idle, attack, jump, crouch) through the paid Retro Diffusion API; free tools: upload and slice (grid or contour detection), auto-prep (crop, background removal, pixel-perfect resize to 64 x 64), PixiJS preview where arrow keys walk the character in four directions, a small pixel editor (pencil, eraser, picker, palette, 50 undos, onion skin), export to TexturePacker JSON, Aseprite JSON, GameMaker strips, RPG Maker MV/MZ 3 x 4, Godot SpriteFrames .tres and a frames ZIP.",
+ "fit": 2,
+ "fit_why": "Nothing local to learn about generation (its AI is a paid cloud API). Useful as a feature list for our Sprite sheet tool: the engine export formats and a walk-around preview.",
+ "effort": 1,
+ "effort_why": "Ideas only (AGPL-3.0: no code copied).",
+ "needs": "Nothing.",
+ "next": "Add engine exports to the Sprite sheet manifest (RPG Maker 3 x 4 matches RPGJS-style 4-direction sheets; Aseprite JSON, Godot SpriteFrames) and a preview page where arrow keys walk the character.",
+ "checked": "2026-11-16: licence from the GitHub API, README and source layout read"
+}

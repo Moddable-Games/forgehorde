@@ -55,7 +55,7 @@ def validate(tool, inputs):
     clean = {}
     for name, spec in tool.get("inputs", {}).items():
         value = inputs.get(name, spec.get("default"))
-        if value == "" and spec["type"] in ("image", "audio", "number"):
+        if value == "" and spec["type"] in ("image", "audio", "video", "number"):
             value = None   # an optional field left empty
         if value is None:
             if spec.get("required"):
@@ -65,7 +65,7 @@ def validate(tool, inputs):
             value = float(value)
             if "min" in spec and value < spec["min"] or "max" in spec and value > spec["max"]:
                 raise ValueError(f"{name} must be between {spec.get('min')} and {spec.get('max')}")
-        elif spec["type"] in ("image", "audio"):
+        elif spec["type"] in ("image", "audio", "video"):
             uploads.resolve(value, spec["type"])   # raises if missing or the wrong kind of file
             value = str(value)
         elif spec["type"] == "points":
@@ -148,7 +148,7 @@ async def _run(job, outdir):
 async def _follow(proc, job, tool, outdir):
     inputs = dict(job["params"]["inputs"])
     for name, spec in tool.get("inputs", {}).items():   # image inputs reach run.py as paths
-        if spec["type"] in ("image", "audio") and name in inputs:
+        if spec["type"] in ("image", "audio", "video") and name in inputs:
             inputs[name] = str(uploads.resolve(inputs[name], spec["type"]))
     proc.stdin.write(json.dumps({"inputs": inputs, "outdir": str(outdir)}).encode())
     proc.stdin.close()

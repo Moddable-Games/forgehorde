@@ -28,8 +28,15 @@ def foreground(rgba, tolerance=70):
     if key is None:
         mask = rgba[..., 3] > 127
     else:
-        dist = np.sqrt(((rgba[..., :3].astype(np.int16) - key) ** 2).sum(-1))
+        rgb = rgba[..., :3].astype(np.float32)
+        dist = np.sqrt(((rgb - key) ** 2).sum(-1))
         mask = dist > tolerance
+        # A cast shadow is the key's own hue, only darker (the pink blob under a figure
+        # standing on magenta, Wan clips 2026-11-16): same colour direction, less light.
+        unit = key / max(np.linalg.norm(key), 1)
+        norm = np.linalg.norm(rgb, axis=-1)
+        same_hue = (rgb @ unit) / np.maximum(norm, 1) > 0.985
+        mask &= ~(same_hue & (norm < np.linalg.norm(key)) & (norm > 0.25 * np.linalg.norm(key)))
         # The rim between figure and key is a blend of both: drop rim pixels still close to the key.
         rim = mask & ~ndimage.binary_erosion(mask)
         mask &= ~(rim & (dist < tolerance * 1.6))

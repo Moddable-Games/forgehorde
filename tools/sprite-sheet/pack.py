@@ -34,14 +34,18 @@ def split_board(rgba, mask):
                 + max(0, slices[b][1].start - xs.stop, xs.start - slices[b][1].stop) for b in big]
         if min(gaps) <= reach:
             owner[i] = big[int(np.argmin(gaps))]
+    narrowest = min(slices[b][1].stop - slices[b][1].start for b in big)
     boxes = []
     for b in big:
         part = np.isin(labels, [i + 1 for i, o in owner.items() if o == b])
         ys, xs = np.nonzero(part)
         y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
-        frame = rgba[y0:y1, x0:x1].copy()
-        frame[..., 3] = np.where(part[y0:y1, x0:x1], 255, 0)
-        boxes.append((y0, y1, x0, frame))
+        for c0, c1 in split_wide(part[y0:y1, x0:x1], narrowest):
+            piece = part[y0:y1, x0 + c0:x0 + c1]
+            rows = np.flatnonzero(piece.any(1))
+            frame = rgba[y0 + rows[0]:y0 + rows[-1] + 1, x0 + c0:x0 + c1].copy()
+            frame[..., 3] = np.where(piece[rows[0]:rows[-1] + 1], 255, 0)
+            boxes.append((y0 + rows[0], y0 + rows[-1] + 1, x0 + c0, frame))
     tall = np.median([b[1] - b[0] for b in boxes])
     rows = []
     for b in sorted(boxes, key=lambda b: (b[0] + b[1]) / 2):
@@ -51,6 +55,26 @@ def split_board(rgba, mask):
         else:
             rows.append([mid, [b]])
     return [b[3] for _, row in rows for b in sorted(row, key=lambda b: b[2])]
+
+
+def split_wide(part, single):
+    """Column ranges of the figures in one connected piece. Figures drawn touching (cloaks
+    overlapping in a walk cycle, 2026-11-16) join into one piece. `single` is the width of
+    the narrowest piece on the board: a piece at least 1.6 times that and wider than 0.75 of
+    its own height is cut into round(width / single) figures, each cut at the thinnest
+    column near where an even split falls. (A front view beside side views is about 1.5
+    times as wide and stays whole.)"""
+    h, w = part.shape
+    k = round(w / single) if w >= 1.6 * single and w / h > 0.75 else 1
+    if k <= 1:
+        return [(0, w)]
+    columns = part.sum(0)
+    cuts = [0]
+    for j in range(1, k):
+        lo, hi = int(w * (j - 0.3) / k), int(w * (j + 0.3) / k)
+        cuts.append(lo + int(np.argmin(columns[lo:hi])))
+    cuts.append(w)
+    return list(zip(cuts[:-1], cuts[1:]))
 
 
 def align(frames, margin=2):

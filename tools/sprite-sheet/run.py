@@ -8,6 +8,8 @@ Two ways in, one way out:
   board    a picture holding several frames (from a model, another tool or by
            hand): split into frames in reading order, one shared palette and
            pixel size, aligned on the feet, one row.
+  video    a clip (MP4 or WebM, e.g. from Video models): frames taken evenly
+           across it, each cut from its own background, then as a board.
 Out: sheet.png at true size, preview.gif and one GIF per action (enlarged by a
 whole number on a dark ground), manifest.json (cell, pivot, rows, fps, palette)
 and sprite.png (the cleaned single sprite or first frame).
@@ -46,23 +48,45 @@ def scale_factor(pieces, height):
     return tallest / FALLBACK_HEIGHT, f"no clear pixel grid, {FALLBACK_HEIGHT} px tall"
 
 
+def video_frames(path, count):
+    """count frames spread evenly across the clip (first and last included), as RGBA."""
+    import imageio_ffmpeg
+    reader = imageio_ffmpeg.read_frames(str(path))
+    meta = next(reader)
+    w, h = meta["size"]
+    frames = [np.frombuffer(f, np.uint8).reshape(h, w, 3) for f in reader]
+    picks = np.linspace(0, len(frames) - 1, min(count, len(frames))).round().astype(int)
+    return [np.dstack([frames[i], np.full((h, w), 255, np.uint8)]) for i in picks]
+
+
 def main():
     job = json.loads(sys.stdin.read())
     inputs, outdir = job["inputs"], Path(job["outdir"])
     started = time.time()
-    rgba = np.array(Image.open(inputs["image"]).convert("RGBA"))
     mode = inputs.get("mode", "animate")
-    height, colours = int(inputs.get("height", 0)), int(inputs.get("colours", 32))
-    mask = sprite.foreground(rgba, int(inputs.get("tolerance", 70)))
-    pieces = pack.split_board(rgba, mask) if mode == "board" else [sprite.crop(rgba, mask)]
-    say(f"{mode}: {len(pieces)} figure(s) cut from a {rgba.shape[1]} x {rgba.shape[0]} picture")
+    height, colours, tol = int(inputs.get("height", 0)), int(inputs.get("colours", 32)), int(inputs.get("tolerance", 70))
+    if mode == "video":
+        if not inputs.get("video"):
+            raise SystemExit("video mode needs a video")
+        stills = video_frames(inputs["video"], int(inputs.get("frames", 8)))
+        pieces = [sprite.crop(f, sprite.foreground(f, tol)) for f in stills]
+        source = inputs["video"]
+        say(f"video: {len(pieces)} frames taken from {stills[0].shape[1]} x {stills[0].shape[0]}")
+    else:
+        if not inputs.get("image"):
+            raise SystemExit(f"{mode} mode needs a picture")
+        rgba = np.array(Image.open(inputs["image"]).convert("RGBA"))
+        mask = sprite.foreground(rgba, tol)
+        pieces = pack.split_board(rgba, mask) if mode == "board" else [sprite.crop(rgba, mask)]
+        source = inputs["image"]
+        say(f"{mode}: {len(pieces)} figure(s) cut from a {rgba.shape[1]} x {rgba.shape[0]} picture")
     factor, why = scale_factor(pieces, height)
     palette = sprite.make_palette(pieces, colours)
     small = [sprite.pixelate(p, factor, palette) for p in pieces]
     say(f"shrunk by {factor:.2f} ({why}) to {small[0].shape[1]} x {small[0].shape[0]}, {len(palette)} colours")
     Image.fromarray(small[0]).save(outdir / "sprite.png")
 
-    if mode == "board":
+    if mode in ("board", "video"):
         actions = {"frames": pack.align(small)}
         fps = {"frames": int(inputs.get("fps", 8))}
     else:
@@ -72,13 +96,13 @@ def main():
             raise SystemExit(f"unknown action(s) {', '.join(unknown)}; choose from {', '.join(animate.ACTIONS)}")
         actions = animate.baseline(small[0], wanted)
         fps = {a: animate.ACTIONS[a][1] for a in wanted}
-    extra = {"source": Path(inputs["image"]).name, "mode": mode, "scale": round(factor, 3), "scale_from": why}
+    extra = {"source": Path(source).name, "mode": mode, "scale": round(factor, 3), "scale_from": why}
     files, zoom = pack.write(outdir, actions, fps, palette, extra)
     cell = next(iter(actions.values()))[0].shape
     took = round(time.time() - started, 1)
     say(f"sheet: {len(actions)} row(s) of {cell[1]} x {cell[0]} cells, previews at {zoom}x, {took} s")
     print(json.dumps({"files": files + ["sprite.png"], "data": {
-        "model": "Sprite sheet (baseline, no model)" if mode == "animate" else "Sprite sheet (board)",
+        "model": {"animate": "Sprite sheet (baseline, no model)", "board": "Sprite sheet (board)", "video": "Sprite sheet (video)"}[mode],
         "cell": {"width": cell[1], "height": cell[0]}, "colours": len(palette), "scale": round(factor, 3),
         "scale_from": why, "actions": {a: len(f) for a, f in actions.items()}, "seconds": took}}))
 

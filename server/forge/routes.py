@@ -215,7 +215,8 @@ async def upload(request: Request, c: Caller = Depends(scoped("run-tools"))):
 @api.get("/uploads/{uid}")
 def upload_get(uid: str, c: Caller = Depends(scoped("read-outputs"))):
     try:
-        return FileResponse(uploads.resolve(uid, "audio" if uid.rsplit(".", 1)[-1] in uploads.SOUNDS else "image"))
+        ext = uid.rsplit(".", 1)[-1]
+        return FileResponse(uploads.resolve(uid, next((f for f, kinds in uploads.FAMILIES.items() if ext in kinds), "image")))
     except ValueError as e:
         raise HTTPException(404, str(e))
 

@@ -1,0 +1,30 @@
+# Animated character sprite sheets: sources compared
+
+2026-11-16. Every result is on the Gallery page, collection "Sprite animation trial". Two characters drawn earlier by FLUX.2 Klein 4B: the hooded knight (the hero, drawn with the Studio hero as reference) and a street medic. Every source is packed by the Sprite sheet tool so they compare in one format: the art's own pixel size, one 32-colour palette, feet on one line, sheet + GIFs + manifest.
+
+## Sources
+
+| Source | What it gave | Time | Verdict |
+|---|---|---|---|
+| Baseline (Sprite sheet tool, no model) | Front view only: idle breathing, walk, hop, hurt, 8 frames each, from the character's own pixels | under 1 s | Reads clearly for hop and hurt; idle and walk are stiff. The hero's long robe shows a step at the hip in the walk (the body is cut from the legs) |
+| Klein 4B, single view with the character as reference | "Side view" and "back view" asked separately | about 2 min each | Fails: the hero came back facing the viewer both times; the medic's side view came back as a three-quarter view, its back view as the front. With one figure the reference wins over the prompt |
+| Klein 4B, turnaround board (4 views in a row) | Front, left, back, right | about 2 min | Works for both: consistent costume, colours and size across the four views |
+| Klein 4B, walk-cycle board (asked 6 frames) | 5 frames each | about 2 min | Hero: a real cycle, legs and cloak change through the frames. Medic: five near-identical mid-stride poses, not a cycle |
+| Klein 4B, attack board (hero, 4 frames) | Wind-up, energy punch, guard, recover | about 2 min | Reads as a sequence; the energy colours the second frame |
+| Puppet walk (Neon Knights `puppet-walk.py`) on the Klein turnaround | 8-frame walk in all four directions | seconds | Side views swing the legs, but where the art already shows two legs the copy adds a third boot; front and back as the baseline |
+| Wan 2.2 TI2V 5B, a side view as start picture | 33 frames, 512 x 512, cut to 12 by the Sprite sheet tool's video mode | 9 min, 7.4 GB each | Medic: a real walk, the legs step through the clip (mean change 5.6 levels a frame round the legs), but it half-turns to the viewer in the early frames. Hero: almost still (1.5 levels a frame): Wan held the long-robed figure in place |
+
+## What the tools learned
+
+- **Boards, not singles.** Klein holds a character across several figures on one canvas far better than it follows "side view" for one figure. Ask for every view or every frame in one picture, then split it.
+- **Board splitting** (`pack.split_board`): figures that touch (overlapping cloaks in the hero's walk) join into one piece. A piece at least 1.6 times as wide as the board's narrowest figure, and wider than 0.75 of its own height, is cut at its thinnest columns. A front view beside side views (about 1.5 times as wide) stays whole.
+- **Palette**: k-means over distinct colours weighted by the square root of their area. Median cut by pixel count gave the medic's white coat most of the colours and lost the teal visor and blue jeans.
+- **Shadows**: a figure on magenta often gets a darker-magenta shadow; pixels with the key's hue but less light are now background.
+- **Video in**: tools take MP4 or WebM inputs; the Sprite sheet tool's video mode takes evenly spaced frames and packs them like a board.
+- **Pixel size**: found from the art itself (edge autocorrelation): 5.5 source px for the medic picture, 3.5 for the hero, 3.0 on the Klein boards.
+
+## Still to try
+
+- Klein walk boards with the phases drawn as named poses (contact, passing...) or with a stick-figure pose board as the second reference.
+- Layered walks (SAM-cut legs) on the turnaround side views, which avoid the puppet's extra leg.
+- Exports for engines (RPG Maker MV/MZ 3 x 4, Aseprite JSON, Godot SpriteFrames), from the SpriteBrew card.
