@@ -1,0 +1,14 @@
+#!/bin/sh
+# Download Pixelorama's web build (MIT, Orama Interactive) for the Studio section's
+# pixel editor: the files at the root of its gh-pages branch, pinned to that branch's
+# current commit (written to SOURCE.txt beside them). About 47 MB.
+set -e
+DEST="${1:-$HOME/.local/share/forge/pixelorama/web}"
+mkdir -p "$DEST"
+SHA=$(curl -s https://api.github.com/repos/Orama-Interactive/Pixelorama/branches/gh-pages | python3 -c "import json,sys; print(json.load(sys.stdin)['commit']['sha'])")
+FILES=$(curl -s "https://api.github.com/repos/Orama-Interactive/Pixelorama/contents/?ref=$SHA" | python3 -c "import json,sys; print(' '.join(f['name'] for f in json.load(sys.stdin) if f['type']=='file' and f['name'].startswith('index')))")
+for f in $FILES; do
+  curl -sfL -o "$DEST/$f" "https://raw.githubusercontent.com/Orama-Interactive/Pixelorama/$SHA/$f"
+done
+echo "gh-pages $SHA" > "$DEST/../SOURCE.txt"
+echo "Pixelorama web build $SHA in $DEST"

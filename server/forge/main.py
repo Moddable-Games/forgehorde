@@ -8,6 +8,7 @@ worker. Every /api and /mcp call goes to the audit log.
 """
 import contextlib
 import time
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
@@ -91,6 +92,12 @@ def index(request: Request):
 for folder in ("css", "js", "img", "fonts"):
     if (ROOT / folder).exists():
         web.mount(f"/{folder}", StaticFiles(directory=ROOT / folder), name=folder)
+
+
+_pixelorama = Path(SETTINGS["pixelorama_dir"]).expanduser()
+if (_pixelorama / "index.html").exists():
+    # Studio: the pixel editor, plain static files (the build has threads off, so no isolation headers)
+    web.mount("/studio/pixelorama", StaticFiles(directory=_pixelorama, html=True), name="pixelorama")
 
 
 if (ROOT / "docs" / "trials").exists():

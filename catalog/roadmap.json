@@ -348,6 +348,10 @@
     {
      "text": "Parallax layers filled by Klein (trial 2026-11-16, docs/trials/parallax-layers.md): for each depth band from the front, paint it magenta on the picture behind and ask Klein to fill it; clean plate and far city worked on the rooftop title, full frame, no shift. Next: a 'layers by fill' option in the parallax tool",
      "status": "next"
+    },
+    {
+     "text": "Studio section in the top nav; first tab Pixel editor: Pixelorama's web build served locally (bin/get-pixelorama). Next: send a Gallery picture straight into it and save back to the Gallery",
+     "status": "done"
     }
    ]
   }
