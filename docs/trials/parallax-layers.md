@@ -26,4 +26,8 @@ Against the tool as it is (Telea for every hidden part, job 20261116-142539-ef61
 
 **Method:** Klein fills for what solid near things hide (figure, foreground), BiRefNet for the figure's edge, Telea for thin strips of haze or sky.
 
+## Clean plate in the parallax tool (2026-11-16)
+
+The tool's own video still had a pink smudge with the hood's outline where the knight stood: Telea paints hidden parts from nearby colours, and the knight's fringe (at an in-between depth) sat in the far layers. Taking the plate's pixels only where it differs from the picture left a faint outline (the fringe was still in the far layers). Mark's suggestion fixed it: **the depth of the scene without the character**. The tool now takes an optional clean plate; the background layers are cut from the plate's own depth and pixels, and the figure (where the picture differs from the plate) is a layer of its own, moving with the plate's depth just under its feet. Job 20261116-145625-46b3cd: no smudge, no outline, legs and reflection kept, 20 s.
+
 **Next:** a "Layers by fill" option in the parallax tool: depth bands as now, then a Klein fill for each band's hidden area (heavy, about 2 minutes per layer), so the far layers are whole.

@@ -48,13 +48,29 @@ def main():
     w, h = src.size
     reach = max(4, round(w * float(inputs.get("strength", 3)) / 100))   # px the nearest layer moves
     rgba = np.array(src)
+    plate = None
+    if inputs.get("plate"):
+        pl = Image.open(inputs["plate"]).convert("RGB")
+        if pl.size != Image.open(inputs["image"]).size:
+            raise SystemExit("the clean plate must be the same size as the picture (the picture with something removed)")
+        plate = np.array(pl.resize((w, h), Image.LANCZOS) if pl.size != (w, h) else pl)
     d, model, licence, device = depth.estimate(src, "small")
     d = depth.sharpen(d.astype(np.float32))
-    bands = depth.bands(d, rgba[..., 3], count)
-    say(f"{model}: depth in {time.time() - started:.1f} s; {count} layers, move {reach} px")
-
     t0 = time.time()
-    layers = scene.build(rgba, bands, reach)
+    if plate is None:
+        say(f"{model}: depth in {time.time() - started:.1f} s; {count} layers, move {reach} px")
+        layers = scene.build(rgba, depth.bands(d, rgba[..., 3], count), reach)
+    else:
+        # With a clean plate (2026-11-16, Mark): the background layers are cut from the plate's
+        # own depth and pixels, so the figure is in none of them (cut from the picture, the
+        # knight's fringe sat in the far layers and Telea smeared it into a pink smudge with
+        # the hood's outline); the figure is one layer of its own on top.
+        plate_rgba = np.dstack([plate, rgba[..., 3]])
+        dp = depth.sharpen(depth.estimate(Image.fromarray(plate_rgba), "small")[0].astype(np.float32))
+        say(f"{model}: depth of the picture and of the clean plate in {time.time() - started:.1f} s; "
+            f"{count - 1} background layers from the plate and the figure, move {reach} px")
+        layers = scene.build(plate_rgba, depth.bands(dp, plate_rgba[..., 3], max(2, count - 1)), reach)
+        layers = scene.with_figure(layers, rgba[..., :3], scene.figure_cut(rgba[..., :3], plate), dp)
     say(f"layers filled in {time.time() - t0:.1f} s ({', '.join(str(l['filled']) for l in layers)} px painted)")
     near, far = layers[0]["nearness"], layers[-1]["nearness"]
     for layer in layers:
@@ -95,7 +111,7 @@ def main():
     took = round(time.time() - started, 1)
     say(f"done in {took} s")
     print(json.dumps({"files": files, "data": {
-        "model": model, "model_licence": licence, "motion": move, "method": method, "layers": count,
+        "model": model, "model_licence": licence, "plate": plate is not None, "motion": move, "method": method, "layers": count,
         "width": w, "height": h, "move_px": reach, "seconds_of_video": seconds, "fps": FPS, "seconds": took,
         "factors": [l["factor"] for l in layers]}}))
 

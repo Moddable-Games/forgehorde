@@ -20,7 +20,11 @@ def estimate(src, model="small"):
     from transformers import AutoImageProcessor, AutoModelForDepthEstimation
     repo, name, licence = MODELS[model]
     device = "mps" if torch.backends.mps.is_available() else "cpu"
-    processor = AutoImageProcessor.from_pretrained(repo)
+    try:
+        processor = AutoImageProcessor.from_pretrained(repo)
+    except OSError:
+        raise SystemExit(f"{name} is not downloaded yet (tools run offline). Fetch it once: "
+                         f'POST /api/models/download {{"repo": "{repo}"}}, then run again.')
     net = AutoModelForDepthEstimation.from_pretrained(repo).to(device).eval()
     rgb = Image.new("RGB", src.size, (128, 128, 128))
     rgb.paste(src, mask=src.split()[3])

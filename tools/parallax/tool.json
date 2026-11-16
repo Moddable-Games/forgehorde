@@ -2,7 +2,7 @@
  "id": "parallax",
  "name": "Parallax",
  "model_name": "Depth Anything V2 Small",
- "summary": "One picture into a moving depth scene: cut into layers by depth, with what each layer hides painted in, then a looping camera move as an MP4 and a web page that follows the pointer or a phone's tilt. Compare the layered move with a per-pixel depth warp. Light: depth in seconds, about a minute of rendering.",
+ "summary": "One picture into a moving depth scene: cut into layers by depth, with what each layer hides painted in, then a looping camera move as an MP4 and a web page that follows the pointer or a phone's tilt. Give it a clean plate (the same picture without the main figure) and the background layers are cut from that instead: no smudge where the figure stood. Compare the layered move with a per-pixel depth warp. Light: depth in seconds, about a minute of rendering.",
  "category": "video",
  "runtime": "audio",
  "entry": "run.py",
@@ -12,6 +12,12 @@
    "type": "image",
    "label": "Picture",
    "required": true
+  },
+  "plate": {
+   "type": "image",
+   "label": "Clean plate (optional)",
+   "required": false,
+   "help": "The same picture with the main figure removed (for example ask Klein to remove the person). The background layers are then cut from the plate's own depth, so no smudge or outline of the figure is left, and the figure becomes a layer of its own that moves with the ground at its feet."
   },
   "motion": {
    "type": "choice",

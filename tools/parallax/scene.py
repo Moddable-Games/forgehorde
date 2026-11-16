@@ -33,6 +33,39 @@ def _solid(mask, min_area):
     return keep[labels]
 
 
+def figure_cut(rgb, plate, threshold=60):
+    """The removed thing: where the picture differs from its clean plate (the same picture
+    with the figure taken out, e.g. by Klein), closed, holes filled, the largest part only.
+    Small differences elsewhere (the model redrawing rain or lights) are left out.
+    Returns a float alpha 0..1 with a soft 1 px edge."""
+    from scipy import ndimage
+    diff = np.abs(rgb.astype(np.int16) - plate.astype(np.int16)).sum(-1) > threshold
+    diff = ndimage.binary_closing(diff, np.ones((5, 5), bool), iterations=2)
+    labels, n = ndimage.label(diff)
+    if not n:
+        raise SystemExit("the clean plate is the same as the picture: nothing was removed")
+    sizes = ndimage.sum(diff, labels, range(1, n + 1))
+    mask = ndimage.binary_fill_holes(labels == int(np.argmax(sizes)) + 1)
+    return cv2.GaussianBlur(mask.astype(np.float32), (3, 3), 0.7)
+
+
+def with_figure(layers, rgb, alpha, plate_depth):
+    """The figure as a layer of its own among layers built from the plate: it moves with the
+    ground under its feet (the plate's depth along its lowest rows), so anything nearer than
+    its feet still passes in front of it."""
+    solid = alpha > 0.5
+    rows = np.flatnonzero(solid.any(1))
+    feet = solid.copy()
+    feet[: max(rows[0], rows[-1] - max(2, (rows[-1] - rows[0]) // 30))] = False
+    below = np.zeros_like(solid)
+    below[rows[-1] + 1: rows[-1] + 6] = feet[rows[-1]][None]   # the ground just under the feet
+    nearness = float(np.median(plate_depth[below])) if below.any() else float(np.median(plate_depth[feet]))
+    layer = {"rgba": np.dstack([rgb, (alpha * 255).round().astype(np.uint8)]), "nearness": nearness,
+             "filled": 0, "figure": True}
+    at = next((k for k, l in enumerate(layers) if l["nearness"] <= nearness), len(layers))
+    return layers[:at] + [layer] + layers[at:]
+
+
 def build(rgba, bands, reach):
     """bands: [(mask, nearness)] nearest first (depth.bands). reach: largest move in px.
     Returns [{"rgba", "nearness", "filled"}] nearest first."""
