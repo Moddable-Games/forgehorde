@@ -4,23 +4,39 @@
   {
    "id": "neon-knights",
    "name": "Neon Knights",
-   "why": "The RPGJS cyberpunk city (District 42): voices, ambience, cut-outs and art clean-up made locally instead of through paid services.",
+   "why": "The RPGJS cyberpunk city (District 42): voices, music, ambience, cut-outs, art clean-up, depth scenes and video made locally instead of through paid services.",
    "repo": "msmalley/neon-knights",
    "tools": [
     "kokoro-voices",
     "voice-check",
     "ambience-beds",
+    "music-sketch",
+    "stem-split",
+    "audio-notes",
+    "image-models",
+    "sdxl-image",
     "sam-cutout",
     "birefnet-cutout",
     "art-check",
     "vision",
-    "sdxl-image"
+    "depth-map",
+    "parallax",
+    "video-models",
+    "wfc-layout"
    ],
    "planned": [
-    "Music sketches (ACE-Step, MusicGen)",
-    "Depth maps for parallax and elevation"
+    "Pixel touch-ups in a Piskel editor inside ForgeHorde"
    ],
    "research": [
+    "ace-step-1-5",
+    "demucs",
+    "basic-pitch",
+    "yue2",
+    "minimax-music3",
+    "depth-anything-v2",
+    "taehv",
+    "skyreels-v2",
+    "ph3-image",
     "birefnet",
     "unfake-js",
     "pixelbolt",
@@ -34,7 +50,9 @@
    "sections": [
     3,
     4
-   ]
+   ],
+   "corpus": "rpgjs",
+   "eval": "rpgjs"
   },
   {
    "id": "moddable-model",
@@ -70,6 +88,35 @@
    ],
    "research": [
     "aider"
+   ]
+  },
+  {
+   "id": "one-studio",
+   "name": "One studio for every asset",
+   "why": "Everything ForgeHorde makes stays editable: pixel, music and video editors in ForgeHorde's own look, with the tools callable from inside them, so generated work and hand work meet in one place.",
+   "sections": [
+    6
+   ],
+   "tools": [
+    "parallax"
+   ],
+   "research": [
+    "piskel",
+    "opendaw",
+    "opencut",
+    "openfilm",
+    "pixels-t",
+    "kokon",
+    "atelier"
+   ]
+  },
+  {
+   "id": "forgehorde",
+   "name": "ForgeHorde itself",
+   "why": "The console that runs all of this: jobs, keys, the agent API and MCP, and later serving it beyond this laptop.",
+   "sections": [
+    0,
+    5
    ]
   }
  ]

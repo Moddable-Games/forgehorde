@@ -85,11 +85,11 @@ def build():
                           "fit": cards[c].get("fit"), "verdict": cards[c].get("fit_why", "")}
                          for c in p.get("research", []) if c in cards],
             "steps": {"done": [s for s in steps if s["status"] == "done"],
-                      "open": [s for s in steps if s["status"] in ("now", "next")]},
+                      "open": [s for s in steps if s["status"] in ("now", "next", "todo")]},
             "eval": eval_sets.get(p.get("eval")),
             "ladder": ladder() if p.get("ladder") else None,
             "builds_on": p.get("builds_on"),
-            "later": sum(1 for st in steps if st["status"] in ("later", "idea")),
+            "later": sum(1 for st in steps if st["status"] in ("later", "idea", "parked")),
             "issues": _issues(p["repo"]) if p.get("issues") and p.get("repo") else None,
         })
     suites = bench.suites()
