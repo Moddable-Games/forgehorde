@@ -48,4 +48,10 @@ Rain in a source picture moves with whichever layer it is in, so pictures are no
 
 Mark: the background moved far too much against the foreground, and the city hardly at all. The old pivot (a quarter of the way from far stood still, farther moved the other way) gave the sky -0.33 and the city 0.08. Now every layer moves the same way by depth, from 0.04 (farthest) to 1 (nearest): sky 0.04, city 0.34, rooftop and hero 1.
 
+Then (Mark: "all 3 even more subtle"): default move 2 % of the width instead of 3 %, same ratios.
+
+## Dry by drawing, not by removing (2026-11-16)
+
+Klein's "remove the rain" edits softened the hero (frayed crimson edges, straps and gauntlet detail blurred; seed 11 worst). Drawing the scene dry from the start with the hero reference (the Studio full-size picture, upload 4157c208...) keeps him whole: scenes B and C redrawn from their original prompts with the rain taken out (B jobs 20261116-162437-afe454, C 20261116-162437-e29921, seed 7 each; B seed 11 lost the tattered cloak).
+
 **Next:** a "Layers by fill" option in the parallax tool: depth bands as now, then a Klein fill for each band's hidden area (heavy, about 2 minutes per layer), so the far layers are whole.

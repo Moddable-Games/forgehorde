@@ -52,7 +52,7 @@ def main():
     if src.width > MAX_WIDTH:
         src = src.resize((MAX_WIDTH, round(src.height * MAX_WIDTH / src.width)), Image.LANCZOS)
     w, h = src.size
-    reach = max(4, round(w * float(inputs.get("strength", 3)) / 100))   # px the nearest layer moves
+    reach = max(4, round(w * float(inputs.get("strength", 2)) / 100))   # px the nearest layer moves
     rgba = np.array(src)
     plate = None
     if inputs.get("plate"):

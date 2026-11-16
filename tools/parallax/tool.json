@@ -77,7 +77,7 @@
   "strength": {
    "type": "number",
    "label": "Move (% of width)",
-   "default": 3,
+   "default": 2,
    "min": 0.5,
    "max": 8,
    "step": 0.5,
