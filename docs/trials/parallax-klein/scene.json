@@ -2,9 +2,9 @@
  "width": 1344,
  "height": 768,
  "reach": 0.02976190476190476,
- "over": 0.03503184713375796,
- "motion": "drift",
- "seconds": 6,
+ "over": 0.06375838926174497,
+ "motion": "circle",
+ "seconds": 8,
  "zoom": 0.06,
  "layers": [
   {

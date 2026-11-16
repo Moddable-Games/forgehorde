@@ -33,6 +33,10 @@
      "label": "Orbit (side to side, a little up and down)"
     },
     {
+     "value": "circle",
+     "label": "Full circle (side to side and up and down, one loop)"
+    },
+    {
      "value": "push",
      "label": "Push in and back"
     },

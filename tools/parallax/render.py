@@ -27,6 +27,8 @@ def motion(name, p):
     s, c = math.sin(2 * math.pi * p), math.cos(2 * math.pi * p)
     if name == "orbit":
         return c, 0.5 * s, 0.0
+    if name == "circle":
+        return c, s, 0.0
     if name == "push":
         return 0.0, 0.0, (1 - c) / 2
     if name == "rise":
@@ -38,7 +40,7 @@ def crop_for(name, reach, w, h):
     """Pixels to crop from the left and right (the top and bottom lose the same share of the
     height) so no edge of the frame shows. A vertical move needs a vertical crop of its own:
     sized for side moves only, rise and orbit showed the bottom edge (2026-11-16)."""
-    ax, ay = {"drift": (1, 0), "orbit": (1, 0.5), "rise": (0, 1), "push": (0, 0)}.get(name, (1, 1))
+    ax, ay = {"drift": (1, 0), "orbit": (1, 0.5), "circle": (1, 1), "rise": (0, 1), "push": (0, 0)}.get(name, (1, 1))
     side = max(ax, ay * w / h) * reach * 1.05
     grow = (ZOOM + 0.01) * max(w, h) / 2 if name == "push" else 0
     return math.ceil(side + grow) + 2

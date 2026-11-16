@@ -17,6 +17,7 @@
     const s = Math.sin(2 * Math.PI * p);
     const c = Math.cos(2 * Math.PI * p);
     if (name === "orbit") return { x: c, y: 0.5 * s, z: 0 };
+    if (name === "circle") return { x: c, y: s, z: 0 };
     if (name === "push") return { x: 0, y: 0, z: (1 - c) / 2 };
     if (name === "rise") return { x: 0, y: s, z: 0 };
     return { x: s, y: 0, z: 0 };   // drift
