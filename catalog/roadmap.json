@@ -266,8 +266,8 @@
      "status": "done"
     },
     {
-     "text": "pixelmon with our cached SDXL weights",
-     "status": "later"
+     "text": "pixelmon with our cached SDXL weights (parked 2026-11-16 with ComfyUI: no ComfyUI by default; direct engines first)",
+     "status": "parked"
     }
    ]
   },
