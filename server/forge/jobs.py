@@ -30,6 +30,8 @@ JOBS = DATA / "jobs"
 OUTPUTS = DATA / "outputs"
 _queues: dict[str, asyncio.Queue] = {}   # "heavy" and "light"
 _runners = {}   # kind -> async function(job, outdir) returning a result dict
+_stoppers = {}  # running job id -> function that stops its work (set by the runner)
+_cancelled = {}  # job id -> who cancelled it
 
 
 # While any job runs, the Mac must not idle-sleep: sleep pauses every process,
@@ -100,6 +102,28 @@ def submit(kind, params, who, heavy=True):
     return job
 
 
+def on_cancel(job_id, stop):
+    """A runner says how to stop its running job (tools: stop the engine's process group)."""
+    _stoppers[job_id] = stop
+
+
+def cancel(job_id, who):
+    """Cancel a queued job (it is skipped when its turn comes) or a running one (its work is
+    stopped; the job ends as cancelled, not failed). Returns the job, or None if it was not
+    queued or running."""
+    job = get(job_id)
+    if not job or job["status"] not in ("queued", "running"):
+        return None
+    _cancelled[job_id] = who
+    if job["status"] == "queued":
+        job["status"], job["error"], job["finished"] = "cancelled", f"cancelled by {who}", time.time()
+        _write(job)
+    elif stop := _stoppers.get(job_id):
+        stop()
+    events.record("info", job["kind"], f"cancelled by {who}", job=job_id)
+    return job
+
+
 def log(job, line):
     job["log"].append(line)
     _write(job)
@@ -109,7 +133,7 @@ async def worker(queue):
     while True:
         job_id = await queue.get()
         job = get(job_id)
-        if not job:
+        if not job or job["status"] != "queued":   # cancelled while it waited
             continue
         job["status"], job["started"] = "running", time.time()
         _write(job)
@@ -126,6 +150,9 @@ async def worker(queue):
             job["trace"] = traceback.format_exc(limit=5)
         finally:
             _hold_awake(False)
+            _stoppers.pop(job_id, None)
+        if job_id in _cancelled:
+            job["status"], job["error"] = "cancelled", f"cancelled by {_cancelled.pop(job_id)}"
         job["finished"] = time.time()
         job["memory"] = await watch.result()
         _write(job)
@@ -134,7 +161,7 @@ async def worker(queue):
             m = job["memory"]
             events.record("info", job["kind"], f"done in {took}; memory peak {m['peak_used_gb']} of {m['total_gb']} GB"
                           + (f", swap grew {m['swap_grew_gb']} GB" if m["swap_grew_gb"] else ""), job=job_id)
-        else:
+        elif job["status"] == "failed":
             events.record("error", job["kind"], f"failed after {took}: {job['error'][:200]}",
                           detail="\n".join(job["log"][-40:]) + "\n\n" + job.get("trace", ""), job=job_id)
 

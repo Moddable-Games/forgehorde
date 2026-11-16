@@ -7,14 +7,40 @@
  "entry": "run.py",
  "heavy": true,
  "inputs": {
-  "text": {"type": "text", "label": "Line", "required": true, "multiline": true, "max_length": 2000,
-           "default": "Welcome to District 42. Mind the trains."},
-  "voice": {"type": "choice", "label": "Voice", "default": "bf_emma", "choices_from": "voices.json"},
-  "speed": {"type": "number", "label": "Speed", "default": 1.0, "min": 0.5, "max": 2.0, "step": 0.05},
-  "treatment": {"type": "choice", "label": "Treatment", "default": "none", "choices_from": "treatments.json"}
+  "text": {
+   "type": "text",
+   "label": "Line",
+   "required": true,
+   "multiline": true,
+   "max_length": 2000,
+   "default": "Welcome to District 42. Mind the trains."
+  },
+  "voice": {
+   "type": "choice",
+   "label": "Voice",
+   "default": "bf_emma",
+   "choices_from": "voices.json"
+  },
+  "speed": {
+   "type": "number",
+   "label": "Speed",
+   "default": 1.0,
+   "min": 0.5,
+   "max": 2.0,
+   "step": 0.05
+  },
+  "treatment": {
+   "type": "choice",
+   "label": "Treatment",
+   "default": "none",
+   "choices_from": "treatments.json"
+  }
  },
- "outputs": ["audio"],
+ "outputs": [
+  "audio"
+ ],
  "model": "hexgrad/Kokoro-82M",
+ "model_name": "Kokoro 82M",
  "licence": "Apache 2.0 (Kokoro-82M weights); treatments use pedalboard (GPL 3, run locally)",
  "source": "https://huggingface.co/hexgrad/Kokoro-82M"
 }

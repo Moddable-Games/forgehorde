@@ -69,6 +69,7 @@
   "audio"
  ],
  "model": "stabilityai/stable-audio-open-1.0 + laion/larger_clap_general",
+ "model_name": "Stable Audio Open 1.0",
  "licence": "Stable Audio Open 1.0: Stability AI Community Licence (free under US $1M annual revenue; commercial use needs registration with Stability AI; distributing needs \"Powered by Stability AI\"; read from LICENSE.md 2026-11-12). CLAP: Apache 2.0",
  "source": "https://huggingface.co/stabilityai/stable-audio-open-1.0"
 }

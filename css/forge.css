@@ -250,7 +250,7 @@ details[open] > summary { margin-bottom: 8px; }
 .output .file { font-size: var(--fs-xs); color: var(--muted); font-family: var(--font-mono); }
 .outputs .report { max-height: 480px; overflow-y: auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--panel); }
 .outputs audio { width: 100%; max-width: 520px; }
-.outputs img { max-width: 100%; border-radius: var(--radius-s); border: 1px solid var(--line); }
+.outputs img, .outputs video { max-width: 100%; border-radius: var(--radius-s); border: 1px solid var(--line); }
 .log { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--muted); white-space: pre-wrap;
   max-height: 180px; overflow-y: auto; background: var(--field); border: 1px solid var(--line);
   border-radius: var(--radius-s); padding: 8px 10px; }

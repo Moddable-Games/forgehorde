@@ -54,6 +54,9 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 - A tool's page lists several sources as separate links
 - Qwen-Image 2.1 Turbo in the image models tool (8 steps, no guidance pass)
 - Files a tool writes in sub-folders (the art check's repaired sheets) open from the Jobs and Gallery pages and can feed another tool; the Gallery hides check outputs unless asked
+- Jobs can be cancelled, queued or running (Jobs page, REST); a cancelled job ends as cancelled, not failed
+- Every Gallery item names its model (and the voice, style or decoder where a tool has several)
+- Video models tool: short clips from a prompt or a start picture (Wan 2.2 TI2V 5B, Wan 2.1 T2V 1.3B, LingBot-Video 1.3B) through stable-diffusion.cpp, sandboxed; clips play on the Jobs and Gallery pages; a tiny decoder (TAEHV, MIT) by default, since the full Wan decoder needs more GPU memory than 16 GB allows and falls back to half-hour tiles
 - Engines never outlive ForgeHorde: each tool run and the colibri server run as their own process group, stopped when ForgeHorde stops, and anything a hard kill leaves behind is stopped at the next start (noted in the log)
 
 #### 2026-11-13

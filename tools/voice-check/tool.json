@@ -7,19 +7,75 @@
  "entry": "run.py",
  "heavy": true,
  "inputs": {
-  "set": {"type": "choice", "label": "Lines", "default": "intros",
-          "choices": [{"value": "intros", "label": "Character introductions"}, {"value": "crowd", "label": "Crowd people"},
-                      {"value": "scenes", "label": "Seated scenes"}, {"value": "tables", "label": "Board tables (intro and results)"},
-                      {"value": "talk", "label": "Conversations (questions and answers)"}, {"value": "neon", "label": "Neon, the implant"},
-                      {"value": "announcer", "label": "City and System announcements"}, {"value": "all", "label": "Everything"}]},
-  "only": {"type": "text", "label": "Only ids containing", "default": "", "max_length": 80,
-           "help": "e.g. SHARMAN or CLINIC; empty for the whole set."},
-  "limit": {"type": "number", "label": "At most", "default": 0, "min": 0, "max": 2000, "step": 1,
-            "help": "0 for every line in the set."},
-  "flag": {"type": "number", "label": "Flag lines with at least this word error rate", "default": 0.15, "min": 0.02, "max": 0.9, "step": 0.01}
+  "set": {
+   "type": "choice",
+   "label": "Lines",
+   "default": "intros",
+   "choices": [
+    {
+     "value": "intros",
+     "label": "Character introductions"
+    },
+    {
+     "value": "crowd",
+     "label": "Crowd people"
+    },
+    {
+     "value": "scenes",
+     "label": "Seated scenes"
+    },
+    {
+     "value": "tables",
+     "label": "Board tables (intro and results)"
+    },
+    {
+     "value": "talk",
+     "label": "Conversations (questions and answers)"
+    },
+    {
+     "value": "neon",
+     "label": "Neon, the implant"
+    },
+    {
+     "value": "announcer",
+     "label": "City and System announcements"
+    },
+    {
+     "value": "all",
+     "label": "Everything"
+    }
+   ]
+  },
+  "only": {
+   "type": "text",
+   "label": "Only ids containing",
+   "default": "",
+   "max_length": 80,
+   "help": "e.g. SHARMAN or CLINIC; empty for the whole set."
+  },
+  "limit": {
+   "type": "number",
+   "label": "At most",
+   "default": 0,
+   "min": 0,
+   "max": 2000,
+   "step": 1,
+   "help": "0 for every line in the set."
+  },
+  "flag": {
+   "type": "number",
+   "label": "Flag lines with at least this word error rate",
+   "default": 0.15,
+   "min": 0.02,
+   "max": 0.9,
+   "step": 0.01
+  }
  },
- "outputs": ["report"],
+ "outputs": [
+  "report"
+ ],
  "model": "openai/whisper-large-v3-turbo",
+ "model_name": "Whisper large-v3 turbo",
  "licence": "MIT (Whisper code and weights)",
  "source": "https://huggingface.co/openai/whisper-large-v3-turbo"
 }

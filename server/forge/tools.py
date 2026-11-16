@@ -22,6 +22,7 @@ voices. Every run is a job on the one-at-a-time queue.
 import asyncio
 import json
 import os
+import signal
 import time
 from pathlib import Path
 
@@ -120,6 +121,21 @@ async def _run(job, outdir):
         stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
         cwd=str(outdir), env=env, start_new_session=True)   # one process group with the engine it starts
     children.track(proc.pid, f"tool {tool['id']} (job {job['id']})")
+    loop = asyncio.get_running_loop()
+
+    def cancel():
+        # Signal the group but leave reaping to asyncio: children.stop() waits with psutil,
+        # which reaps our own child, and proc.wait() then never returns (a cancelled job
+        # stayed "running" for 13 hours on 2026-11-15). SIGKILL follows if it lingers.
+        def signal_group(sig):
+            if proc.returncode is None:
+                try:
+                    os.killpg(proc.pid, sig)
+                except (ProcessLookupError, PermissionError):
+                    pass
+        loop.call_soon_threadsafe(signal_group, signal.SIGTERM)
+        loop.call_soon_threadsafe(loop.call_later, 5, signal_group, signal.SIGKILL)
+    jobs.on_cancel(job["id"], cancel)
     try:
         return await _follow(proc, job, tool, outdir)
     finally:

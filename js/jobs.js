@@ -12,7 +12,7 @@ const KEEP = {
   evals: (j) => j.kind === "eval" || j.kind === "embed-index",
   bench: (j) => j.kind === "bench",
   downloads: (j) => j.kind === "download",
-  failed: (j) => j.status === "failed",
+  failed: (j) => j.status === "failed" || j.status === "cancelled",
 };
 const EMPTY = { active: "Nothing is running or waiting.", failed: "No job has failed." };
 
@@ -89,9 +89,15 @@ function card(job, place) {
     await send("DELETE", `/api/jobs/${job.id}`);
     e.target.closest(".panel").remove();
   } }, "Delete");
+  const stop = el("button.small.danger", { onclick: async (e) => {
+    e.target.disabled = true;
+    await send("POST", `/api/jobs/${job.id}/cancel`);
+    e.target.textContent = "Cancelling";
+  } }, "Cancel");
+  const open = job.status === "running" || job.status === "queued";
   return el(`section.panel.job.${job.status}`, {},
     el("div.panel-head", {}, el("h3", {}, title(job)), el("span.pill" + status, {}, job.status),
-      job.status === "done" || job.status === "failed" ? remove : null),
+      open ? stop : remove),
     el("div.meta", {}, el("span", {}, when), took ? el("span", {}, took) : null, el("span", {}, `by ${job.who}`),
       place ? el("span.line-place", {}, place) : null),
     job.kind === "tool" ? el("p.params", {}, Object.entries(job.params.inputs).map(([k, v]) => `${k}: ${String(v).slice(0, 80)}`).join("; ")) : null,
@@ -130,6 +136,7 @@ export function outputs(job) {
     const url = `/api/outputs/${job.id}/${name}`;
     if (/\.(wav|mp3|ogg|flac)$/i.test(name)) box.append(el("div.output", {}, el("span.file", {}, name), el("audio", { controls: true, src: url, preload: "none" })));
     else if (/\.(png|jpe?g|webp|gif)$/i.test(name)) box.append(el("div.output", {}, el("span.file", {}, name), el("a", { href: url, target: "_blank" }, el("img", { src: url, alt: name }))));
+    else if (/\.(webm|mp4|mov)$/i.test(name)) box.append(el("div.output", {}, el("span.file", {}, name), el("video", { controls: true, loop: true, src: url, preload: "metadata" })));
     else if (/\.md$/i.test(name)) box.append(report(url, name));
     else box.append(el("a", { href: url }, name));
   }

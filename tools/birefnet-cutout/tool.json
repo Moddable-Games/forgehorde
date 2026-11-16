@@ -7,17 +7,57 @@
  "entry": "run.py",
  "heavy": false,
  "inputs": {
-  "image": {"type": "image", "label": "Image", "required": true,
-            "help": "PNG, JPEG, WebP or GIF up to 25 MB. Transparent areas are shown to the model on mid grey."},
-  "edge": {"type": "choice", "label": "Edge", "default": "hard",
-           "choices": [{"value": "hard", "label": "Hard alpha (game art: every pixel in or out)"}, {"value": "soft", "label": "Soft alpha (the model's own mask)"}]},
-  "threshold": {"type": "number", "label": "Hard alpha cut", "default": 0.5, "min": 0.05, "max": 0.95, "step": 0.05,
-                "help": "With hard alpha, a pixel is kept when the mask is at least this sure."},
-  "trim": {"type": "choice", "label": "Canvas", "default": "trim",
-           "choices": [{"value": "trim", "label": "Trim to the object"}, {"value": "full", "label": "Keep the full image size"}]}
+  "image": {
+   "type": "image",
+   "label": "Image",
+   "required": true,
+   "help": "PNG, JPEG, WebP or GIF up to 25 MB. Transparent areas are shown to the model on mid grey."
+  },
+  "edge": {
+   "type": "choice",
+   "label": "Edge",
+   "default": "hard",
+   "choices": [
+    {
+     "value": "hard",
+     "label": "Hard alpha (game art: every pixel in or out)"
+    },
+    {
+     "value": "soft",
+     "label": "Soft alpha (the model's own mask)"
+    }
+   ]
+  },
+  "threshold": {
+   "type": "number",
+   "label": "Hard alpha cut",
+   "default": 0.5,
+   "min": 0.05,
+   "max": 0.95,
+   "step": 0.05,
+   "help": "With hard alpha, a pixel is kept when the mask is at least this sure."
+  },
+  "trim": {
+   "type": "choice",
+   "label": "Canvas",
+   "default": "trim",
+   "choices": [
+    {
+     "value": "trim",
+     "label": "Trim to the object"
+    },
+    {
+     "value": "full",
+     "label": "Keep the full image size"
+    }
+   ]
+  }
  },
- "outputs": ["image"],
+ "outputs": [
+  "image"
+ ],
  "model": "ZhengPeng7/BiRefNet",
+ "model_name": "BiRefNet",
  "licence": "MIT (BiRefNet code and weights)",
  "source": "https://huggingface.co/ZhengPeng7/BiRefNet"
 }

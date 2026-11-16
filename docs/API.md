@@ -48,10 +48,11 @@ No key: 401. Missing scope: 403 with the scope named. Every call, allowed or not
 | `GET /api/uploads/{id}` | read-outputs | an uploaded image |
 | `POST /api/tools/{id}/run` | run-tools | `{inputs: {...}, collection?, label?}` -> the queued job; image inputs take an upload id or `job:<job id>/<file>`; `collection` (a trial, a batch) and `label` (this run's place in it) group runs on the Gallery page |
 | `GET /api/jobs` | read-outputs | latest jobs |
-| `GET /api/jobs/{id}` | read-outputs | status (`queued`, `running`, `done`, `failed`), log, result, `memory` (peaks while it ran) |
+| `GET /api/jobs/{id}` | read-outputs | status (`queued`, `running`, `done`, `failed`, `cancelled`), log, result, `memory` (peaks while it ran) |
 | `GET /api/outputs/{job}/{file}` | read-outputs | a job's file |
 | `GET /api/gallery` | read-outputs | every picture, sound and video from finished tool jobs: file, tool, model, prompt, seed, seconds, memory peak, licence, collection, label and the inputs that make it again |
 | `GET /api/thumbs/{job}/{file}` | read-outputs | a 480 px JPEG of an output picture (made once, kept in `data/thumbs`) |
+| `POST /api/jobs/{id}/cancel` | run-tools | cancel a queued job (skipped when its turn comes) or a running one (its engine is stopped); it ends as `cancelled` |
 | `DELETE /api/jobs/{id}` | run-tools | delete a finished job and its files |
 | `GET /api/bench/tasks` | any | coding tasks with prompts and tests |
 | `POST /api/bench/run` | run-tools | `{task, models: [...], run_tests: true, think: false}` -> job; `task: "all"` runs every task and the job's result is a scoreboard |

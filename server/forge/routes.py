@@ -259,11 +259,19 @@ def output_file(job_id: str, name: str, c: Caller = Depends(scoped("read-outputs
     return FileResponse(path)
 
 
+@api.post("/jobs/{job_id}/cancel")
+def job_cancel(job_id: str, c: Caller = Depends(scoped("run-tools"))):
+    job = jobs.cancel(job_id, c.name) if re.fullmatch(r"[0-9a-z-]+", job_id) else None
+    if not job:
+        raise HTTPException(400, "only queued or running jobs can be cancelled")
+    return {"cancelled": job_id}
+
+
 @api.delete("/jobs/{job_id}")
 def job_delete(job_id: str, c: Caller = Depends(scoped("run-tools"))):
     job = jobs.get(job_id) if re.fullmatch(r"[0-9a-z-]+", job_id) else None
     if not job or job["status"] in ("queued", "running"):
-        raise HTTPException(400, "only finished jobs can be deleted")
+        raise HTTPException(400, "only finished jobs can be deleted (cancel it first)")
     (jobs.JOBS / f"{job_id}.json").unlink()
     shutil.rmtree(jobs.OUTPUTS / job_id, ignore_errors=True)
     return {"deleted": job_id}

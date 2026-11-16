@@ -25,13 +25,27 @@ SDXL_STYLES = {"pixel-lora": "pixel-art LoRA", "pixel-party": "Pixel Party model
 
 
 def _model(job, tool, data):
-    """A short model name for filters and comparison columns."""
-    inputs = job["params"]["inputs"]
-    if job["params"]["tool"] == "image-models" and data.get("model"):
-        return data["model"] + (" + reference" if data.get("references") else "")
+    """A short model name for filters, captions and comparison columns: the model the run
+    reports (image and video tools, one tool for many models), else the tool's own
+    `model_name`, else the tool's name."""
     if job["params"]["tool"] == "sdxl-image":
         return "SDXL"   # its style is the item's variant, so a comparison keeps SDXL in one column
-    return tool["name"] if tool else job["params"]["tool"]
+    if data.get("model"):
+        return data["model"] + (" + reference" if data.get("references") else "") \
+            + (" + start picture" if data.get("start_picture") else "")
+    return (tool or {}).get("model_name") or (tool["name"] if tool else job["params"]["tool"])
+
+
+def _variant(job, data):
+    """What else sets this item apart within its model: SDXL style, Kokoro voice, video decoder."""
+    tool, inputs = job["params"]["tool"], job["params"]["inputs"]
+    if tool == "sdxl-image":
+        return SDXL_STYLES.get(inputs.get("style"))
+    if tool == "kokoro-voices":
+        return ", ".join(v for v in (inputs.get("voice"), inputs.get("treatment")) if v and v != "none") or None
+    if tool == "video-models":
+        return "tiny decoder" if str(data.get("decoder", "")).startswith("TAEHV") else data.get("decoder")
+    return None
 
 
 def listing():
@@ -57,7 +71,7 @@ def listing():
                 "tool": job["params"]["tool"], "tool_name": tool["name"] if tool else job["params"]["tool"],
                 "checker": bool((tool or {}).get("checker")),   # check reports and repaired copies
                 "model": _model(job, tool, data),
-                "variant": SDXL_STYLES.get(job["params"]["inputs"].get("style")) if job["params"]["tool"] == "sdxl-image" else None,
+                "variant": _variant(job, data),
                 "licence": data.get("model_licence") or (tool or {}).get("licence"),
                 "prompt": job["params"]["inputs"].get("prompt") or job["params"]["inputs"].get("text"),
                 "seed": own.get("seed", job["params"]["inputs"].get("seed")),

@@ -20,10 +20,13 @@ A tool is a folder in `tools/` with a manifest and a script. ForgeHorde finds it
  },
  "outputs": ["audio"],
  "model": "hexgrad/Kokoro-82M",
+ "model_name": "Kokoro 82M",
  "licence": "Apache 2.0",
  "source": "https://huggingface.co/hexgrad/Kokoro-82M"
 }
 ```
+
+`model_name` is the short name the Gallery shows on each item. A tool that runs several models reports the one it used as `data.model` in its result instead.
 
 - `runtime` names a Python interpreter from the `runtimes` setting. A tool runs in whatever environment already has its model installed; ForgeHorde itself never imports torch.
 - Input types: `text`, `number`, `choice`, `image`, `points`. Choices come inline (`"choices": [...]`) or from a JSON file in the tool folder (`choices_from`), as plain values or `{"value", "label"}`.

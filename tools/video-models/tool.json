@@ -1,0 +1,135 @@
+{
+ "id": "video-models",
+ "name": "Video models",
+ "summary": "Short video clips from a prompt, or from a start picture, run on this machine through stable-diffusion.cpp (Metal): Wan 2.2 TI2V 5B (text or picture to video), Wan 2.1 T2V 1.3B and LingBot-Video 1.3B (text to video). Expect minutes per second of video: keep clips short and small. The engine runs sandboxed: no network, writes only in a temporary folder. Heavy.",
+ "category": "video",
+ "runtime": "mflux",
+ "entry": "run.py",
+ "heavy": true,
+ "inputs": {
+  "prompt": {
+   "type": "text",
+   "label": "Prompt",
+   "required": true,
+   "multiline": true,
+   "max_length": 2000,
+   "help": "Describe the scene and the movement: what moves, how the camera moves. With a start picture, describe what happens next."
+  },
+  "model": {
+   "type": "choice",
+   "label": "Model",
+   "default": "wan22-ti2v-5b",
+   "choices": [
+    {
+     "value": "wan22-ti2v-5b",
+     "label": "Wan 2.2 TI2V 5B (Apache 2.0; text or start picture)"
+    },
+    {
+     "value": "wan21-t2v-1.3b",
+     "label": "Wan 2.1 T2V 1.3B (Apache 2.0; text only, smallest)"
+    },
+    {
+     "value": "lingbot-1.3b",
+     "label": "LingBot-Video 1.3B (Apache 2.0; text only)"
+    }
+   ]
+  },
+  "image": {
+   "type": "image",
+   "label": "Start picture",
+   "help": "Wan 2.2 TI2V 5B only: the clip starts from this picture (cropped to the size below). Leave empty for text to video."
+  },
+  "shape": {
+   "type": "choice",
+   "label": "Size",
+   "default": "wide",
+   "choices": [
+    {
+     "value": "wide",
+     "label": "832 x 480"
+    },
+    {
+     "value": "tall",
+     "label": "480 x 832"
+    },
+    {
+     "value": "small",
+     "label": "640 x 352 (faster)"
+    },
+    {
+     "value": "square",
+     "label": "512 x 512"
+    }
+   ]
+  },
+  "frames": {
+   "type": "choice",
+   "label": "Length",
+   "default": "33",
+   "choices": [
+    {
+     "value": "17",
+     "label": "17 frames (under a second)"
+    },
+    {
+     "value": "33",
+     "label": "33 frames (about 1.5-2 s)"
+    },
+    {
+     "value": "49",
+     "label": "49 frames (about 2-3 s)"
+    },
+    {
+     "value": "81",
+     "label": "81 frames (about 3.5-5 s, slow)"
+    }
+   ]
+  },
+  "decode": {
+   "type": "choice",
+   "label": "Decoder",
+   "default": "fast",
+   "choices": [
+    {
+     "value": "fast",
+     "label": "Tiny decoder (seconds, softer detail)"
+    },
+    {
+     "value": "full",
+     "label": "Full decoder (best detail; very slow past 640 x 352 on 16 GB)"
+    }
+   ],
+   "help": "Turning the result into frames. The full Wan decoder needs 13-16 GB of GPU memory: on this Mac it falls back to tiles of about half an hour each."
+  },
+  "negative": {
+   "type": "text",
+   "label": "Leave out",
+   "default": "",
+   "max_length": 600,
+   "help": "Empty uses each model's own recommended list (Wan's is in Chinese, as its authors give it)."
+  },
+  "steps": {
+   "type": "number",
+   "label": "Steps",
+   "default": 0,
+   "min": 0,
+   "max": 50,
+   "step": 1,
+   "help": "0 = the engine's default (20)."
+  },
+  "seed": {
+   "type": "number",
+   "label": "Seed",
+   "default": 7,
+   "min": 0,
+   "max": 2147483647,
+   "step": 1
+  }
+ },
+ "outputs": [
+  "video"
+ ],
+ "model": "QuantStack/Wan2.2-TI2V-5B-GGUF Q4_K_M + Wan 2.2 VAE; Comfy-Org Wan 2.1 T2V 1.3B fp16 + Wan 2.1 VAE; robbyant/lingbot-video-dense-1.3b + Qwen3-VL 4B Q4_K_M; city96/umt5-xxl-encoder-gguf Q4_K_M (Wan text encoder); TAEHV tiny decoders taew2_1 and taew2_2 (madebyollin/taehv)",
+ "licence": "All Apache 2.0, read from each model card on Hugging Face (2026-11-15): Wan 2.2 TI2V 5B, Wan 2.1 T2V 1.3B, LingBot-Video dense 1.3B, umT5-XXL, Qwen3-VL 4B. TAEHV tiny decoders MIT (LICENSE in the taehv repo, read 2026-11-15). stable-diffusion.cpp MIT.",
+ "source": "https://github.com/leejet/stable-diffusion.cpp, https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B, https://huggingface.co/robbyant/lingbot-video-dense-1.3b, https://github.com/madebyollin/taehv"
+}
