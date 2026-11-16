@@ -5,8 +5,12 @@ docs/PLUGINS.md). Scripts and recordings come from the Neon Knights project.
 Word error rate (WER) = word edits needed to turn what was heard into the
 script, over the script's length, after lower-casing and dropping
 punctuation, with numbers, titles and British spellings evened out. Japanese
-and Chinese are compared character by character, so the same word written in
-kanji or in kana counts as a difference (a reading converter would fix that).
+and Chinese are compared by how they are read, not how they are written
+(2026-11-16): Japanese through fugashi + UniDic Lite (MIT) as pronunciation
+kana, one kana a token (so 東京 and とうきょう match, and は read as wa
+matches わ); Chinese through pypinyin (MIT) as toneless syllables, one a
+character. Whisper writing a word in kana that the script has in kanji no
+longer counts as a mistake.
 """
 import difflib
 import json
@@ -94,10 +98,32 @@ def number_words(n):
     return number_words(n // 1000) + " thousand" + ("" if n % 1000 == 0 else " " + number_words(n % 1000))
 
 
+_tagger = None
+
+
+def reading(text, lang):
+    """Japanese -> pronunciation kana; Chinese -> toneless pinyin syllables."""
+    global _tagger
+    if lang == "zh":
+        from pypinyin import lazy_pinyin
+        return [p for p in lazy_pinyin([c for c in text if c.isalnum()]) if p.strip()]
+    if _tagger is None:
+        import fugashi
+        import unidic_lite
+        _tagger = fugashi.Tagger("-d " + unidic_lite.DICDIR)
+    out = []
+    for word in _tagger(text):
+        pron = getattr(word.feature, "pron", None) or getattr(word.feature, "kana", None)
+        if not pron or pron == "*":
+            pron = word.surface   # not in the dictionary (Latin letters, rare names): as written
+        out += [c for c in pron if c.isalnum() or c == "ー"]
+    return out
+
+
 def tokens(text, lang):
     text = unicodedata.normalize("NFKC", text).lower().replace("\u2019", "'")
     if lang in ("ja", "zh"):
-        return [c for c in text if c.isalnum()]
+        return reading(text, lang)
     if lang == "en":
         text = re.sub(r"\b(\d{1,4})\b", lambda m: number_words(int(m.group(1))), text)
     text = re.sub(r"[^\w\s']", " ", text.replace("-", " "))
@@ -113,7 +139,7 @@ def compare(script, heard, lang):
     a, b = tokens(script, lang), tokens(heard, lang)
     sm = difflib.SequenceMatcher(a=a, b=b, autojunk=False)
     edits, diffs = 0, []
-    join = "" if lang in ("ja", "zh") else " "
+    join = "" if lang == "ja" else " "
     for op, i1, i2, j1, j2 in sm.get_opcodes():
         if op != "equal":
             edits += max(i2 - i1, j2 - j1)

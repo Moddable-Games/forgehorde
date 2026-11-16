@@ -1,0 +1,20 @@
+{
+ "id": "depth-map",
+ "name": "Depth map",
+ "model_name": "Depth Anything V2",
+ "summary": "How far away each part of a picture is (near = bright), as an 8-bit and a 16-bit map, and the picture cut into depth layers, near to far, as transparent PNGs for parallax scenes and elevation tests. Seconds per picture.",
+ "category": "image",
+ "runtime": "audio",
+ "entry": "run.py",
+ "heavy": false,
+ "inputs": {
+  "image": {"type": "image", "label": "Picture", "required": true},
+  "model": {"type": "choice", "label": "Model", "default": "small",
+            "choices": [{"value": "small", "label": "Small (Apache 2.0)"}, {"value": "large", "label": "Large (CC BY-NC 4.0, comparison only)"}]},
+  "layers": {"type": "number", "label": "Depth layers", "default": 3, "min": 1, "max": 8, "step": 1, "help": "1 = the maps only."}
+ },
+ "outputs": ["image"],
+ "model": "depth-anything/Depth-Anything-V2-Small-hf (and -Large-hf)",
+ "licence": "Small: Apache 2.0; Large: CC BY-NC 4.0 (Hugging Face licence tags, read 2026-11-16).",
+ "source": "https://github.com/DepthAnything/Depth-Anything-V2"
+}
