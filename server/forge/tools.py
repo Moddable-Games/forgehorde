@@ -4,7 +4,7 @@ A tool is a folder with a `tool.json` manifest and an entry script:
 
   tools/<id>/tool.json   {"id", "name", "summary", "runtime", "entry", "heavy",
                           "inputs": {<name>: {"type", "label", "default", "choices"|"choices_from", ...}},
-                          types: text, number, choice, image (an upload id or job:<id>/<file>;
+                          types: text, number, choice, image and audio (an upload id or job:<id>/<file>;
                           run.py receives the file's path), points (clicks on an image input:
                           [[x, y, 1 include | 0 exclude], ...] in image pixels; "image": <input>)
                           "outputs": ["audio"|"image"|"text"|"json"|"file"], "licence", "source"}
@@ -55,7 +55,7 @@ def validate(tool, inputs):
     clean = {}
     for name, spec in tool.get("inputs", {}).items():
         value = inputs.get(name, spec.get("default"))
-        if value == "" and spec["type"] in ("image", "number"):
+        if value == "" and spec["type"] in ("image", "audio", "number"):
             value = None   # an optional field left empty
         if value is None:
             if spec.get("required"):
@@ -65,8 +65,8 @@ def validate(tool, inputs):
             value = float(value)
             if "min" in spec and value < spec["min"] or "max" in spec and value > spec["max"]:
                 raise ValueError(f"{name} must be between {spec.get('min')} and {spec.get('max')}")
-        elif spec["type"] == "image":
-            uploads.resolve(value)   # raises if missing or not an image
+        elif spec["type"] in ("image", "audio"):
+            uploads.resolve(value, spec["type"])   # raises if missing or the wrong kind of file
             value = str(value)
         elif spec["type"] == "points":
             if not isinstance(value, list) or len(value) > spec.get("max", 50):
@@ -148,8 +148,8 @@ async def _run(job, outdir):
 async def _follow(proc, job, tool, outdir):
     inputs = dict(job["params"]["inputs"])
     for name, spec in tool.get("inputs", {}).items():   # image inputs reach run.py as paths
-        if spec["type"] == "image" and name in inputs:
-            inputs[name] = str(uploads.resolve(inputs[name]))
+        if spec["type"] in ("image", "audio") and name in inputs:
+            inputs[name] = str(uploads.resolve(inputs[name], spec["type"]))
     proc.stdin.write(json.dumps({"inputs": inputs, "outdir": str(outdir)}).encode())
     proc.stdin.close()
 

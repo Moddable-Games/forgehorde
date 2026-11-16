@@ -567,3 +567,4 @@ img.input-preview { max-width: 160px; max-height: 160px; object-fit: contain; ba
   .gallery-zoom-inner { grid-template-columns: 1fr; }
   .tool-group { grid-template-columns: 1fr; }
 }
+audio.input-preview { width: 100%; max-width: 420px; }

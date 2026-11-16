@@ -1,0 +1,16 @@
+{
+ "id": "opendaw",
+ "name": "openDAW",
+ "url": "https://github.com/andremichelle/openDAW",
+ "area": "music",
+ "licence": "AGPL-3.0 (GitHub API): a modified copy offered to others over a network must share its source",
+ "status": "idea",
+ "what": "Web-based digital audio workstation (TypeScript): tracks, devices, sequencing, in the browser.",
+ "fit": 4,
+ "fit_why": "A DAW in ForgeHorde for arranging stems (Demucs), notes (Basic Pitch) and generated sketches (ACE-Step) beside our LMMS route.",
+ "effort": 4,
+ "effort_why": "Big app; AGPL means a restyled fork stays open if ForgeHorde ever serves it to others (roadmap 6).",
+ "needs": "A decision on AGPL before forking; else learn from it for our own simpler arranger.",
+ "next": "Run it locally; list the parts we would need (timeline, clips, mixer) and decide fork vs own.",
+ "checked": "2026-11-16: licence from the GitHub API"
+}

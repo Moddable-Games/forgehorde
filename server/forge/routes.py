@@ -190,7 +190,7 @@ def prompt_delete(pid: str, c: Caller = Depends(scoped("chat"))):
 
 @api.post("/uploads")
 async def upload(request: Request, c: Caller = Depends(scoped("run-tools"))):
-    """An image for a tool's image input: send the file's bytes as the body.
+    """An image or a sound for a tool's image or audio input: send the file's bytes as the body.
     Returns {id}; pass the id as the input's value."""
     try:
         return uploads.save(await request.body())
@@ -201,7 +201,7 @@ async def upload(request: Request, c: Caller = Depends(scoped("run-tools"))):
 @api.get("/uploads/{uid}")
 def upload_get(uid: str, c: Caller = Depends(scoped("read-outputs"))):
     try:
-        return FileResponse(uploads.resolve(uid))
+        return FileResponse(uploads.resolve(uid, "audio" if uid.rsplit(".", 1)[-1] in uploads.SOUNDS else "image"))
     except ValueError as e:
         raise HTTPException(404, str(e))
 

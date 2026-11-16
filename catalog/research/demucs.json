@@ -1,0 +1,16 @@
+{
+ "id": "demucs",
+ "name": "Demucs",
+ "url": "https://github.com/adefossez/demucs",
+ "area": "music",
+ "licence": "MIT (GitHub API); the weights repositories on Hugging Face (adefossez/HTDemucs, HTDemucs-6s) state none of their own",
+ "status": "adopted",
+ "what": "Music source separation: drums, bass, vocals and the rest (HTDemucs), or six stems with guitar and piano.",
+ "fit": 5,
+ "fit_why": "Stems are the editable form of a mix: our renders, library samples and generated songs split for LMMS or a DAW, and single instruments for Basic Pitch.",
+ "effort": 1,
+ "effort_why": "pip install demucs 4.1.0 in the music venv; weights fetched once.",
+ "needs": "~/.local/share/forge/music-venv (torch 2.15, MPS).",
+ "next": "Done: stem-split tool. Time a full song through the queue (a direct test beside a 15 GB image job took 469 s for 30 s of audio).",
+ "checked": "2026-11-16: licence from the GitHub API; used"
+}

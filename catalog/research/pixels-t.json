@@ -1,0 +1,16 @@
+{
+ "id": "pixels-t",
+ "name": "Pixels-T",
+ "url": "https://github.com/Pixels-T/pixels-t",
+ "area": "sprites and animation",
+ "licence": "MIT (project page)",
+ "status": "parked",
+ "what": "Desktop pixel-art editor (Python, Tkinter): layers, frames, onion skin, symmetry, region-diff undo, PNG/GIF/sheet export.",
+ "fit": 2,
+ "fit_why": "Desktop only, so not embeddable; its feature list and region-diff undo are a good checklist for our own editor.",
+ "effort": 5,
+ "effort_why": "Would need a rewrite for the web.",
+ "needs": "Nothing.",
+ "next": "Use as a feature checklist only.",
+ "checked": "2026-11-16: project page read (pixels-t.github.io)"
+}

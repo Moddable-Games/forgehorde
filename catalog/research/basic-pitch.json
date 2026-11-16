@@ -1,0 +1,16 @@
+{
+ "id": "basic-pitch",
+ "name": "Basic Pitch",
+ "url": "https://github.com/spotify/basic-pitch",
+ "area": "music",
+ "licence": "Apache 2.0 (GitHub API)",
+ "status": "adopted",
+ "what": "Spotify's audio-to-MIDI model: polyphonic notes with pitch bends from any instrument; ships TensorFlow, CoreML, TFLite and ONNX copies of one small model.",
+ "fit": 5,
+ "fit_why": "Notes from samples, stems or a hum into lmms-song.py plans and a future DAW.",
+ "effort": 1,
+ "effort_why": "basic-pitch 0.4.0 installed without its TensorFlow pin (no build for Python 3.12 on macOS) and run on onnxruntime; needs setuptools<81 for resampy.",
+ "needs": "The music venv.",
+ "next": "Done: audio-notes tool. Checked: the bass stem of APARTMENT_01 against MUS_APT_01, 48 of 49 notes the chord root or fifth.",
+ "checked": "2026-11-16: licence from the GitHub API; used"
+}

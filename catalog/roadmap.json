@@ -220,12 +220,12 @@
      "result": "vision tool (Qwen2.5-VL 7B, Apache 2.0, through Ollama): caption, check against a prompt, or ask; about 18 s an answer. On the SDXL noodle stall its caption was right (a market stall with fruit and bottles) but its prompt check still said 'close' to a noodle stall: captions good, checks need a second look."
     },
     {
-     "text": "Demucs stem separation (MIT): drums, bass and the rest from library samples for LMMS song plans",
-     "status": "later"
+     "text": "Demucs stem separation (MIT): drums, bass and the rest from library samples for LMMS song plans (stem-split tool, 2026-11-16: HTDemucs 4 or 6 stems on MPS)",
+     "status": "done"
     },
     {
-     "text": "Basic Pitch audio to MIDI (Apache 2.0): melodies from samples or a hum into notes for lmms-song.py",
-     "status": "later"
+     "text": "Basic Pitch audio to MIDI (Apache 2.0): melodies from samples or a hum into notes for lmms-song.py (audio-notes tool, 2026-11-16: ONNX on the CPU; bass stem of APARTMENT_01 checked against its song plan, 48 of 49 notes right)",
+     "status": "done"
     },
     {
      "text": "Apply art-check repairs to the in-game buildings: review the repaired copies, then rebuild and upload the master sheets (pieces keep their Studio settings)",
@@ -293,6 +293,40 @@
     },
     {
      "text": "Docker image for a GPU server",
+     "status": "idea"
+    }
+   ]
+  },
+  {
+   "title": "7. One studio for every asset",
+   "why": "Long term, ForgeHorde becomes a single studio for every asset. Everything a tool generates stays editable (layers, tracks, frames, keyframes rather than flattened files, as OpenFilm keeps a film as editable pages), and people working in the editors can call any tool from them: cut out, upscale, recolour, voice, stem-split, extend a clip. Editors: fork permissive open-source ones and restyle them where the licence allows; build our own lighter versions where it does not, or where a fork would never feel like ForgeHorde. The tools under test now become studio features.",
+   "steps": [
+    {
+     "text": "Editable outputs: tools write a project form beside the flat file (layered PSD-like JSON for pictures, stems and MIDI for music, an OpenFilm-style film folder for video) so any result opens in an editor",
+     "status": "idea"
+    },
+    {
+     "text": "Pixel editor: Piskel (Apache 2.0) vendored and restyled, opening Gallery pictures and saving new job outputs; Atelier (MIT) for agent edits over MCP",
+     "status": "idea"
+    },
+    {
+     "text": "DAW: openDAW (AGPL-3.0) tried locally, then fork or our own arranger for stems, notes and sketches",
+     "status": "idea"
+    },
+    {
+     "text": "Video editor: OpenCut (MIT) tried locally; its timeline in a ForgeHorde page for cutting video-tool clips with voices and music",
+     "status": "idea"
+    },
+    {
+     "text": "One look across all three: our tokens, fonts and panels over the forks, or our own editors with theirs as reference",
+     "status": "idea"
+    },
+    {
+     "text": "Tools inside the editors: any ForgeHorde tool runs on a selection (a layer, a clip, a region) and its result comes back as a new layer or clip",
+     "status": "idea"
+    },
+    {
+     "text": "OpenFilm (MIT) as the video project format: films as folders of pages, footage and sound that agents and people both edit",
      "status": "idea"
     }
    ]

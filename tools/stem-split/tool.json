@@ -1,0 +1,23 @@
+{
+ "id": "stem-split",
+ "name": "Stem split",
+ "model_name": "HTDemucs",
+ "summary": "Splits a song into its parts: drums, bass, vocals and the rest, or six parts with guitar and piano. Each part is a WAV the full length of the song, ready for LMMS, a DAW or the notes tool. Demucs on the Mac's GPU; about a minute per song.",
+ "category": "audio",
+ "runtime": "music",
+ "entry": "run.py",
+ "heavy": true,
+ "inputs": {
+  "audio": {"type": "audio", "label": "Song", "required": true, "help": "WAV, MP3, FLAC or Ogg, or a sound from the Gallery."},
+  "stems": {"type": "choice", "label": "Parts", "default": "4",
+            "choices": [{"value": "4", "label": "Drums, bass, vocals, other"}, {"value": "6", "label": "Six: adds guitar and piano"}]},
+  "seconds": {"type": "number", "label": "Only the first … seconds", "default": 0, "min": 0, "max": 600, "step": 1,
+              "help": "0 = the whole song."},
+  "shifts": {"type": "number", "label": "Passes", "default": 1, "min": 1, "max": 5, "step": 1,
+             "help": "More passes average out artefacts, at that many times the time."}
+ },
+ "outputs": ["audio"],
+ "model": "adefossez/HTDemucs and HTDemucs-6s (demucs 4.1.0)",
+ "licence": "Demucs MIT (repository LICENSE, GitHub API, read 2026-11-16); the weights repositories on Hugging Face state no licence of their own.",
+ "source": "https://github.com/adefossez/demucs"
+}

@@ -33,7 +33,7 @@ export async function render(view, [arg]) {
   const pickers = {};   // image input name -> its click stage (for a points input)
   for (const [name, spec] of Object.entries(tool.inputs || {})) {
     let input;
-    if (spec.type === "image") {
+    if (spec.type === "image" || spec.type === "audio") {
       const field = imageInput(spec, (url) => pickers[name]?.show(url), given[name]);
       fields[name] = { spec, value: field.value };
       form.append(field.node);
@@ -112,16 +112,20 @@ function lastRun(jobs, toolId) {
     m.swap_grew_gb >= 0.5 ? `, swap grew ${m.swap_grew_gb} GB` : "")];
 }
 
-// An image input: pick a file, it uploads at once (POST /api/uploads) and the
-// field's value is the upload id. `preset` (an upload id or job:<id>/<file>)
-// starts it filled, as when the Gallery sends a picture over.
+// An image or audio input: pick a file, it uploads at once (POST /api/uploads)
+// and the field's value is the upload id. `preset` (an upload id or
+// job:<id>/<file>) starts it filled, as when the Gallery sends a file over.
 function imageInput(spec, onImage, preset) {
   let id = preset || null;
-  const status = el("span.hint", {}, preset ? `Using ${preset.startsWith("job:") ? "a picture from the gallery" : "an earlier upload"}. Pick a file to replace it.` : spec.help || "");
-  const preview = el("img.input-preview", { alt: "", hidden: !preset,
-    src: preset ? (preset.startsWith("job:") ? `/api/outputs/${preset.slice(4)}` : `/api/uploads/${preset}`) : null });
-  if (preset) setTimeout(() => onImage(preview.src));
-  const file = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif" });
+  const sound = spec.type === "audio";
+  const what = sound ? "a sound" : "a picture";
+  const status = el("span.hint", {}, preset ? `Using ${preset.startsWith("job:") ? `${what} from the gallery` : "an earlier upload"}. Pick a file to replace it.` : spec.help || "");
+  const src = preset ? (preset.startsWith("job:") ? `/api/outputs/${preset.slice(4)}` : `/api/uploads/${preset}`) : null;
+  const preview = sound ? el("audio.input-preview", { controls: true, preload: "none", hidden: !preset, src })
+    : el("img.input-preview", { alt: "", hidden: !preset, src });
+  if (preset && !sound) setTimeout(() => onImage(preview.src));
+  const file = el("input", { type: "file", accept: sound ? "audio/wav,audio/x-wav,audio/mpeg,audio/flac,audio/ogg,.wav,.mp3,.flac,.ogg"
+    : "image/png,image/jpeg,image/webp,image/gif" });
   file.addEventListener("change", async () => {
     const f = file.files[0];
     if (!f) return;
@@ -137,12 +141,12 @@ function imageInput(spec, onImage, preset) {
       const url = URL.createObjectURL(f);
       preview.src = url;
       preview.hidden = false;
-      onImage(url);
+      if (!sound) onImage(url);
     } catch (e) {
       status.textContent = `Upload failed: ${e.message}`;
     }
   });
-  return { node: el("label.field", {}, el("span.label", {}, spec.label || "Image"), file, preview, status), value: () => id };
+  return { node: el("label.field", {}, el("span.label", {}, spec.label || (sound ? "Sound" : "Image")), file, preview, status), value: () => id };
 }
 
 // A points input: click the image to keep that part, shift-click to leave
