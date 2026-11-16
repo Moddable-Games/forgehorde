@@ -73,7 +73,7 @@ def main():
 
     kept = float((alpha > 127).mean())
     print(json.dumps({"files": ["cutout.png", "mask.png", "check.png"], "data": {
-        "size": list(cut.size), "kept_share": round(kept, 3), "device": device,
+        "size": list(cut.size), "box": list(box), "kept_share": round(kept, 3), "device": device,
         "load_seconds": round(loaded - started, 1), "seconds": round(time.time() - loaded, 1)}}))
 
 

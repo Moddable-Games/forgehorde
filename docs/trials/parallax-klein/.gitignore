@@ -1,0 +1,3 @@
+# scene media stay local (regenerate with assemble.py)
+*.mp4
+*.webp

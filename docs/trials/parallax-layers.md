@@ -13,4 +13,17 @@
 
 **Method that works:** Klein cannot pick a layer out, but it can paint in what is behind one. Depth (or a cut-out) decides each layer; for each layer from the front, paint it magenta on the picture behind it and ask Klein to fill the magenta: figure -> clean plate; rooftop -> far city. Every result keeps the full 1344 x 768 frame. Use each fill only inside its own mask (Klein re-grades the rest slightly).
 
+## A whole scene from Klein layers (2026-11-16, later)
+
+Four layers, nearest first, rendered with the parallax tool's own renderer and page (`docs/trials/parallax-klein/`, `assemble.py`; open `/trials/parallax-klein/parallax.html` on the server):
+
+1. **Figure**: cut from the original by BiRefNet (the cutout tool now records its crop `box`). A difference mask against the clean plate lost the legs (Klein redrew that area much the same) and a looser threshold took in the background Klein had slightly redrawn.
+2. **Rooftop**: the clean plate where depth > 0.5. Moves with the figure, so the feet stay planted (the figure measured 0.72 against the rooftop's average of 0.80: one depth per layer cannot hold both).
+3. **City**: the "city continues below" fill where depth > 0.15; its leftover magenta corner painted out by Telea.
+4. **Far skyline and sky**: Telea fill behind the city. Klein failed both ways here: a 58 % hole came back still magenta (2 seeds), and a 13 % strip along the skyline came back magenta too, with seed 11 tinting the whole frame pink. **Klein fills solid areas (a figure, the bottom quarter) but not large holes or thin strips.**
+
+Against the tool as it is (Telea for every hidden part, job 20261116-142539-ef61a4) at the far ends of a 3 % drift: the tool leaves a ghost outline and a smudged patch beside the figure; the Klein layers show the canal and monorail cleanly behind it. The far strip is haze, so Telea is enough there.
+
+**Method:** Klein fills for what solid near things hide (figure, foreground), BiRefNet for the figure's edge, Telea for thin strips of haze or sky.
+
 **Next:** a "Layers by fill" option in the parallax tool: depth bands as now, then a Klein fill for each band's hidden area (heavy, about 2 minutes per layer), so the far layers are whole.
