@@ -163,8 +163,8 @@
      "result": "2026-11-15: replaces the one-off comparison page made for the image trial. Tool runs take a collection and a label (form, REST, MCP)."
     },
     {
-     "text": "Qwen-Image 2.1 (Qwen research licence, non-commercial) on the trial's ten prompts through stable-diffusion.cpp",
-     "status": "next",
+     "text": "Qwen-Image 2.1 (Qwen research licence, non-commercial) on the trial's ten prompts through stable-diffusion.cpp (done 2026-11-16: 23-29 min a picture, 9-15 GB; dark on our prompts, black ground; good hero with a reference. Not adopted: Klein 4B is faster and Apache 2.0. docs/trials/image-models.md)",
+     "status": "done",
      "result": "Built 2026-11-15 (Metal, sandboxed, no network). First picture: 768 px vending machine in 12.7 min, 5.4 GB; the ten trial pictures queued in the trial's collection."
     },
     {
