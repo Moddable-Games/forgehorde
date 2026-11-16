@@ -13,6 +13,12 @@
 | Klein 4B, attack board (hero, 4 frames) | Wind-up, energy punch, guard, recover | about 2 min | Reads as a sequence; the energy colours the second frame |
 | Puppet walk (Neon Knights `puppet-walk.py`) on the Klein turnaround | 8-frame walk in all four directions | seconds | Side views swing the legs, but where the art already shows two legs the copy adds a third boot; front and back as the baseline |
 | Wan 2.2 TI2V 5B, a side view as start picture | 33 frames, 512 x 512, cut to 12 by the Sprite sheet tool's video mode | 9 min, 7.4 GB each | Medic: a real walk, the legs step through the clip (mean change 5.6 levels a frame round the legs), but it half-turns to the viewer in the early frames. Hero: almost still (1.5 levels a frame): Wan held the long-robed figure in place |
+| Klein 4B, short prompts from a side-view reference ("four frames walking left, well apart") | 4 frames | about 2 min | Worse: Klein mostly copied the reference four times; where a frame changed it drew a different, unhooded person |
+| Klein 4B, walk board with every leg position spelled out (medic, 2 seeds) | 5 frames each | about 2 min | More leg variety than the plain prompt, but the facing flips between frames |
+| Klein 4B with a pose board or single pose silhouettes (from the Wan medic walk) as second reference | 5-6 frames / 1 each | about 2.5 min each | Silhouettes ignored: every frame copies the reference standing pose. Klein follows the first reference's pose, not the second picture |
+| Klein 4B redrawing puppet-walk frames (puppet frame first, hero second), one frame at a time | 1 each | about 2.7 min, 11 GB | The best side view of the hero so far (true profile, two boots, sash and gauntlets kept), but all four in the same mid-stride pose: a key pose, not a sequence |
+
+**So far:** Klein gives clean key poses and turnarounds; real motion only came from Wan (the medic). Pose-following generation needs pose conditioning (ControlNet-style), which our Klein route does not have.
 
 ## What the tools learned
 

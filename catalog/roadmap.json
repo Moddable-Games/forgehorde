@@ -344,6 +344,10 @@
     {
      "text": "Pages a tool writes (parallax.html) are served from ForgeHorde's own origin with the owner's cookie: fine for our own templates, but before any tool writes a page from outside content, serve outputs from a separate origin or sandbox them.",
      "status": "todo"
+    },
+    {
+     "text": "Parallax layers filled by Klein (trial 2026-11-16, docs/trials/parallax-layers.md): for each depth band from the front, paint it magenta on the picture behind and ask Klein to fill it; clean plate and far city worked on the rooftop title, full frame, no shift. Next: a 'layers by fill' option in the parallax tool",
+     "status": "next"
     }
    ]
   }
