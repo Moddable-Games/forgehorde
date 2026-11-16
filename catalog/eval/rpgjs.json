@@ -1,0 +1,126 @@
+{
+ "name": "rpgjs",
+ "title": "Neon Knights repo questions",
+ "about": "Questions on the Neon Knights repository (rpgjs: tools, game source, project notes) for repo question answering. Every answer is backed by a quote found word for word in the corpus (data/corpus/rpgjs). Written 2026-11-16 from the project's own notes and scripts.",
+ "items": [
+  {
+   "id": "studio-map-size",
+   "question": "What map sizes does RPGJS Studio allow, in tiles?",
+   "answer": "20-50 tiles wide by 15-50 tall",
+   "accept": [
+    "20 to 50 wide",
+    "15 to 50 tall"
+   ],
+   "source": "rpgjs/RPGSTUDIO.md",
+   "quote": "Map size is 20-50 tiles wide by 15-50 tall (48 px tiles)."
+  },
+  {
+   "id": "studio-gen-kinds",
+   "question": "Which values does Studio's map generation `kind` accept?",
+   "answer": "`landscape`, `interior` and `dungeon`",
+   "accept": [
+    "landscape, interior and dungeon",
+    "landscape interior dungeon"
+   ],
+   "source": "rpgjs/RPGSTUDIO.md",
+   "quote": "Map generation `kind` accepts `landscape`, `interior` and `dungeon`"
+  },
+  {
+   "id": "studio-gen-cost",
+   "question": "How many credits does a Studio map generation run cost?",
+   "answer": "50 credits",
+   "accept": [
+    "50"
+   ],
+   "source": "rpgjs/RPGSTUDIO.md",
+   "quote": "Prepare is free; a run costs 50 credits (the docs say 45)."
+  },
+  {
+   "id": "route-speeds",
+   "question": "Which speeds does Studio's move_route change_speed accept?",
+   "answer": "0.2, 0.5, 1, 3, 5, 7, 10",
+   "accept": [],
+   "source": "rpgjs/RPGSTUDIO.md",
+   "quote": "`move_route` `change_speed` accepts only 0.2, 0.5, 1, 3, 5, 7, 10."
+  },
+  {
+   "id": "hero-height",
+   "question": "How tall is a standing person in the Neon Knights art scale contract?",
+   "answer": "79 px",
+   "accept": [
+    "79 pixels",
+    "79"
+   ],
+   "source": "rpgjs/ART-SPEC.md",
+   "quote": "A standing person is 79 px tall."
+  },
+  {
+   "id": "door-size",
+   "question": "How tall and wide must an enterable front door be in the art spec?",
+   "answer": "88-96 px tall and 48-64 px wide",
+   "accept": [
+    "88 to 96 px tall",
+    "88-96 tall"
+   ],
+   "source": "rpgjs/ART-SPEC.md",
+   "quote": "Each building has one enterable front door 88-96 px tall and 48-64 px wide"
+  },
+  {
+   "id": "car-length",
+   "question": "How long are cars in the art spec?",
+   "answer": "170 px",
+   "accept": [
+    "170 pixels",
+    "170"
+   ],
+   "source": "rpgjs/ART-SPEC.md",
+   "quote": "Cars 170 px long."
+  },
+  {
+   "id": "export-port",
+   "question": "Which local port does the Studio export game run on?",
+   "answer": "5191",
+   "accept": [],
+   "source": "rpgjs/README.md",
+   "quote": "http://localhost:5191"
+  },
+  {
+   "id": "sandbox-port",
+   "question": "Which port does the old sandbox game use?",
+   "answer": "5193",
+   "accept": [],
+   "source": "rpgjs/README.md",
+   "quote": "`games/sandbox` (port 5193)"
+  },
+  {
+   "id": "game-shot-port",
+   "question": "Which Chrome debugging port does game-shot.mjs use unless CDP_PORT is set?",
+   "answer": "9333",
+   "accept": [],
+   "source": "rpgjs/tools/studio/game-shot.mjs",
+   "quote": "const PORT = process.env.CDP_PORT ?? '9333';"
+  },
+  {
+   "id": "car-step",
+   "question": "In cars.mjs, how is a car route's step size in px worked out from its speed?",
+   "answer": "Math.floor(32 / speed) * speed",
+   "accept": [
+    "floor(32 / speed) * speed",
+    "floor(32/speed)*speed"
+   ],
+   "source": "rpgjs/tools/studio/cars.mjs",
+   "quote": "const stepPx = (speed) => Math.floor(32 / speed) * speed;"
+  },
+  {
+   "id": "map-close",
+   "question": "In the browser game, how long after the player leaves is a map closed?",
+   "answer": "3 s",
+   "accept": [
+    "3 seconds",
+    "three seconds"
+   ],
+   "source": "rpgjs/LOCAL-FIXES.md",
+   "quote": "A map is closed 3 s after the player has moved on"
+  }
+ ]
+}

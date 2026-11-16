@@ -9,6 +9,7 @@ export function absorb(answer, piece) {
   if (piece.delta) answer.content += piece.delta;
   if (piece.thinking) answer.thinking += piece.thinking;
   if (piece.done) answer.stats = piece.done;
+  if (piece.sources) Object.assign(answer, { sources: piece.sources, search: piece.search, corpus: piece.corpus });
   if (piece.error) {
     answer.error = piece.error;
     answer.errorCode = piece.code;
@@ -54,7 +55,17 @@ export function bubble(m, { system = "" } = {}) {
     el("div.body", {}, m.content ? md(m.content) : el("span.empty", {}, m.error ? "" : "…")),
     m.error ? el("p.error", {}, m.error) : null,
     m.errorCode === "not_downloaded" ? downloadButton(m.model) : null,
+    m.sources?.length ? sources(m) : null,
     el("div.msg-actions", {}, meta, m.content ? copyButton(() => m.content) : null));
+}
+
+// The passages a corpus search gave the model, each openable to read what it saw.
+function sources(m) {
+  const how = m.search === "hybrid" ? "meaning and words" : "words";
+  return el("details.sources", {}, el("summary", {}, `Sources: ${m.sources.length} passages from ${m.corpus || "the corpus"} (search by ${how})`),
+    el("ol", {}, m.sources.map((s) => el("li", {}, el("details", {},
+      el("summary", {}, el("code", {}, s.doc), el("span.muted.small", {}, ` passage ${s.n + 1}`)),
+      el("pre.source-text", {}, s.text))))));
 }
 
 // For a model not on disk yet: queue its download (a job) and go to Jobs to watch it.

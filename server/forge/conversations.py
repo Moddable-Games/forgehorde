@@ -50,7 +50,25 @@ def listing():
     return sorted(out, key=lambda c: c["updated"], reverse=True)
 
 
+REPO_RULES = ("Answer from the numbered passages from the project's own files given with the question. "
+              "Name the file you take each point from, like [2] tools/studio/cars.mjs. If the passages do not "
+              "cover the question, say so plainly instead of guessing.")
+
+
+def _with_passages(m):
+    """A question asked of a corpus, as the model sees it: its passages first."""
+    text = "\n\n".join(f"[{n}] {h['doc']}\n{h['text']}" for n, h in enumerate(m["context"], 1))
+    return f"Passages from {m['corpus']}:\n\n{text}\n\nQuestion: {m['content']}"
+
+
 def prompt_messages(convo):
-    """The messages a model sees: system prompt first, then the chat (roles and text only)."""
-    msgs = [{"role": "system", "content": convo["system"]}] if convo.get("system") else []
-    return msgs + [{"role": m["role"], "content": m["content"]} for m in convo["messages"]]
+    """The messages a model sees: system prompt first, then the chat (roles and text only).
+    A question asked of a corpus carries its passages, but only the latest one: earlier
+    questions go as asked, so a long chat does not fill the context with old passages."""
+    system = convo.get("system") or ""
+    last = max((i for i, m in enumerate(convo["messages"]) if m["role"] == "user"), default=-1)
+    if last >= 0 and convo["messages"][last].get("context"):
+        system = (system + "\n\n" + REPO_RULES).strip()
+    msgs = [{"role": "system", "content": system}] if system else []
+    return msgs + [{"role": m["role"], "content": _with_passages(m) if i == last and m.get("context") else m["content"]}
+                   for i, m in enumerate(convo["messages"])]

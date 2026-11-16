@@ -7,7 +7,7 @@ import { promptTools } from "./prompts.js";
 let state = { convo: null, models: [], prompts: [], busy: false, abort: null };
 
 export async function render(view, [cid]) {
-  const [models, convos, prompts] = await Promise.all([get("/api/models"), get("/api/conversations"), get("/api/prompts")]);
+  const [models, convos, prompts, corpora] = await Promise.all([get("/api/models"), get("/api/conversations"), get("/api/prompts"), get("/api/corpus")]);
   state.models = models;
   state.prompts = prompts;
   state.convo = cid ? await get(`/api/conversations/${cid}`) : null;
@@ -35,6 +35,13 @@ export async function render(view, [cid]) {
   const think = el("select", { id: "think", "aria-label": "Reasoning" },
     el("option", { value: "off" }, "Thinking off"), el("option", { value: "on" }, "Thinking on"), el("option", { value: "default" }, "Model default"));
 
+  // Answer from a project's own files: each question first fetches its best passages.
+  const searchIn = el("select", { id: "search-in", "aria-label": "Answer from" },
+    el("option", { value: "" }, "No project files"),
+    corpora.filter((c) => c.manifest).map((c) => el("option", { value: c.name }, `Answer from ${c.name} (${c.manifest.documents} files)`)));
+  const lastCorpus = [...(state.convo?.messages || [])].reverse().find((m) => m.role === "user")?.corpus;
+  searchIn.value = lastCorpus || "";
+
   const messages = el("div.messages", { id: "messages" });
   const input = el("textarea", { id: "input", rows: 2, placeholder: "Your message (Enter sends, Shift+Enter for a new line)" });
   const sendButton = el("button.primary", { onclick: () => submit() }, "Send");
@@ -54,14 +61,20 @@ export async function render(view, [cid]) {
       c.title, el("small", {}, `${c.model.replace(/^ollama:|^mlx:mlx-community\//, "")}, ${c.messages} messages`))) : el("p.empty", {}, "Chats you start are kept here."));
 
   view.append(el("div.chat", {}, side, el("section.chat-main", {},
-    el("div.chat-toolbar", {}, modelSelect, think, sysToggle),
+    el("div.chat-toolbar", {}, modelSelect, think, searchIn, sysToggle),
     sysBox,
     messages,
     el("div.composer", {}, input, el("div.composer-buttons", {}, sendButton, stopButton)))));
   if (!state.convo?.messages?.length) messages.append(el("p.empty", {},
     "Pick a model above and send a message. Each answer shows its model and speed; Compare sends the same prompt to several models."));
 
-  for (const m of state.convo?.messages || []) messages.append(bubble(m, { system: state.convo.system }));
+  // a saved answer shows the passages its question was given
+  let asked = null;
+  for (const m of state.convo?.messages || []) {
+    if (m.role === "user") asked = m;
+    const shown = m.role === "assistant" && asked?.context ? { ...m, sources: asked.context, search: asked.search, corpus: asked.corpus } : m;
+    messages.append(bubble(shown, { system: state.convo.system }));
+  }
   messages.scrollTop = messages.scrollHeight;
   input.focus();
 
@@ -82,6 +95,7 @@ export async function render(view, [cid]) {
     const body = {
       model: modelSelect.value, message: text, conversation_id: state.convo?.id || null, system: system.value,
       think: think.value === "default" ? null : think.value === "on",
+      ...(searchIn.value ? { corpus: searchIn.value } : {}),
     };
     try {
       await stream("/api/chat", body, (piece) => {

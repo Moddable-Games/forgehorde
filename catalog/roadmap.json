@@ -90,8 +90,8 @@
      "result": "2026-11-14 (rerun after a power cut): rulebook with word search 40-43 of 50 (Phi-4 mini 43, Gemma 4 40); engine issues with search 8-12 of 40 (Ministral 12 hybrid); Workbench 9-11 of 20 for Gemma 4, Qwen3.5 4B and Ministral, Phi-4 mini 3. None beats qwen3.5:9b overall."
     },
     {
-     "text": "Repo question answering: index a project (rpgjs, moddable) and ask a local model about it with retrieval",
-     "status": "later"
+     "text": "Repo question answering: index a project (rpgjs, moddable) and ask a local model about it with retrieval (2026-11-16: corpus rpgjs, 237 files, 2,404 passages with embeddings; Chat has \"Answer from <corpus>\", passages shown under each answer. Set \"Neon Knights repo questions\", 12 quoted answers, Qwen3.5 9B: 0 of 12 closed book, 10 of 12 with word or hybrid search; both misses were passages the search did not find.)",
+     "status": "done"
     },
     {
      "text": "Bigger models on a remote GPU box (Qwen3.5 27B, 35B-A3B) behind the same API",

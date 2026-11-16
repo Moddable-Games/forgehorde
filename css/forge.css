@@ -573,3 +573,8 @@ audio.input-preview { width: 100%; max-width: 420px; }
 
 /* a run's non-image parts, listed by name beside the thumbnails */
 .gallery-part { display: inline-block; padding: 4px 8px; background: var(--panel-2); border-radius: var(--radius-s); font-size: var(--fs-s); }
+
+/* the passages a corpus search gave the model, under its answer */
+details.sources { margin-top: 8px; font-size: var(--fs-s); }
+details.sources ol { margin: 6px 0 0; padding-left: 22px; display: grid; gap: 4px; }
+details.sources pre.source-text { max-height: 240px; overflow: auto; white-space: pre-wrap; background: var(--panel-2); padding: 8px; border-radius: var(--radius-s); }

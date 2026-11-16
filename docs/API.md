@@ -96,6 +96,8 @@ The response is one JSON object per line:
 {"done": {"tokens": 12, "prompt_tokens": 20, "seconds": 0.9, "tokens_per_s": 31.5}}
 ```
 
+To answer from a project's own files, add `"corpus": "rpgjs"` (any built corpus; `"passages": 6` by default, up to 12). The question is searched first (meaning and words when the corpus's embedding index is current, else words), the passages go to the model with this question only, and the stream starts with `{"sources": [{doc, n, text, score}], "search": "hybrid", "corpus": "rpgjs"}` after the conversation id.
+
 Two rarer pieces: `{"replace": {"content", "thinking"}}` resets the answer so far (see below), and `{"error", "code"}` ends it (`code: "not_downloaded"` for an MLX model not on disk yet).
 
 Some models think whatever the switch says (Qwen3 "Thinking" editions such as `qwen3:4b` open a think block on every reply). With thinking off, ForgeHorde moves their reasoning into `thinking` pieces and marks `done.thinks_regardless: true`.

@@ -56,6 +56,8 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 - The voice check compares Japanese and Chinese by how they are read (kana, pinyin), so a word written in kanji in the script and kana by Whisper no longer counts as a mistake
 - Parallax tool: one picture into a moving depth scene, as a looping MP4 (camera drift, orbit, push or rise) and a web page that follows the pointer or a phone's tilt; what each layer hides is painted in, and depth edges are sharpened so outlines move as one piece
 - Every picture in the Gallery can be made into a parallax scene
+- Chat can answer from a project's own files: pick "Answer from rpgjs" (or moddable) and each question goes to the model with the best-matching passages, listed under the answer as Sources
+- The Neon Knights repository is a corpus (tools, game source and project notes; 237 files) with a 12-question set: Qwen3.5 9B goes from 0 of 12 on its own to 10 of 12 with the repo's passages
 - Music sketch tool: a song or loop from a description, instrumental or with lyrics, made here by ACE-Step 1.5 (MIT), its planner choosing tempo, key and structure; about two minutes for 30 seconds
 - Stem split timed with nothing else running: 10 seconds for a minute of music
 - The Gallery shows each run's end results only: a parallax run is its videos, with the depth layers and the web page under Parts in the details (tools name their results)

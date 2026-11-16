@@ -1,0 +1,16 @@
+{
+ "name": "rpgjs",
+ "about": "Neon Knights (the rpgjs folder, private repository msmalley/neon-knights): the build, Studio and art tools, the local game's source and plugins, and the project's own notes (Studio quirks, local fixes, district kit, art spec). Data files (maps, rosters) left out. For repo question answering, 2026-11-16.",
+ "root": "../..",
+ "skip_names": ["CLAUDE.md", "AGENTS.md", "auth.md", ".env", "package-lock.json"],
+ "skip_dirs": ["node_modules", "dist", "_site", ".claude", ".git", ".wrangler", "vendor", ".venv", ".cache"],
+ "max_chars": 200000,
+ "sources": [
+  {"repo": "rpgjs", "kind": "docs", "include": ["*.md", "docs/**/*.md"],
+   "licence": "none stated (private repository)"},
+  {"repo": "rpgjs", "kind": "code", "include": ["tools/**/*.mjs", "tools/**/*.js", "tools/**/*.py", "tools/**/*.sh", "*.sh"],
+   "licence": "none stated (private repository)"},
+  {"repo": "rpgjs", "kind": "code", "include": ["games/studio-export/src/**/*.ts", "games/studio-export/src/**/*.ce", "games/studio-export/*.sh", "games/studio-export/scripts/**/*.mjs"],
+   "licence": "none stated (private repository)"}
+ ]
+}

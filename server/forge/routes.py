@@ -1,4 +1,5 @@
 """The REST API (/api/...). Documented in docs/API.md and live at /api/docs."""
+import asyncio
 import json
 import re
 import shutil
@@ -73,6 +74,8 @@ class ChatIn(BaseModel):
     options: dict = {}                     # temperature, top_p, num_predict, num_ctx
     think: bool | None = None              # reasoning on or off, for models that have it
     save: bool = True                      # False: one-off, nothing written
+    corpus: str | None = None              # answer from this corpus: its best passages go with the question
+    passages: int = Field(6, ge=1, le=12)  # how many
 
 
 @api.post("/chat")
@@ -90,10 +93,21 @@ async def chat(body: ChatIn, c: Caller = Depends(scoped("chat"))):
     if body.system is not None:
         convo["system"] = body.system
     convo["model"] = body.model
-    convo["messages"].append({"role": "user", "content": body.message, "at": time.strftime("%H:%M")})
+    asked = {"role": "user", "content": body.message, "at": time.strftime("%H:%M")}
+    if body.corpus:
+        if body.corpus not in corpus.names():
+            raise HTTPException(404, "no such corpus")
+        # meaning and words when the embedding index is current, else words alone
+        mode = "hybrid" if retrieve.status(body.corpus)["current"] else "words"
+        hits = await asyncio.to_thread(retrieve.search, body.corpus, body.message, body.passages, mode)
+        asked.update({"corpus": body.corpus, "search": mode, "context": hits,
+                      "sources": [{"doc": h["doc"], "n": h["n"], "score": h["score"]} for h in hits]})
+    convo["messages"].append(asked)
 
     async def stream():
         yield json.dumps({"conversation": convo["id"]}) + "\n"
+        if asked.get("sources"):
+            yield json.dumps({"sources": asked["context"], "search": asked["search"], "corpus": body.corpus}) + "\n"
         answer = {"content": "", "thinking": "", "stats": {}}
         try:
             async for piece in backends.chat(body.model, conversations.prompt_messages(convo), body.options, body.think):
