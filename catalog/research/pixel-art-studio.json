@@ -4,13 +4,13 @@
  "url": "https://github.com/velteyn/pixel-art-studio",
  "area": "sprite animation",
  "licence": "GPL-3.0 (GitHub API)",
- "status": "idea",
+ "status": "adopted",
  "what": "PyQt desktop app driving AUTOMATIC1111 or ComfyUI: text -> pixel-art anchor -> pixel snap -> north/east/west variants -> per-action pose frames (OpenPose + Depth ControlNet, frames 2+ add a Reference unit from frame 1) -> frames recovered by chroma mask -> aligned on a foot baseline in 256 px cells -> palette quantised -> packed into a sheet with manifest.json and a GIF. Nine action presets (idle 10, walk 8, run 8, attack 8, hurt 6, jump 6, death 10, shoot 6, slash 8) and a bundled OpenPose/depth pose library.",
  "fit": 3,
  "fit_why": "The flow is the one we want for characters (anchor, directions, actions, sheet), and its last three steps are plain image code we could write ourselves. The generation half needs ComfyUI or A1111, SD1.5 ControlNet and an NVIDIA GPU; its checkpoints are Civitai models with mixed licences; the 'pixelate last' experiment has a protocol but no recorded results.",
  "effort": 3,
  "effort_why": "Ideas only (GPL-3.0: no code copied). Our own frame tool is small; pose-guided frames on this Mac need a FLUX.2 Klein reference test first.",
  "needs": "Nothing to install for the ideas.",
- "next": "Borrow the flow, not the code: a ForgeHorde 'sprite sheet' tool (recover frames from a board or a folder, foot-baseline align, shared palette, pack, manifest, GIF), then test Klein with the character as reference plus a pose picture for each frame.",
+ "next": "Its flow lives in our Sprite sheet tool (2026-11-16): frame recovery, foot alignment, one palette, sheet, manifest and GIF. Still to try: its idea of identity from frame 1 for model-made frames (Klein reference).",
  "checked": "2026-11-16: licence from the GitHub API, README, CONTEXT.md and the animation, pose-splitter, mixel-fix and frame-alignment specs read"
 }

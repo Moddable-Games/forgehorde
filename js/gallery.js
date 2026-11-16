@@ -165,6 +165,7 @@ function zoom(i, dialog) {
         i.kind === "image" ? el("button", { type: "button", onclick: asReference }, "Use as reference") : null,
         // a picture becomes a moving depth scene (video and web page)
         i.kind === "image" ? el("button", { type: "button", onclick: () => rerun("parallax", { image: `job:${i.job}/${i.file}` }) }, "Make a parallax scene") : null,
+        i.kind === "image" ? el("button", { type: "button", onclick: () => rerun("sprite-sheet", { image: `job:${i.job}/${i.file}` }) }, "Make a sprite sheet") : null,
         // a sound feeds the audio tools: its parts, or its notes
         i.kind === "audio" ? el("button", { type: "button", onclick: () => rerun("stem-split", { audio: `job:${i.job}/${i.file}` }) }, "Split into stems") : null,
         i.kind === "audio" ? el("button", { type: "button", onclick: () => rerun("audio-notes", { audio: `job:${i.job}/${i.file}` }) }, "Turn into notes") : null,

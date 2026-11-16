@@ -17,6 +17,7 @@
     "sdxl-image",
     "sam-cutout",
     "birefnet-cutout",
+    "sprite-sheet",
     "art-check",
     "vision",
     "depth-map",

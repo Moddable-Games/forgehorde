@@ -1,0 +1,30 @@
+{
+ "id": "sprite-sheet",
+ "name": "Sprite sheet",
+ "model_name": "No model (baseline)",
+ "summary": "A character picture into a game-ready sprite sheet: background cut out, shrunk to the art's true pixel size on one palette, and either animated from its own pixels (idle, walk, hop, hurt: the baseline other animation tools are compared to) or, for a board of frames from a model or by hand, split, aligned on the feet and packed. Sheet, GIFs and a manifest. Seconds.",
+ "category": "image",
+ "runtime": "audio",
+ "entry": "run.py",
+ "heavy": false,
+ "inputs": {
+  "image": {"type": "image", "label": "Character or board", "required": true,
+   "help": "One front-facing character, or several frames on one picture. Transparent, or on a flat background colour (magenta, green...)."},
+  "mode": {"type": "choice", "label": "What it is", "default": "animate", "choices": [
+   {"value": "animate", "label": "One character: animate it (baseline)"},
+   {"value": "board", "label": "A board of frames: split and pack"}]},
+  "actions": {"type": "text", "label": "Actions", "default": "idle, walk, hop, hurt", "max_length": 100,
+   "help": "For one character: any of idle, walk, hop, hurt, comma separated."},
+  "height": {"type": "number", "label": "Sprite height (px)", "default": 0, "min": 0, "max": 512, "step": 1,
+   "help": "0 = the art's own pixel size. Neon Knights' hero is 79 px."},
+  "colours": {"type": "number", "label": "Colours", "default": 32, "min": 4, "max": 64, "step": 1},
+  "fps": {"type": "number", "label": "Frames a second (board)", "default": 8, "min": 1, "max": 30, "step": 1},
+  "tolerance": {"type": "number", "label": "Background tolerance", "default": 70, "min": 10, "max": 200, "step": 5,
+   "help": "How far from the background colour a pixel must be to count as the character."}
+ },
+ "outputs": ["image"],
+ "results": ["preview.gif"],
+ "model": "none",
+ "licence": "Our own code (MIT, with ForgeHorde). Flow ideas from velteyn/pixel-art-studio (GPL-3.0; no code used).",
+ "source": "https://github.com/velteyn/pixel-art-studio"
+}

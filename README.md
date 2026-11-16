@@ -56,6 +56,7 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 - The voice check compares Japanese and Chinese by how they are read (kana, pinyin), so a word written in kanji in the script and kana by Whisper no longer counts as a mistake
 - Parallax tool: one picture into a moving depth scene, as a looping MP4 (camera drift, orbit, push or rise) and a web page that follows the pointer or a phone's tilt; what each layer hides is painted in, and depth edges are sharpened so outlines move as one piece
 - Every picture in the Gallery can be made into a parallax scene
+- Sprite sheet tool: a character picture or a board of frames into a sprite sheet, GIFs and a manifest, at the art's own pixel size on one palette; with no model it animates a front view (idle, walk, hop, hurt) as the baseline for comparing animation tools. "Make a sprite sheet" on Gallery pictures
 - Overview brought up to date: Neon Knights lists all its tools, its research and its repo question set; new cards for "One studio for every asset" and ForgeHorde itself, so every roadmap section belongs to a project; steps marked todo or parked are counted instead of disappearing
 - Chat can answer from a project's own files: pick "Answer from rpgjs" (or moddable) and each question goes to the model with the best-matching passages, listed under the answer as Sources
 - The Neon Knights repository is a corpus (tools, game source and project notes; 237 files) with a 12-question set: Qwen3.5 9B goes from 0 of 12 on its own to 10 of 12 with the repo's passages

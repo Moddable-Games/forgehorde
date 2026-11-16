@@ -268,6 +268,14 @@
     {
      "text": "pixelmon with our cached SDXL weights (parked 2026-11-16 with ComfyUI: no ComfyUI by default; direct engines first)",
      "status": "parked"
+    },
+    {
+     "text": "Sprite sheet tool (2026-11-16): a character picture or a board of frames into sheet.png, GIFs and manifest.json, on one palette at the art's own pixel size; the no-model baseline animates one front view (idle, walk, hop, hurt) from its own pixels. Klein medic: 5.5 px grid found, 85 x 170 cells, under a second; Klein hero: the long robe shows a step at the hip in the walk (the puppet limit). Board split round-trips a walk row frame for frame.",
+     "status": "done"
+    },
+    {
+     "text": "Compare animation sources against the baseline in the collection \"Sprite animation trial\": Klein with the character as reference for side and back views and action frames, video models (Wan i2v) cut into frames, and any new local sprite animator, each packed with the Sprite sheet tool's board mode",
+     "status": "next"
     }
    ]
   },
