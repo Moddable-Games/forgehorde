@@ -1,0 +1,103 @@
+"""Parallax: one picture into a moving depth scene, for the web and for video.
+Reads {"inputs", "outdir"} on stdin (see docs/PLUGINS.md).
+
+1. Depth (Depth Anything V2 Small, shared with the depth-map tool) and the cut
+   into layers at natural depth breaks.
+2. Each layer's hidden part painted in (scene.py), so moves show ground, not holes.
+3. A looping camera move to MP4 (render.py): by layers, by per-pixel warp,
+   or both side by side for comparison.
+4. A web page (web/): the layers as WebP with scene.json; the pointer or a
+   phone's tilt steers, idle drift otherwise. Open parallax.html from the
+   job's outputs, or copy the folder anywhere static.
+"""
+import json
+import math
+import shutil
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "depth-map"))
+sys.path.insert(0, str(HERE))
+import depth    # noqa: E402
+import render   # noqa: E402
+import scene    # noqa: E402
+
+FPS = 30
+MAX_WIDTH = 1600
+
+
+def say(line):
+    print(line, file=sys.stderr, flush=True)
+
+
+def main():
+    job = json.loads(sys.stdin.read())
+    inputs, outdir = job["inputs"], Path(job["outdir"])
+    move, method = inputs.get("motion", "drift"), inputs.get("method", "layers")
+    seconds, count = float(inputs.get("seconds", 6)), int(inputs.get("layers", 4))
+    started = time.time()
+
+    src = Image.open(inputs["image"]).convert("RGBA")
+    if src.width > MAX_WIDTH:
+        src = src.resize((MAX_WIDTH, round(src.height * MAX_WIDTH / src.width)), Image.LANCZOS)
+    w, h = src.size
+    reach = max(4, round(w * float(inputs.get("strength", 3)) / 100))   # px the nearest layer moves
+    rgba = np.array(src)
+    d, model, licence, device = depth.estimate(src, "small")
+    d = depth.sharpen(d.astype(np.float32))
+    bands = depth.bands(d, rgba[..., 3], count)
+    say(f"{model}: depth in {time.time() - started:.1f} s; {count} layers, move {reach} px")
+
+    t0 = time.time()
+    layers = scene.build(rgba, bands, reach)
+    say(f"layers filled in {time.time() - t0:.1f} s ({', '.join(str(l['filled']) for l in layers)} px painted)")
+    near, far = layers[0]["nearness"], layers[-1]["nearness"]
+    for layer in layers:
+        layer["factor"] = round(render.factor(layer["nearness"], near, far), 3)
+
+    # how far the frame must be cropped: the largest slide, plus the push's growth at the corner
+    crop = math.ceil(reach * 1.05 + (render.ZOOM + 0.01) * max(w, h) / 2 * (move == "push")) + 2
+
+    files = []
+    frames = round(seconds * FPS)
+    t0 = time.time()
+    if method in ("layers", "both"):
+        render.write(outdir / "parallax-layers.mp4",
+                     lambda i: render.frame_layers(layers, render.motion(move, i / frames), reach, w, h), frames, w, h, FPS, crop)
+        files.append("parallax-layers.mp4")
+    if method in ("warp", "both"):
+        f = render.factor(d, float(d.max()), float(d.min())).astype(np.float32)
+        rgb = rgba[..., :3]
+        render.write(outdir / "parallax-warp.mp4",
+                     lambda i: render.frame_warp(rgb, f, render.motion(move, i / frames), reach, w, h), frames, w, h, FPS, crop)
+        files.append("parallax-warp.mp4")
+    say(f"{frames} frames per video in {time.time() - t0:.1f} s")
+
+    # the web page: layers as WebP beside the page, scene.json for the script
+    web = []
+    for i, layer in enumerate(layers):
+        name = f"layer-{i + 1}.webp"
+        Image.fromarray(layer["rgba"], "RGBA").save(outdir / name, quality=90, method=5)
+        web.append({"file": name, "factor": layer["factor"]})
+    # the page shows the same view: layers enlarged by w / (w - 2 crop), "over" = the overhang a side
+    (outdir / "scene.json").write_text(json.dumps({"width": w, "height": h, "reach": reach / w, "over": crop / (w - 2 * crop),
+                                                   "motion": move, "seconds": seconds, "zoom": render.ZOOM,
+                                                   "layers": web}, indent=1))
+    for part in ("parallax.html", "parallax.css", "parallax.js"):
+        shutil.copy(HERE / "web" / part, outdir / part)
+    files += ["parallax.html", "parallax.css", "parallax.js", "scene.json"] + [l["file"] for l in web]
+
+    took = round(time.time() - started, 1)
+    say(f"done in {took} s")
+    print(json.dumps({"files": files, "data": {
+        "model": model, "model_licence": licence, "motion": move, "method": method, "layers": count,
+        "width": w, "height": h, "move_px": reach, "seconds_of_video": seconds, "fps": FPS, "seconds": took,
+        "factors": [l["factor"] for l in layers]}}))
+
+
+main()

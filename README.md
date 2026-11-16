@@ -54,6 +54,9 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 - Roadmap section 7, one studio for every asset: generated work stays editable, pixel, music and video editors in ForgeHorde's look, tools callable from the editors; research cards for Piskel, openDAW, OpenCut and Pixels-T
 - Depth map tool: a picture's depth (Depth Anything V2 Small) and the picture cut into near-to-far transparent layers for parallax
 - The voice check compares Japanese and Chinese by how they are read (kana, pinyin), so a word written in kanji in the script and kana by Whisper no longer counts as a mistake
+- Parallax tool: one picture into a moving depth scene, as a looping MP4 (camera drift, orbit, push or rise) and a web page that follows the pointer or a phone's tilt; what each layer hides is painted in, and depth edges are sharpened so outlines move as one piece
+- Every picture in the Gallery can be made into a parallax scene
+- OpenFilm tried: the parallax page doubles as an OpenFilm page and renders the same frames three times faster than our own renderer
 - Research cards: ACE-Step 1.5, YuE2, SkyReels V2, PH3 Image, MiniMax Music 3, Kokon, OpenFilm, GLM-5.2 and the TAEHV tiny decoders
 
 #### 2026-11-15

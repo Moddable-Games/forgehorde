@@ -1,0 +1,27 @@
+{
+ "id": "parallax",
+ "name": "Parallax",
+ "model_name": "Depth Anything V2 Small",
+ "summary": "One picture into a moving depth scene: cut into layers by depth, with what each layer hides painted in, then a looping camera move as an MP4 and a web page that follows the pointer or a phone's tilt. Compare the layered move with a per-pixel depth warp. Light: depth in seconds, about a minute of rendering.",
+ "category": "video",
+ "runtime": "audio",
+ "entry": "run.py",
+ "heavy": false,
+ "inputs": {
+  "image": {"type": "image", "label": "Picture", "required": true},
+  "motion": {"type": "choice", "label": "Camera move", "default": "drift",
+             "choices": [{"value": "drift", "label": "Drift side to side"}, {"value": "orbit", "label": "Orbit (side to side, a little up and down)"},
+                         {"value": "push", "label": "Push in and back"}, {"value": "rise", "label": "Rise and fall"}]},
+  "method": {"type": "choice", "label": "Video method", "default": "both",
+             "choices": [{"value": "layers", "label": "Layers (filled, slide by depth)"}, {"value": "warp", "label": "Per-pixel warp"},
+                         {"value": "both", "label": "Both, to compare"}]},
+  "layers": {"type": "number", "label": "Depth layers", "default": 4, "min": 2, "max": 8, "step": 1},
+  "strength": {"type": "number", "label": "Move (% of width)", "default": 3, "min": 0.5, "max": 8, "step": 0.5,
+               "help": "How far the nearest layer moves. Over 4 % the painted-in parts start to show."},
+  "seconds": {"type": "number", "label": "Loop length (seconds)", "default": 6, "min": 2, "max": 20, "step": 1}
+ },
+ "outputs": ["video", "image"],
+ "model": "depth-anything/Depth-Anything-V2-Small-hf; OpenCV Telea inpainting; H.264 through imageio-ffmpeg's bundled ffmpeg",
+ "licence": "Depth Anything V2 Small: Apache 2.0 (Hugging Face licence tag, read 2026-11-16). OpenCV Apache 2.0. Our code: the layer fill, both renderers and the web page.",
+ "source": "https://github.com/DepthAnything/Depth-Anything-V2"
+}

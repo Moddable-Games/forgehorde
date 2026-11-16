@@ -302,6 +302,10 @@
    "why": "Long term, ForgeHorde becomes a single studio for every asset. Everything a tool generates stays editable (layers, tracks, frames, keyframes rather than flattened files, as OpenFilm keeps a film as editable pages), and people working in the editors can call any tool from them: cut out, upscale, recolour, voice, stem-split, extend a clip. Editors: fork permissive open-source ones and restyle them where the licence allows; build our own lighter versions where it does not, or where a fork would never feel like ForgeHorde. The tools under test now become studio features.",
    "steps": [
     {
+     "text": "Parallax scenes: one picture into a moving depth scene, as video and as a web page that is also an OpenFilm page (parallax tool, 2026-11-16).",
+     "status": "done"
+    },
+    {
      "text": "Editable outputs: tools write a project form beside the flat file (layered PSD-like JSON for pictures, stems and MIDI for music, an OpenFilm-style film folder for video) so any result opens in an editor",
      "status": "idea"
     },
@@ -326,8 +330,12 @@
      "status": "idea"
     },
     {
-     "text": "OpenFilm (MIT) as the video project format: films as folders of pages, footage and sound that agents and people both edit",
-     "status": "idea"
+     "text": "OpenFilm (MIT) as the video project format: films as folders of pages, footage and sound that agents and people both edit First test 2026-11-16: the parallax page as an OpenFilm page renders the same picture as our own renderer in a third of the time.",
+     "status": "next"
+    },
+    {
+     "text": "Pages a tool writes (parallax.html) are served from ForgeHorde's own origin with the owner's cookie: fine for our own templates, but before any tool writes a page from outside content, serve outputs from a separate origin or sandbox them.",
+     "status": "todo"
     }
    ]
   }

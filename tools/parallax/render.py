@@ -1,0 +1,90 @@
+"""Camera moves over a depth scene, rendered frame by frame to H.264.
+
+Two methods, so they can be compared on the same picture:
+- layers: the filled layers (scene.py) slide and scale by their nearness,
+  far to near, composited with their alpha;
+- warp: every pixel moves by its own depth (a backward map through
+  cv2.remap, refined twice): smooth depth, but edges stretch where a near
+  thing uncovers what is behind it.
+
+Every move loops (the last frame leads back into the first). A pivot a
+quarter of the way from far to near keeps the background almost still and
+moves it a little the other way; the frame is cropped by the largest move
+and scaled back so no edge shows.
+"""
+import math
+
+import cv2
+import imageio_ffmpeg
+import numpy as np
+
+PIVOT = 0.25   # share of the depth range, from far, that stays still
+ZOOM = 0.06    # push: how much the nearest layer grows at the peak
+
+
+def motion(name, p):
+    """(x, y, zoom) for phase p in [0, 1); x and y in [-1, 1], zoom in [0, 1]."""
+    s, c = math.sin(2 * math.pi * p), math.cos(2 * math.pi * p)
+    if name == "orbit":
+        return c, 0.5 * s, 0.0
+    if name == "push":
+        return 0.0, 0.0, (1 - c) / 2
+    if name == "rise":
+        return 0.0, s, 0.0
+    return s, 0.0, 0.0   # drift
+
+
+def factor(nearness, near, far):
+    """How much a depth moves: -PIVOT/(1-PIVOT)..1 from far to near."""
+    span = max(near - far, 1e-6)
+    return ((nearness - far) / span - PIVOT) / (1 - PIVOT)
+
+
+def _affine(w, h, dx, dy, scale):
+    m = cv2.getRotationMatrix2D((w / 2, h / 2), 0, scale)
+    m[:, 2] += (dx, dy)
+    return m
+
+
+def frame_layers(layers, move, reach, w, h):
+    x, y, z = move
+    near, far = layers[0]["nearness"], layers[-1]["nearness"]
+    out = np.zeros((h, w, 3), np.float32)
+    for i, layer in enumerate(reversed(layers)):   # far first
+        f = factor(layer["nearness"], near, far)
+        m = _affine(w, h, x * reach * f, y * reach * f, 1 + ZOOM * z * max(f, 0) + 0.01 * z)
+        border = cv2.BORDER_REPLICATE if i == 0 else cv2.BORDER_CONSTANT
+        moved = cv2.warpAffine(layer["rgba"], m, (w, h), flags=cv2.INTER_LINEAR, borderMode=border).astype(np.float32)
+        a = moved[..., 3:4] / 255
+        out = moved[..., :3] * a + out * (1 - a)
+    return out
+
+
+def frame_warp(rgb, f, move, reach, w, h):
+    """Backward map: the source of each output pixel, by the depth found there."""
+    x, y, z = move
+    gx, gy = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
+    cx, cy = w / 2, h / 2
+    sx, sy = gx, gy
+    for _ in range(3):
+        here = cv2.remap(f, sx, sy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        scale = 1 + ZOOM * z * np.maximum(here, 0) + 0.01 * z
+        sx = cx + (gx - x * reach * here - cx) / scale
+        sy = cy + (gy - y * reach * here - cy) / scale
+    return cv2.remap(rgb, sx, sy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
+
+
+def write(path, frames_fn, count, w, h, fps, crop):
+    """Encode count frames (frames_fn(i) -> float RGB) after cropping `crop` px from the
+    left and right and the same share of the height from top and bottom (one zoom for
+    both axes: an equal crop on a wide frame stretched it 5 % tall, 2026-11-16)."""
+    cy = round(crop * h / w)
+    ow, oh = (w // 2) * 2, (h // 2) * 2
+    writer = imageio_ffmpeg.write_frames(str(path), (ow, oh), fps=fps, codec="libx264", pix_fmt_out="yuv420p",
+                                         output_params=["-crf", "18", "-movflags", "+faststart"], macro_block_size=2)
+    writer.send(None)
+    for i in range(count):
+        im = frames_fn(i)[cy:h - cy, crop:w - crop]
+        im = cv2.resize(im, (ow, oh), interpolation=cv2.INTER_CUBIC)
+        writer.send(np.clip(im, 0, 255).astype(np.uint8).tobytes())
+    writer.close()
