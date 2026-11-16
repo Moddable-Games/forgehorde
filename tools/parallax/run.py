@@ -80,7 +80,7 @@ def main():
         layer["factor"] = round(render.factor(layer["nearness"], near, far), 3)
 
     # how far the frame must be cropped: the largest slide, plus the push's growth at the corner
-    crop = math.ceil(reach * 1.05 + (render.ZOOM + 0.01) * max(w, h) / 2 * (move == "push")) + 2
+    crop = render.crop_for(move, reach, w, h)
 
     files = []
     frames = round(seconds * FPS)

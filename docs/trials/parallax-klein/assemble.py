@@ -22,7 +22,7 @@ for L in spec["layers"]:
 h, w = layers[0]["rgba"].shape[:2]
 reach = max(4, round(w * spec.get("strength", 3) / 100)); move = spec.get("motion", "drift"); seconds = spec.get("seconds", 6)
 near, far = layers[0]["nearness"], layers[-1]["nearness"]
-crop = math.ceil(reach * 1.05 + (render.ZOOM + 0.01) * max(w, h) / 2 * (move == "push")) + 2
+crop = render.crop_for(move, reach, w, h)
 frames = round(seconds * 30)
 render.write(out / "parallax-layers.mp4", lambda i: render.frame_layers(layers, render.motion(move, i / frames), reach, w, h), frames, w, h, 30, crop)
 web = []

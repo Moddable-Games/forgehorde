@@ -13,14 +13,10 @@
   },
   {
    "file": "layer-2.webp",
-   "factor": 1.0
+   "factor": 0.083
   },
   {
    "file": "layer-3.webp",
-   "factor": 0.167
-  },
-  {
-   "file": "layer-4.webp",
    "factor": -0.333
   }
  ]
