@@ -17,7 +17,7 @@
    "type": "image",
    "label": "Clean plate (optional)",
    "required": false,
-   "help": "The same picture with the main figure removed (for example ask Klein to remove the person). The background layers are then cut from the plate's own depth, so no smudge or outline of the figure is left, and the figure becomes a layer of its own that moves with the ground at its feet."
+   "help": "The same picture with the main figure removed (for example ask Klein to remove the person). Every layer behind the foreground is then cut from the plate itself, so nothing of the figure is left behind it; the figure stays in the foreground layer."
   },
   "motion": {
    "type": "choice",
@@ -64,10 +64,11 @@
   "layers": {
    "type": "number",
    "label": "Depth layers",
-   "default": 4,
+   "default": 3,
    "min": 2,
    "max": 8,
-   "step": 1
+   "step": 1,
+   "help": "3 = foreground, middle ground as a whole, sky (recommended: more cuts split the city and overlap). Other counts cut at natural depth breaks."
   },
   "strength": {
    "type": "number",

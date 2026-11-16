@@ -57,20 +57,23 @@ def main():
     d, model, licence, device = depth.estimate(src, "small")
     d = depth.sharpen(d.astype(np.float32))
     t0 = time.time()
+    split = (lambda dd, a: depth.three(dd, a)) if count == 3 else (lambda dd, a: depth.bands(dd, a, count))
     if plate is None:
         say(f"{model}: depth in {time.time() - started:.1f} s; {count} layers, move {reach} px")
-        layers = scene.build(rgba, depth.bands(d, rgba[..., 3], count), reach)
+        layers = scene.build(rgba, split(d, rgba[..., 3]), reach, haze_last=True)
     else:
-        # With a clean plate (2026-11-16, Mark): the background layers are cut from the plate's
-        # own depth and pixels, so the figure is in none of them (cut from the picture, the
-        # knight's fringe sat in the far layers and Telea smeared it into a pink smudge with
-        # the hood's outline); the figure is one layer of its own on top.
+        # With a clean plate (Mark, 2026-11-16): every layer behind the foreground is cut from
+        # the plate's own depth and pixels, so the figure is in none of them (cut from the
+        # picture, the knight's fringe sat in the far layers and was smeared into a smudge);
+        # the figure joins the foreground, taken from the picture.
         plate_rgba = np.dstack([plate, rgba[..., 3]])
         dp = depth.sharpen(depth.estimate(Image.fromarray(plate_rgba), "small")[0].astype(np.float32))
         say(f"{model}: depth of the picture and of the clean plate in {time.time() - started:.1f} s; "
-            f"{count - 1} background layers from the plate and the figure, move {reach} px")
-        layers = scene.build(plate_rgba, depth.bands(dp, plate_rgba[..., 3], max(2, count - 1)), reach)
-        layers = scene.with_figure(layers, rgba[..., :3], scene.figure_cut(rgba[..., :3], plate), dp)
+            f"{count} layers cut from the plate, move {reach} px")
+        bands = split(dp, plate_rgba[..., 3])
+        layers = scene.build(plate_rgba, bands, reach, haze_last=True)
+        figure = scene.figure_cut(rgba[..., :3], plate, d, dp)
+        layers[0]["rgba"] = scene.onto_front(layers[0]["rgba"], rgba[..., :3], figure, bands[0][0])
     say(f"layers filled in {time.time() - t0:.1f} s ({', '.join(str(l['filled']) for l in layers)} px painted)")
     near, far = layers[0]["nearness"], layers[-1]["nearness"]
     for layer in layers:

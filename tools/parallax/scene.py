@@ -25,6 +25,29 @@ def _fill(rgb, known, want):
     return out
 
 
+def _haze(rgb, known, want):
+    """Paint `want` as soft haze from the `known` pixels: a blur that only counts known
+    pixels, widened scale by scale until every pixel has some (normalised convolution).
+    For the sky behind a skyline: Telea pulled the city's edge colours into long streaks
+    down the hidden area (2026-11-16), haze has no edges to pull."""
+    h, w = known.shape
+    small = cv2.resize(rgb, (w // 4, h // 4), interpolation=cv2.INTER_AREA).astype(np.float32)
+    k = cv2.resize(known.astype(np.float32), (w // 4, h // 4), interpolation=cv2.INTER_AREA)
+    out = np.zeros_like(small)
+    done = np.zeros(k.shape, bool)
+    for sigma in (2, 6, 16, 40, 100):
+        num = cv2.GaussianBlur(small * k[..., None], (0, 0), sigma)
+        den = cv2.GaussianBlur(k, (0, 0), sigma)
+        ok = (den > 0.02) & ~done
+        out[ok] = num[ok] / den[ok, None]
+        done |= ok
+    out = cv2.GaussianBlur(out, (0, 0), 3)
+    big = cv2.resize(out, (w, h), interpolation=cv2.INTER_LINEAR)
+    res = rgb.copy()
+    res[want] = np.clip(big[want], 0, 255).astype(np.uint8)
+    return res
+
+
 def _solid(mask, min_area):
     """The mask without its specks (connected parts smaller than min_area)."""
     n, labels, stats, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8), connectivity=8)
@@ -33,13 +56,16 @@ def _solid(mask, min_area):
     return keep[labels]
 
 
-def figure_cut(rgb, plate, threshold=60):
+def figure_cut(rgb, plate, depth_pic, depth_plate, threshold=60, nearer=0.08):
     """The removed thing: where the picture differs from its clean plate (the same picture
     with the figure taken out, e.g. by Klein), closed, holes filled, the largest part only.
     Small differences elsewhere (the model redrawing rain or lights) are left out.
     Returns a float alpha 0..1 with a soft 1 px edge."""
     from scipy import ndimage
     diff = np.abs(rgb.astype(np.int16) - plate.astype(np.int16)).sum(-1) > threshold
+    # only what stands nearer than the plate there: the removed figure, not the rain and
+    # ledge Klein redrew beside it (those came along as a patch round the knight, 2026-11-16)
+    diff &= depth_pic > depth_plate + nearer
     diff = ndimage.binary_closing(diff, np.ones((5, 5), bool), iterations=2)
     labels, n = ndimage.label(diff)
     if not n:
@@ -49,25 +75,19 @@ def figure_cut(rgb, plate, threshold=60):
     return cv2.GaussianBlur(mask.astype(np.float32), (3, 3), 0.7)
 
 
-def with_figure(layers, rgb, alpha, plate_depth):
-    """The figure as a layer of its own among layers built from the plate: it moves with the
-    ground under its feet (the plate's depth along its lowest rows), so anything nearer than
-    its feet still passes in front of it."""
-    solid = alpha > 0.5
-    rows = np.flatnonzero(solid.any(1))
-    feet = solid.copy()
-    feet[: max(rows[0], rows[-1] - max(2, (rows[-1] - rows[0]) // 30))] = False
-    below = np.zeros_like(solid)
-    below[rows[-1] + 1: rows[-1] + 6] = feet[rows[-1]][None]   # the ground just under the feet
-    nearness = float(np.median(plate_depth[below])) if below.any() else float(np.median(plate_depth[feet]))
-    layer = {"rgba": np.dstack([rgb, (alpha * 255).round().astype(np.uint8)]), "nearness": nearness,
-             "filled": 0, "figure": True}
-    at = next((k for k, l in enumerate(layers) if l["nearness"] <= nearness), len(layers))
-    return layers[:at] + [layer] + layers[at:]
+def onto_front(front, rgb, figure, front_own):
+    """The figure joins the foreground layer, both from the original picture (the rooftop keeps
+    the figure's reflection; the figure moves with what it stands on, no sliding)."""
+    take = front_own | (figure > 0.5)
+    out = front.copy()
+    out[take, :3] = rgb[take]
+    out[..., 3] = np.maximum(out[..., 3], (figure * 255).round().astype(np.uint8))
+    return out
 
 
-def build(rgba, bands, reach):
+def build(rgba, bands, reach, haze_last=False):
     """bands: [(mask, nearness)] nearest first (depth.bands). reach: largest move in px.
+    haze_last: fill the farthest layer (sky) with soft haze instead of Telea.
     Returns [{"rgba", "nearness", "filled"}] nearest first."""
     rgb, alpha = rgba[..., :3], rgba[..., 3] > 0
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * reach + 1, 2 * reach + 1))
@@ -80,7 +100,9 @@ def build(rgba, bands, reach):
             near_own = cv2.dilate(_solid(own, alpha.size // 1000).astype(np.uint8), kernel) > 0
             want = near_own & nearer & ~own
         behind = alpha & ~nearer   # this layer and everything farther
-        painted = _fill(rgb, own if i == len(bands) - 1 else behind, want) if want.any() else rgb
+        farthest = i == len(bands) - 1
+        fill = _haze if farthest and haze_last else _fill
+        painted = fill(rgb, own if farthest else behind, want) if want.any() else rgb
         a = (own | want).astype(np.float32)
         a = cv2.GaussianBlur(a, (3, 3), 0.7) if i < len(bands) - 1 else a   # soft 1 px edge
         layer = np.dstack([painted, (a * 255).round().astype(np.uint8)])

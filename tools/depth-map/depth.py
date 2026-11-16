@@ -55,6 +55,24 @@ def bands(d, alpha, count):
     return out
 
 
+def three(d, alpha, sky_margin=0.015):
+    """The three layers a scene reads as (Mark, 2026-11-16): the foreground (with whoever
+    stands on it), the city or middle ground as a whole, and the sky with its haze and moon.
+    Splitting the middle ground further overlapped and confused it. The sky is the depth of
+    the top rows (the farthest thing in a landscape) plus a margin, so distant towers lost
+    in smog go with the sky; the rest splits into foreground and middle at its natural break
+    (1-D k-means, as bands()). Returns [(mask, centre)] nearest first, as bands()."""
+    solid = alpha > 0
+    top = d[: max(4, d.shape[0] // 20)][solid[: max(4, d.shape[0] // 20)]]
+    sky_level = float(np.median(top)) if top.size else float(d[solid].min())
+    sky = solid & (d <= sky_level + sky_margin)
+    rest = solid & ~sky
+    if rest.sum() < 100:
+        return bands(d, alpha, 3)
+    (near, near_c), (mid, mid_c) = bands(np.where(rest, d, -1.0), rest.astype(np.uint8), 2)
+    return [(near & rest, near_c), (mid & rest, mid_c), (sky, float(np.median(d[sky])) if sky.any() else sky_level)]
+
+
 def sharpen(d, size=9, edge=0.06):
     """Depth with hard edges: the model blends depth across a silhouette, so a
     fringe of pixels sits at an in-between depth and, cut into layers, slides
