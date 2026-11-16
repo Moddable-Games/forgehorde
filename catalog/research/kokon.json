@@ -1,0 +1,16 @@
+{
+ "id": "kokon",
+ "name": "Kokon",
+ "url": "https://github.com/gabrielelozupone/kokon",
+ "area": "images",
+ "licence": "AGPL-3.0-only (app); default model Qwen-Image 2.1 under the Qwen research licence (non-commercial)",
+ "status": "idea",
+ "what": "Desktop app (Tauri) for editing photos by sentence: inpainting, outpainting, layers, upscaling, LUTs, with an MCP server for agents. Its own stable-diffusion.cpp fork with a Metal engine; Mac support in beta (16 GB minimum).",
+ "fit": 2,
+ "fit_why": "Same engine and model we already run in the image tool; its editing features (masks, outpainting) are ideas for ours.",
+ "effort": 2,
+ "effort_why": "An app install; nothing to integrate.",
+ "needs": "macOS 15, about 12 GB of models.",
+ "next": "Borrow: brushed inpainting and outpainting in the image tool (sd-cli already supports masks).",
+ "checked": "2026-11-16: README read on GitHub"
+}

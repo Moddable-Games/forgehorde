@@ -1,0 +1,16 @@
+{
+ "id": "openfilm",
+ "name": "OpenFilm",
+ "url": "https://github.com/openfilm/openfilm",
+ "area": "video",
+ "licence": "MIT (format, CLI, Studio, desktop app); name and logo trademarked",
+ "status": "idea",
+ "what": "Video made as web pages by a coding agent: a film is a folder with film.html cutting animated pages, footage, images and sound on tracks, rendered with headless Chromium and ffmpeg; generated media comes from services you connect.",
+ "fit": 3,
+ "fit_why": "Trailers and devlog clips for Neon Knights from our own art, with our local video, voice and music tools as the media source.",
+ "effort": 2,
+ "effort_why": "Node 22 and ffmpeg; an agent skill.",
+ "needs": "ffmpeg (not installed here yet).",
+ "next": "A 20-second Neon Knights teaser from existing art and a Kokoro line.",
+ "checked": "2026-11-16: README read on GitHub"
+}

@@ -46,6 +46,10 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 
 ## Changelog
 
+#### 2026-11-16
+- WFC district layouts tool: new layouts learnt from a District 42 char-grid map, each checked for walkability (ground joined up, pockets cut off, map edges reached) and ranked
+- Research cards: ACE-Step 1.5, YuE2, SkyReels V2, PH3 Image, MiniMax Music 3, Kokon, OpenFilm, GLM-5.2 and the TAEHV tiny decoders
+
 #### 2026-11-15
 - Gallery: every picture and sound the tools have made, filtered by collection, model, tool and words in the prompt; a collection laid out as prompts against models with each model's typical time; a picture opens with its prompt, seed, time, memory, licence and references, and can be run again or used as a reference for a new one
 - Tool runs take an optional gallery collection and label (form, REST, MCP)

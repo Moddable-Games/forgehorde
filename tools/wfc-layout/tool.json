@@ -1,0 +1,28 @@
+{
+ "id": "wfc-layout",
+ "name": "WFC district layouts",
+ "model_name": "WaveFunctionCollapse",
+ "summary": "New district layouts in the style of an example char-grid map (WaveFunctionCollapse, overlapping model), each checked for walkability: how much of the walkable ground joins up, the pockets cut off (outlined red) and which map edges the main area reaches. Best layouts first. Runs in seconds; no model.",
+ "category": "map",
+ "runtime": "audio",
+ "entry": "run.py",
+ "heavy": false,
+ "inputs": {
+  "example": {"type": "choice", "label": "Example", "default": "district-preview",
+              "choices": [{"value": "district-preview", "label": "District 42 preview: buildings, alleys, raised plaza"},
+                          {"value": "district-dense", "label": "Dense blocks (3 x 3)"}]},
+  "pattern": {"type": "choice", "label": "Pattern size", "default": "4",
+              "choices": [{"value": "2", "label": "2 x 2 (looser)"}, {"value": "3", "label": "3 x 3"}, {"value": "4", "label": "4 x 4 (closer to the example)"}]},
+  "symmetry": {"type": "choice", "label": "Symmetry", "default": "mirror",
+               "choices": [{"value": "none", "label": "None: streets keep their direction"},
+                           {"value": "mirror", "label": "Mirror left to right"},
+                           {"value": "all", "label": "Mirror and rotate"}]},
+  "size": {"type": "number", "label": "Size (tiles)", "default": 50, "min": 16, "max": 50, "step": 1},
+  "count": {"type": "number", "label": "Layouts", "default": 4, "min": 1, "max": 12, "step": 1},
+  "seed": {"type": "number", "label": "First seed", "default": 1, "min": 0, "max": 2147483647, "step": 1}
+ },
+ "outputs": ["image", "json"],
+ "model": "Our own overlapping-model WaveFunctionCollapse after mxgmn/WaveFunctionCollapse; examples from Neon Knights layouts",
+ "licence": "Our code. The WFC algorithm after mxgmn/WaveFunctionCollapse (MIT, read 2026-11-12).",
+ "source": "https://github.com/mxgmn/WaveFunctionCollapse"
+}

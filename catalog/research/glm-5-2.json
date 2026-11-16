@@ -1,0 +1,16 @@
+{
+ "id": "glm-5-2",
+ "name": "GLM-5.2",
+ "url": "https://huggingface.co/zai-org/GLM-5.2",
+ "area": "text",
+ "licence": "MIT (reported by several sources; model card not yet read)",
+ "status": "parked",
+ "what": "Z.ai's open-weight coding model: mixture of experts, about 744-753B total, 40B active, 1M token context.",
+ "fit": 2,
+ "fit_why": "Strong coder, but far beyond 16 GB.",
+ "effort": 5,
+ "effort_why": "Needs a multi-GPU server.",
+ "needs": "Roadmap 2 and 6: a remote GPU box behind the same API.",
+ "next": "Revisit with a GPU server.",
+ "checked": "2026-11-16: news coverage only; read the model card before relying on the licence"
+}

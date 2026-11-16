@@ -1,82 +1,301 @@
 {
  "intro": "Where ForgeHorde goes from here. Each step is small enough to test on its own. Status: done, now, next, later, idea.",
  "sections": [
-  {"title": "1. Foundations", "why": "One console, one queue, one audit log, so every model and tool after this is a plug-in, not a project.",
+  {
+   "title": "1. Foundations",
+   "why": "One console, one queue, one audit log, so every model and tool after this is a plug-in, not a project.",
    "steps": [
-    {"text": "FastAPI server, static UI, REST API with live reference at /api/docs", "status": "done"},
-    {"text": "Scoped agent keys (chat, run-tools, read-outputs, admin) kept in the Keychain; every call audited", "status": "done"},
-    {"text": "MCP server at /mcp with the same keys and scopes", "status": "done"},
-    {"text": "One-at-a-time heavy-job queue (16 GB machine)", "status": "done"},
-    {"text": "Tool plug-in pattern (tool.json + run.py, any Python runtime); Kokoro voices as the first tool", "status": "done"},
-    {"text": "Register ForgeHorde's MCP with Claude Code (one key per agent) and use it from the rpgjs project", "status": "done", "result": "Registered in the rpgjs project (local scope) as forge, with key claude-code (chat, run-tools, read-outputs). bin/forge-mcp-headers reads the key from the Keychain at each connection (Claude Code headersHelper); ~/.claude.json holds no key."},
-    {"text": "Memory and GPU readout per job (peak RAM, which model is loaded) so heavy jobs can be planned", "status": "done", "result": "Footer: memory in use, swap and models held (Ollama /api/ps, the MLX model); every job records its peak (machine, ForgeHorde and tools, Ollama, MLX, swap growth). MLX now unloads after 5 idle minutes like Ollama."},
-    {"text": "Private GitHub repo msmalley/forgehorde, with a Claude Code project folder and memory so work can start from ForgeHorde itself", "status": "done"},
-    {"text": "AGENTS.md and llms.txt at the root (also served at /AGENTS.md and /llms.txt) so any agent (Codex, Aider, Continue, Claude) finds the API, MCP, OpenAI endpoint and plug-in docs", "status": "done"},
-    {"text": "Provenance beside every output: <file>.provenance.json with tool, model, licence, inputs, seed and job; bin/forge-copy carries it into a project (and rebuilds one for older jobs)", "status": "done"},
-    {"text": "Overnight queue: heavy jobs (bench, evals, corpus rebuild) scheduled for idle hours", "status": "later"},
-    {"text": "Score history: every bench and eval score by date (re-scored with today's rules), corpus size per build, charted on the Overview with a table view", "status": "done"}
-   ]},
-  {"title": "2. Local chat and coding assistants", "why": "Know what open models can do on this laptop before paying for anything bigger.",
+    {
+     "text": "FastAPI server, static UI, REST API with live reference at /api/docs",
+     "status": "done"
+    },
+    {
+     "text": "Scoped agent keys (chat, run-tools, read-outputs, admin) kept in the Keychain; every call audited",
+     "status": "done"
+    },
+    {
+     "text": "MCP server at /mcp with the same keys and scopes",
+     "status": "done"
+    },
+    {
+     "text": "One-at-a-time heavy-job queue (16 GB machine)",
+     "status": "done"
+    },
+    {
+     "text": "Tool plug-in pattern (tool.json + run.py, any Python runtime); Kokoro voices as the first tool",
+     "status": "done"
+    },
+    {
+     "text": "Register ForgeHorde's MCP with Claude Code (one key per agent) and use it from the rpgjs project",
+     "status": "done",
+     "result": "Registered in the rpgjs project (local scope) as forge, with key claude-code (chat, run-tools, read-outputs). bin/forge-mcp-headers reads the key from the Keychain at each connection (Claude Code headersHelper); ~/.claude.json holds no key."
+    },
+    {
+     "text": "Memory and GPU readout per job (peak RAM, which model is loaded) so heavy jobs can be planned",
+     "status": "done",
+     "result": "Footer: memory in use, swap and models held (Ollama /api/ps, the MLX model); every job records its peak (machine, ForgeHorde and tools, Ollama, MLX, swap growth). MLX now unloads after 5 idle minutes like Ollama."
+    },
+    {
+     "text": "Private GitHub repo msmalley/forgehorde, with a Claude Code project folder and memory so work can start from ForgeHorde itself",
+     "status": "done"
+    },
+    {
+     "text": "AGENTS.md and llms.txt at the root (also served at /AGENTS.md and /llms.txt) so any agent (Codex, Aider, Continue, Claude) finds the API, MCP, OpenAI endpoint and plug-in docs",
+     "status": "done"
+    },
+    {
+     "text": "Provenance beside every output: <file>.provenance.json with tool, model, licence, inputs, seed and job; bin/forge-copy carries it into a project (and rebuilds one for older jobs)",
+     "status": "done"
+    },
+    {
+     "text": "Overnight queue: heavy jobs (bench, evals, corpus rebuild) scheduled for idle hours",
+     "status": "later"
+    },
+    {
+     "text": "Score history: every bench and eval score by date (re-scored with today's rules), corpus size per build, charted on the Overview with a table view",
+     "status": "done"
+    }
+   ]
+  },
+  {
+   "title": "2. Local chat and coding assistants",
+   "why": "Know what open models can do on this laptop before paying for anything bigger.",
    "steps": [
-    {"text": "Ollama chat: Qwen3.5 9B (general), Qwen2.5-Coder 7B and MiMo-V2.6 9B (coding)", "status": "done"},
-    {"text": "MLX chat beside Ollama on the same model (Qwen3.5 9B 4-bit) to compare speed and memory", "status": "done", "result": "2026-11-12, same prompts, thinking off: MLX 33.6 tok/s against Ollama 25.8 (about 30% faster), first token 0.37 s against 0.8 s warm, peak machine memory 14.2 GB against 16.1 GB, and Ollama pushed 4.5 GB into swap where MLX added none. MLX is the faster way to run a model ForgeHorde holds itself."},
-    {"text": "Coding bench: 20 tasks with tests, side by side, from our own repos (walk-grid, bump.sh, autotiles, cars, building-fx, the job pipeline, docs rules), each with a reference solution checked by bin/bench-check.py; \"Every task\" runs a suite with a scoreboard", "status": "done"},
-    {"text": "Agentic coding test: Aider (Apache 2.0, sandboxed) on qwen3.5:9b through /v1 fixed a two-bug function on a throwaway branch, tests passing after its own test-and-retry loop", "status": "done", "result": "Licence check, 2026-11-12: Aider Apache-2.0 (last release v0.86.0, August 2025), Continue Apache-2.0 (active), OpenHands MIT (now an Electron app plus Docker sandbox). Aider is the lightest fit. Trial 2026-11-12: two commits, all tests passing, about 9 minutes, 2.1k tokens sent and 1.4k received; the record is on its Research card."},
-    {"text": "colibri trial: Qwen3.6-35B-A3B (21 GB, more than this machine's memory) streamed from the SSD, CPU only; timed cold and warm, then a backend through its OpenAI-style server if usable", "status": "done", "result": "2026-11-13: about 2 tok/s on the CPU in 2.8 GB of memory (cold 47.8 s, warm 43.4 s for a 75-token answer, no swap). Added as the colibri backend for chat and one full eval run, queued last (docs/trials/colibri-qwen36.md). Evals 2026-11-14/15 (about 14 hours for five runs): rulebook 9 of 50 closed book, 43 with search; engine issues 0 closed, 6 word search, 4 hybrid: no better than the 4-9B models on either set."},
-    {"text": "Four newer small models on the eval board: Gemma 4 E4B, Qwen3.5 4B, Ministral 3 8B, Phi-4 mini (all Apache 2.0 or MIT); closed book and word search on both sets", "status": "done", "result": "2026-11-14 (rerun after a power cut): rulebook with word search 40-43 of 50 (Phi-4 mini 43, Gemma 4 40); engine issues with search 8-12 of 40 (Ministral 12 hybrid); Workbench 9-11 of 20 for Gemma 4, Qwen3.5 4B and Ministral, Phi-4 mini 3. None beats qwen3.5:9b overall."},
-    {"text": "Repo question answering: index a project (rpgjs, moddable) and ask a local model about it with retrieval", "status": "later"},
-    {"text": "Bigger models on a remote GPU box (Qwen3.5 27B, 35B-A3B) behind the same API", "status": "later"},
-    {"text": "OpenAI-compatible endpoint served by ForgeHorde (/v1/chat/completions and /v1/models behind the agent keys, streaming, reasoning kept apart), so Aider, Continue, Codex and Open WebUI use the local models", "status": "done"}
-   ]},
-  {"title": "3. A model on Moddable's own data", "why": "The route to becoming a better AI engineer: own the data, the training and the evaluation.",
+    {
+     "text": "Ollama chat: Qwen3.5 9B (general), Qwen2.5-Coder 7B and MiMo-V2.6 9B (coding)",
+     "status": "done"
+    },
+    {
+     "text": "MLX chat beside Ollama on the same model (Qwen3.5 9B 4-bit) to compare speed and memory",
+     "status": "done",
+     "result": "2026-11-12, same prompts, thinking off: MLX 33.6 tok/s against Ollama 25.8 (about 30% faster), first token 0.37 s against 0.8 s warm, peak machine memory 14.2 GB against 16.1 GB, and Ollama pushed 4.5 GB into swap where MLX added none. MLX is the faster way to run a model ForgeHorde holds itself."
+    },
+    {
+     "text": "Coding bench: 20 tasks with tests, side by side, from our own repos (walk-grid, bump.sh, autotiles, cars, building-fx, the job pipeline, docs rules), each with a reference solution checked by bin/bench-check.py; \"Every task\" runs a suite with a scoreboard",
+     "status": "done"
+    },
+    {
+     "text": "Agentic coding test: Aider (Apache 2.0, sandboxed) on qwen3.5:9b through /v1 fixed a two-bug function on a throwaway branch, tests passing after its own test-and-retry loop",
+     "status": "done",
+     "result": "Licence check, 2026-11-12: Aider Apache-2.0 (last release v0.86.0, August 2025), Continue Apache-2.0 (active), OpenHands MIT (now an Electron app plus Docker sandbox). Aider is the lightest fit. Trial 2026-11-12: two commits, all tests passing, about 9 minutes, 2.1k tokens sent and 1.4k received; the record is on its Research card."
+    },
+    {
+     "text": "colibri trial: Qwen3.6-35B-A3B (21 GB, more than this machine's memory) streamed from the SSD, CPU only; timed cold and warm, then a backend through its OpenAI-style server if usable",
+     "status": "done",
+     "result": "2026-11-13: about 2 tok/s on the CPU in 2.8 GB of memory (cold 47.8 s, warm 43.4 s for a 75-token answer, no swap). Added as the colibri backend for chat and one full eval run, queued last (docs/trials/colibri-qwen36.md). Evals 2026-11-14/15 (about 14 hours for five runs): rulebook 9 of 50 closed book, 43 with search; engine issues 0 closed, 6 word search, 4 hybrid: no better than the 4-9B models on either set."
+    },
+    {
+     "text": "Four newer small models on the eval board: Gemma 4 E4B, Qwen3.5 4B, Ministral 3 8B, Phi-4 mini (all Apache 2.0 or MIT); closed book and word search on both sets",
+     "status": "done",
+     "result": "2026-11-14 (rerun after a power cut): rulebook with word search 40-43 of 50 (Phi-4 mini 43, Gemma 4 40); engine issues with search 8-12 of 40 (Ministral 12 hybrid); Workbench 9-11 of 20 for Gemma 4, Qwen3.5 4B and Ministral, Phi-4 mini 3. None beats qwen3.5:9b overall."
+    },
+    {
+     "text": "Repo question answering: index a project (rpgjs, moddable) and ask a local model about it with retrieval",
+     "status": "later"
+    },
+    {
+     "text": "Bigger models on a remote GPU box (Qwen3.5 27B, 35B-A3B) behind the same API",
+     "status": "later"
+    },
+    {
+     "text": "OpenAI-compatible endpoint served by ForgeHorde (/v1/chat/completions and /v1/models behind the agent keys, streaming, reasoning kept apart), so Aider, Continue, Codex and Open WebUI use the local models",
+     "status": "done"
+    }
+   ]
+  },
+  {
+   "title": "3. A model on Moddable's own data",
+   "why": "The route to becoming a better AI engineer: own the data, the training and the evaluation.",
    "steps": [
-    {"text": "Gather and clean a corpus: Moddable docs, engine code, game rules (the rules corpus behind the board tables), issues; licence and privacy check per source", "status": "done", "result": "bin/corpus-build.py with catalog/corpus/moddable.json (sources chosen by Mark, 2026-11-12): moddable-rules, moddable-engine, moddable-tools and moddable-web, git-tracked files only, agent notes, auth files and build output left out, secret patterns checked (none found). 1,304 documents, 11.3 M characters: 570 rulebook pages, 710 code files, 24 docs. Licence per document: Moddable's own rulebooks CC BY-SA 4.0 (traditional games' rules public domain); third-party RPG systems by their folder's own licence line (CC BY 4.0, CC BY 3.0, OGL 1.0a, BRP OGL, CC BY-SA 4.0); engine, tools and web have no licence file (Moddable-Games, all rights reserved); moddable-tools is private, so anything trained on it stays private. Flagged: three mahjong files (riichi, zung-jung) restate a CC BY-NC-SA source; leave them out of any model used commercially. Output data/corpus/moddable/ (docs.jsonl + manifest.json, not committed)."},
-    {"text": "An evaluation set first: 50 questions with checked answers, run through the bench before any training", "status": "done", "result": "catalog/eval/moddable.json: 50 questions, each answer quoted from the corpus and checked word for word; approved by Mark 2026-11-12. Closed-book runs queue from the Evals page."},
-    {"text": "Retrieval baseline: word search (BM25) and word plus meaning search (Qwen3-Embedding 0.6B, rank fusion) over the corpus, feeding local chat models; scored on the same 50 questions. Word search puts the answer in front of the model for 48 of 50; meaning search added nothing yet (47)", "status": "done"},
-    {"text": "Engine issues as an evaluation: 40 closed moddable-engine issues, answer key from the commits citing each (bin/engine-issues-set.py); closed book, word search and hybrid runs", "status": "done"},
-    {"text": "LoRA fine-tune with mlx-lm on a 4B-9B model; compare with retrieval on the evaluation set", "status": "later"},
-    {"text": "Practice run on open data first (Pixel Art Atlas captions, CC0)", "status": "idea"},
-    {"text": "Serve the tuned adapter from ForgeHorde (MLX loads adapters directly)", "status": "later"},
-    {"text": "The House: a page of drafted bot replies waiting for Mark's approval, once the model can answer rules questions", "status": "later"}
-   ]},
-  {"title": "4. Existing local models as tools", "why": "Models already on this machine (27 GB in the Hugging Face cache) become buttons and MCP calls instead of one-off scripts.",
+    {
+     "text": "Gather and clean a corpus: Moddable docs, engine code, game rules (the rules corpus behind the board tables), issues; licence and privacy check per source",
+     "status": "done",
+     "result": "bin/corpus-build.py with catalog/corpus/moddable.json (sources chosen by Mark, 2026-11-12): moddable-rules, moddable-engine, moddable-tools and moddable-web, git-tracked files only, agent notes, auth files and build output left out, secret patterns checked (none found). 1,304 documents, 11.3 M characters: 570 rulebook pages, 710 code files, 24 docs. Licence per document: Moddable's own rulebooks CC BY-SA 4.0 (traditional games' rules public domain); third-party RPG systems by their folder's own licence line (CC BY 4.0, CC BY 3.0, OGL 1.0a, BRP OGL, CC BY-SA 4.0); engine, tools and web have no licence file (Moddable-Games, all rights reserved); moddable-tools is private, so anything trained on it stays private. Flagged: three mahjong files (riichi, zung-jung) restate a CC BY-NC-SA source; leave them out of any model used commercially. Output data/corpus/moddable/ (docs.jsonl + manifest.json, not committed)."
+    },
+    {
+     "text": "An evaluation set first: 50 questions with checked answers, run through the bench before any training",
+     "status": "done",
+     "result": "catalog/eval/moddable.json: 50 questions, each answer quoted from the corpus and checked word for word; approved by Mark 2026-11-12. Closed-book runs queue from the Evals page."
+    },
+    {
+     "text": "Retrieval baseline: word search (BM25) and word plus meaning search (Qwen3-Embedding 0.6B, rank fusion) over the corpus, feeding local chat models; scored on the same 50 questions. Word search puts the answer in front of the model for 48 of 50; meaning search added nothing yet (47)",
+     "status": "done"
+    },
+    {
+     "text": "Engine issues as an evaluation: 40 closed moddable-engine issues, answer key from the commits citing each (bin/engine-issues-set.py); closed book, word search and hybrid runs",
+     "status": "done"
+    },
+    {
+     "text": "LoRA fine-tune with mlx-lm on a 4B-9B model; compare with retrieval on the evaluation set",
+     "status": "later"
+    },
+    {
+     "text": "Practice run on open data first (Pixel Art Atlas captions, CC0)",
+     "status": "idea"
+    },
+    {
+     "text": "Serve the tuned adapter from ForgeHorde (MLX loads adapters directly)",
+     "status": "later"
+    },
+    {
+     "text": "The House: a page of drafted bot replies waiting for Mark's approval, once the model can answer rules questions",
+     "status": "later"
+    }
+   ]
+  },
+  {
+   "title": "4. Existing local models as tools",
+   "why": "Models already on this machine (27 GB in the Hugging Face cache) become buttons and MCP calls instead of one-off scripts.",
    "steps": [
-    {"text": "Image models against SDXL on our pixel-art prompts: Z-Image-Turbo and FLUX.2 Klein 4B (Apache 2.0, 4-bit mflux copies, 10.5 GB together); time, memory and the pictures side by side", "status": "done", "result": "Trial 2026-11-14 (docs/trials/image-models.md): FLUX.2 Klein 4B about 1 min an image in 9 GB, Klein 9B 2 min, Z-Image-Turbo 3.2 min, SDXL 2 min in 17 GB with swap. Title screens: Klein with the hero illustration as reference keeps the actual hero; SDXL weakest. Signs are gibberish, magenta backgrounds come out pink, no model tiles a ground. Wrapped as the image-models tool."},
-    {"text": "Image models tool: Z-Image-Turbo, FLUX.2 Klein 4B/9B (mflux) and Qwen-Image 2.1 (stable-diffusion.cpp), reference images for Klein and Qwen, every engine sandboxed", "status": "done", "result": "2026-11-15: one tool, a model per run; the trial's 27 script-made pictures brought in as jobs (bin/gallery-import.py) with the inputs that make them again."},
-    {"text": "Gallery page: every picture and sound the tools made, filtered by collection, model, tool and prompt words; a collection as prompts against models; Run again and Use as reference", "status": "done", "result": "2026-11-15: replaces the one-off comparison page made for the image trial. Tool runs take a collection and a label (form, REST, MCP)."},
-    {"text": "Qwen-Image 2.1 (Qwen research licence, non-commercial) on the trial's ten prompts through stable-diffusion.cpp", "status": "next", "result": "Built 2026-11-15 (Metal, sandboxed, no network). First picture: 768 px vending machine in 12.7 min, 5.4 GB; the ten trial pictures queued in the trial's collection."},
-    {"text": "Kokoro voices with the Neon Knights treatments", "status": "done"},
-    {"text": "Stable Audio Open ambience beds, checked by CLAP", "status": "done", "result": "Ambience beds tool: seamless loop or one-shot up to 44 s, then CLAP ranks the prompt against 12 everyday sounds. A 12 s rain-and-traffic bed took 76 s at 40 steps; it peaked at 16.9 of 17.2 GB and grew swap by 8 GB, so run it with nothing else loaded."},
-    {"text": "ACE-Step and MusicGen music sketches", "status": "later"},
-    {"text": "SAM 2.1 cut-outs (click points in the UI, mask out)", "status": "done", "result": "SAM cut-out tool: transparent PNG, mask and a check image; about 2-4 s per cut on the M1 Pro, 13.5 GB machine peak. One click took a whole building; a keep click on its neon sign plus a leave-out click on the roof took the sign alone."},
-    {"text": "Depth Anything V2 depth maps for parallax and elevation tests", "status": "later"},
-    {"text": "SDXL + pixel-art-xl and controlnet-tile image generation (heavy: queue only)", "status": "done", "result": "Wrapped as the sdxl-image tool (image, seamless, structure; base, pixel LoRA, pixel-party): 768 px pixel-art test in 28 s load + 51 s on MPS, offline from the local cache."},
-    {"text": "Image tools need an image input field in tool.json (upload, then path to run.py)", "status": "done", "result": "image and points input types: upload in the form (or POST /api/uploads, MCP upload_image), or another job's file as job:<id>/<file>; points are clicks on the image, shift-click to leave out."},
-    {"text": "Whisper voice check (whisper-large-v3-turbo, MIT): transcribe each voiced line and compare it with its script, as CLAP checks the beds", "status": "done", "result": "voice-check tool: every scripted line (744) mapped to its recording; word error rate after spelling out numbers, titles and British spellings. First run 2026-11-12: 180 intros in 4 min, 16 flagged, none missing; real finds include names said wrong (Khepri, Amunet, Kwame, Corvin) and the shrine priest's 神主 heard as 看護師."},
-    {"text": "BiRefNet cut-outs (MIT) beside SAM 2.1: whole-object background removal without clicks, compared on the same art", "status": "done", "result": "birefnet-cutout tool, sandboxed first; clean edge where normalise.mjs left a grey fringe (docs/trials/birefnet-vs-normalise.png)."},
-    {"text": "Art clean-up tools from rpgjs normalise.mjs and check-art.mjs: find magenta left in, white fringes round complex shapes and holes cut into textures, then re-cut; first on the early buildings and noodle bars", "status": "done", "result": "art-check tool: key colour, pink and dark-magenta rim, grey or white fringe, small holes, soft alpha; folder scans ranked, repaired copies beside. Scan 2026-11-12: 32 of 35 buildings-v001, all four noodle bars, 19 of 30 landmarks-v001 worth repairing; v003 mostly clean."},
-    {"text": "Local vision model (Qwen2.5-VL 7B through Ollama): caption the art library, check generated images against their prompt, describe rooms for the interiors directory", "status": "done", "result": "vision tool (Qwen2.5-VL 7B, Apache 2.0, through Ollama): caption, check against a prompt, or ask; about 18 s an answer. On the SDXL noodle stall its caption was right (a market stall with fruit and bottles) but its prompt check still said 'close' to a noodle stall: captions good, checks need a second look."},
-    {"text": "Demucs stem separation (MIT): drums, bass and the rest from library samples for LMMS song plans", "status": "later"},
-    {"text": "Basic Pitch audio to MIDI (Apache 2.0): melodies from samples or a hum into notes for lmms-song.py", "status": "later"},
-    {"text": "Apply art-check repairs to the in-game buildings: review the repaired copies, then rebuild and upload the master sheets (pieces keep their Studio settings)", "status": "done", "result": "2026-11-13: 67 repaired buildings (4 noodle bars, 35 v001 buildings, 28 landmarks) copied in with provenance, originals kept in art/_backup/2026-11-13-before-art-check. Six sheets changed (shops, services, homes, towers, hazed, landmarks), every piece the same size and place; uploaded to the same Studio ids, hand-set hitboxes kept."},
-    {"text": "Voice check for Japanese and Chinese by reading, not spelling (a kana reading for both sides, e.g. fugashi + UniDic), so kanji against kana stops counting as an error", "status": "later"},
-    {"text": "Re-record the lines the voice check flags (names spelt for the voice, e.g. Kepri for Khepri), then check again", "status": "done", "result": "2026-11-12: rpgjs speak-intros.py reads an optional say field (Kokoro inline phonemes, kana for misread kanji). Nine intros re-recorded and uploaded to Studio (36 placements); flagged intros 16 -> 10, the rest Whisper's own spelling (Toby, Brand), the cyborg treatment (Corbin) or kanji against kana."}
-   ]},
-  {"title": "5. Sprite and map pipeline research", "why": "The repos on the Research page, tried one at a time, kept only if they beat what we have.",
+    {
+     "text": "Image models against SDXL on our pixel-art prompts: Z-Image-Turbo and FLUX.2 Klein 4B (Apache 2.0, 4-bit mflux copies, 10.5 GB together); time, memory and the pictures side by side",
+     "status": "done",
+     "result": "Trial 2026-11-14 (docs/trials/image-models.md): FLUX.2 Klein 4B about 1 min an image in 9 GB, Klein 9B 2 min, Z-Image-Turbo 3.2 min, SDXL 2 min in 17 GB with swap. Title screens: Klein with the hero illustration as reference keeps the actual hero; SDXL weakest. Signs are gibberish, magenta backgrounds come out pink, no model tiles a ground. Wrapped as the image-models tool."
+    },
+    {
+     "text": "Image models tool: Z-Image-Turbo, FLUX.2 Klein 4B/9B (mflux) and Qwen-Image 2.1 (stable-diffusion.cpp), reference images for Klein and Qwen, every engine sandboxed",
+     "status": "done",
+     "result": "2026-11-15: one tool, a model per run; the trial's 27 script-made pictures brought in as jobs (bin/gallery-import.py) with the inputs that make them again."
+    },
+    {
+     "text": "Gallery page: every picture and sound the tools made, filtered by collection, model, tool and prompt words; a collection as prompts against models; Run again and Use as reference",
+     "status": "done",
+     "result": "2026-11-15: replaces the one-off comparison page made for the image trial. Tool runs take a collection and a label (form, REST, MCP)."
+    },
+    {
+     "text": "Qwen-Image 2.1 (Qwen research licence, non-commercial) on the trial's ten prompts through stable-diffusion.cpp",
+     "status": "next",
+     "result": "Built 2026-11-15 (Metal, sandboxed, no network). First picture: 768 px vending machine in 12.7 min, 5.4 GB; the ten trial pictures queued in the trial's collection."
+    },
+    {
+     "text": "Kokoro voices with the Neon Knights treatments",
+     "status": "done"
+    },
+    {
+     "text": "Stable Audio Open ambience beds, checked by CLAP",
+     "status": "done",
+     "result": "Ambience beds tool: seamless loop or one-shot up to 44 s, then CLAP ranks the prompt against 12 everyday sounds. A 12 s rain-and-traffic bed took 76 s at 40 steps; it peaked at 16.9 of 17.2 GB and grew swap by 8 GB, so run it with nothing else loaded."
+    },
+    {
+     "text": "ACE-Step 1.5 music sketches (MIT, MLX on Mac); MusicGen dropped (CC BY-NC weights); YuE2 for comparison (CC BY-NC)",
+     "status": "next"
+    },
+    {
+     "text": "SAM 2.1 cut-outs (click points in the UI, mask out)",
+     "status": "done",
+     "result": "SAM cut-out tool: transparent PNG, mask and a check image; about 2-4 s per cut on the M1 Pro, 13.5 GB machine peak. One click took a whole building; a keep click on its neon sign plus a leave-out click on the roof took the sign alone."
+    },
+    {
+     "text": "Depth Anything V2 depth maps for parallax and elevation tests",
+     "status": "later"
+    },
+    {
+     "text": "SDXL + pixel-art-xl and controlnet-tile image generation (heavy: queue only)",
+     "status": "done",
+     "result": "Wrapped as the sdxl-image tool (image, seamless, structure; base, pixel LoRA, pixel-party): 768 px pixel-art test in 28 s load + 51 s on MPS, offline from the local cache."
+    },
+    {
+     "text": "Image tools need an image input field in tool.json (upload, then path to run.py)",
+     "status": "done",
+     "result": "image and points input types: upload in the form (or POST /api/uploads, MCP upload_image), or another job's file as job:<id>/<file>; points are clicks on the image, shift-click to leave out."
+    },
+    {
+     "text": "Whisper voice check (whisper-large-v3-turbo, MIT): transcribe each voiced line and compare it with its script, as CLAP checks the beds",
+     "status": "done",
+     "result": "voice-check tool: every scripted line (744) mapped to its recording; word error rate after spelling out numbers, titles and British spellings. First run 2026-11-12: 180 intros in 4 min, 16 flagged, none missing; real finds include names said wrong (Khepri, Amunet, Kwame, Corvin) and the shrine priest's 神主 heard as 看護師."
+    },
+    {
+     "text": "BiRefNet cut-outs (MIT) beside SAM 2.1: whole-object background removal without clicks, compared on the same art",
+     "status": "done",
+     "result": "birefnet-cutout tool, sandboxed first; clean edge where normalise.mjs left a grey fringe (docs/trials/birefnet-vs-normalise.png)."
+    },
+    {
+     "text": "Art clean-up tools from rpgjs normalise.mjs and check-art.mjs: find magenta left in, white fringes round complex shapes and holes cut into textures, then re-cut; first on the early buildings and noodle bars",
+     "status": "done",
+     "result": "art-check tool: key colour, pink and dark-magenta rim, grey or white fringe, small holes, soft alpha; folder scans ranked, repaired copies beside. Scan 2026-11-12: 32 of 35 buildings-v001, all four noodle bars, 19 of 30 landmarks-v001 worth repairing; v003 mostly clean."
+    },
+    {
+     "text": "Local vision model (Qwen2.5-VL 7B through Ollama): caption the art library, check generated images against their prompt, describe rooms for the interiors directory",
+     "status": "done",
+     "result": "vision tool (Qwen2.5-VL 7B, Apache 2.0, through Ollama): caption, check against a prompt, or ask; about 18 s an answer. On the SDXL noodle stall its caption was right (a market stall with fruit and bottles) but its prompt check still said 'close' to a noodle stall: captions good, checks need a second look."
+    },
+    {
+     "text": "Demucs stem separation (MIT): drums, bass and the rest from library samples for LMMS song plans",
+     "status": "later"
+    },
+    {
+     "text": "Basic Pitch audio to MIDI (Apache 2.0): melodies from samples or a hum into notes for lmms-song.py",
+     "status": "later"
+    },
+    {
+     "text": "Apply art-check repairs to the in-game buildings: review the repaired copies, then rebuild and upload the master sheets (pieces keep their Studio settings)",
+     "status": "done",
+     "result": "2026-11-13: 67 repaired buildings (4 noodle bars, 35 v001 buildings, 28 landmarks) copied in with provenance, originals kept in art/_backup/2026-11-13-before-art-check. Six sheets changed (shops, services, homes, towers, hazed, landmarks), every piece the same size and place; uploaded to the same Studio ids, hand-set hitboxes kept."
+    },
+    {
+     "text": "Voice check for Japanese and Chinese by reading, not spelling (a kana reading for both sides, e.g. fugashi + UniDic), so kanji against kana stops counting as an error",
+     "status": "later"
+    },
+    {
+     "text": "Re-record the lines the voice check flags (names spelt for the voice, e.g. Kepri for Khepri), then check again",
+     "status": "done",
+     "result": "2026-11-12: rpgjs speak-intros.py reads an optional say field (Kokoro inline phonemes, kana for misread kanji). Nine intros re-recorded and uploaded to Studio (36 placements); flagged intros 16 -> 10, the rest Whisper's own spelling (Toby, Brand), the cyborg treatment (Corbin) or kanji against kana."
+    }
+   ]
+  },
+  {
+   "title": "5. Sprite and map pipeline research",
+   "why": "The repos on the Research page, tried one at a time, kept only if they beat what we have.",
    "steps": [
-    {"text": "unfake.js against normalise.mjs on the same ChatGPT art", "status": "done", "result": "Run sandboxed, 2026-11-12 (CLI built from the repository, writes limited to a trial folder). Grid detection is no help on ChatGPT building art: it returns a scale for anything (8, 12, 10, 10 on the four noodle-bar sheets, the weak peaks of a grid test that finds no real grid), right on a hard 5x grid, double (9) on a soft 4.5x one; at those scales a 108 px door would shrink to about 11 px against our 88-96 px contract. Its dominant-colour downscale is better than our area-average at our own scale: neon lines stay sharp and colours flat where area-averaging smears glow into mud (docs/trials/unfake-vs-normalise.png); awnings get a little speckle. Ported 2026-11-12 as rpgjs normalise.mjs `sample: \"dominant\"` (our own code after unfake's method, credited; no GPL code): default output unchanged byte for byte on all four noodle bars; on NOODLE_BAR_04 (scale 0.85) neon and vines come out crisper (docs/trials/normalise-dominant-option.png). Most of the gain is simply not averaging: nearest-neighbour looks almost the same; dominant falls back to the average on noisy cells. Committed art not replaced."},
-    {"text": "Pixelbolt effects against building-fx.py steam and neon", "status": "done", "result": "Run sandboxed, 2026-11-12 (v0.15.0, no dependencies; compile + gif in under half a second). Its steam-vent recipe is a real fluid simulation, but drawn as opaque three-tone blobs with hard edges and its own pipe: clean pixel art, out of place on the painted ChatGPT buildings, where building-fx.py's steam (soft, see-through wisps from the building's own pixels) blends in (docs/trials/pixelbolt-vs-building-fx.png). It has no neon flicker to compare; ours already reads each sign's own pixels. Not adopted for building effects; worth keeping for a native low-resolution pixel-art set, where its recipes and MCP server would fit."},
-    {"text": "WaveFunctionCollapse on a district char-grid plan, checked for walkability", "status": "later"},
-    {"text": "Atelier for agent pixel touch-ups over MCP", "status": "later"},
-    {"text": "pixelmon with our cached SDXL weights", "status": "later"}
-   ]},
-  {"title": "6. Beyond this laptop", "why": "ForgeHorde should install elsewhere unchanged; only settings differ.",
+    {
+     "text": "unfake.js against normalise.mjs on the same ChatGPT art",
+     "status": "done",
+     "result": "Run sandboxed, 2026-11-12 (CLI built from the repository, writes limited to a trial folder). Grid detection is no help on ChatGPT building art: it returns a scale for anything (8, 12, 10, 10 on the four noodle-bar sheets, the weak peaks of a grid test that finds no real grid), right on a hard 5x grid, double (9) on a soft 4.5x one; at those scales a 108 px door would shrink to about 11 px against our 88-96 px contract. Its dominant-colour downscale is better than our area-average at our own scale: neon lines stay sharp and colours flat where area-averaging smears glow into mud (docs/trials/unfake-vs-normalise.png); awnings get a little speckle. Ported 2026-11-12 as rpgjs normalise.mjs `sample: \"dominant\"` (our own code after unfake's method, credited; no GPL code): default output unchanged byte for byte on all four noodle bars; on NOODLE_BAR_04 (scale 0.85) neon and vines come out crisper (docs/trials/normalise-dominant-option.png). Most of the gain is simply not averaging: nearest-neighbour looks almost the same; dominant falls back to the average on noisy cells. Committed art not replaced."
+    },
+    {
+     "text": "Pixelbolt effects against building-fx.py steam and neon",
+     "status": "done",
+     "result": "Run sandboxed, 2026-11-12 (v0.15.0, no dependencies; compile + gif in under half a second). Its steam-vent recipe is a real fluid simulation, but drawn as opaque three-tone blobs with hard edges and its own pipe: clean pixel art, out of place on the painted ChatGPT buildings, where building-fx.py's steam (soft, see-through wisps from the building's own pixels) blends in (docs/trials/pixelbolt-vs-building-fx.png). It has no neon flicker to compare; ours already reads each sign's own pixels. Not adopted for building effects; worth keeping for a native low-resolution pixel-art set, where its recipes and MCP server would fit."
+    },
+    {
+     "text": "WaveFunctionCollapse on a district char-grid plan, checked for walkability (wfc-layout tool, 2026-11-16: 4 x 4 patterns, ranked by joined ground, edges reached and closeness to the example's mix)",
+     "status": "done"
+    },
+    {
+     "text": "Atelier for agent pixel touch-ups over MCP",
+     "status": "later"
+    },
+    {
+     "text": "pixelmon with our cached SDXL weights",
+     "status": "later"
+    }
+   ]
+  },
+  {
+   "title": "6. Beyond this laptop",
+   "why": "ForgeHorde should install elsewhere unchanged; only settings differ.",
    "steps": [
-    {"text": "Settings file (forge.json): host, port, data folder, runtimes, model lists", "status": "done"},
-    {"text": "Server mode: UI login instead of the localhost owner cookie, HTTPS through a reverse proxy or Cloudflare Tunnel", "status": "later"},
-    {"text": "OpenAI-compatible backend so self-hosted vLLM or llama.cpp servers appear as models", "status": "later"},
-    {"text": "Our own online tools (Moddable engine, Studio API) as ForgeHorde tools with their keys from the Keychain", "status": "later"},
-    {"text": "Docker image for a GPU server", "status": "idea"}
-   ]}
+    {
+     "text": "Settings file (forge.json): host, port, data folder, runtimes, model lists",
+     "status": "done"
+    },
+    {
+     "text": "Server mode: UI login instead of the localhost owner cookie, HTTPS through a reverse proxy or Cloudflare Tunnel",
+     "status": "later"
+    },
+    {
+     "text": "OpenAI-compatible backend so self-hosted vLLM or llama.cpp servers appear as models",
+     "status": "later"
+    },
+    {
+     "text": "Our own online tools (Moddable engine, Studio API) as ForgeHorde tools with their keys from the Keychain",
+     "status": "later"
+    },
+    {
+     "text": "Docker image for a GPU server",
+     "status": "idea"
+    }
+   ]
+  }
  ]
 }
