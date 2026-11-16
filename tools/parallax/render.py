@@ -8,7 +8,7 @@ Two methods, so they can be compared on the same picture:
   thing uncovers what is behind it.
 
 Every move loops (the last frame leads back into the first). The
-the farthest layer barely moves (FAR_MOVE) and every nearer one moves the same way,
+farthest layer barely moves (FAR_MOVE) and every nearer one moves the same way,
 more the nearer it is; the frame is cropped by the largest move
 and scaled back so no edge shows.
 """
