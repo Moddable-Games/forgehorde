@@ -18,7 +18,9 @@
 | Klein 4B with a pose board or single pose silhouettes (from the Wan medic walk) as second reference | 5-6 frames / 1 each | about 2.5 min each | Silhouettes ignored: every frame copies the reference standing pose. Klein follows the first reference's pose, not the second picture |
 | Klein 4B redrawing puppet-walk frames (puppet frame first, hero second), one frame at a time | 1 each | about 2.7 min, 11 GB | The best side view of the hero so far (true profile, two boots, sash and gauntlets kept), but all four in the same mid-stride pose: a key pose, not a sequence |
 
-**So far:** Klein gives clean key poses and turnarounds; real motion only came from Wan (the medic). Pose-following generation needs pose conditioning (ControlNet-style), which our Klein route does not have.
+| Wan 2.2 TI2V 5B from the Klein walking key pose (hero) | 33 frames, cut to 12 | 9 min | Now walks: 5.2 levels a frame round the legs, against 1.5 from the standing turnaround view. The start pose decides whether Wan moves the figure. Cut-out rougher (Klein's pink there was dusty, not flat magenta) |
+
+**So far:** Klein gives clean key poses and turnarounds; real motion came from Wan, once it starts from a pose already in motion. The working chain: Klein turnaround -> Klein redraw of one walking key pose per direction -> Wan clip from it -> Sprite sheet video mode. Frame-by-frame pose following would need pose conditioning (ControlNet-style), which our Klein route does not have.
 
 ## What the tools learned
 
