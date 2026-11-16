@@ -4,13 +4,13 @@
  "url": "https://github.com/marmikshah/atelier",
  "area": "sprites and animation",
  "licence": "MIT",
- "status": "idea",
+ "status": "trialled",
  "what": "Offline, headless pixel-art editor for command-line tools and agents (Rust): layered sprites and animations, pixel inspection, export to PNG, sprite sheets, GIF, APNG and pixel fonts. Same tools over a CLI and MCP; its installer registers itself with Claude Code and Codex.",
  "fit": 4,
  "fit_why": "Lets an agent touch up sprites pixel by pixel (fix a hand, recolour a sign) instead of regenerating them.",
  "effort": 2,
  "effort_why": "One install script; note it edits PATH and registers with Claude Code globally, so install deliberately (ATELIER_NO_MODIFY_PATH=1).",
- "needs": "Nothing beyond the binary.",
- "next": "Install without profile changes, open one NPC idle, fix a stray pixel through MCP, export; judge whether agent edits beat our scripts.",
- "checked": "2026-11-12: licence read from the repository's LICENSE (GitHub API), README read"
+ "needs": "Nothing beyond the binary (v0.2.0, aarch64 release, SHA-256 checked against SHA256SUMS) in ~/.local/share/forge/atelier. Never run `install` or `connect` (a background daemon, and a global Claude Code registration); its HTTP server defaults to port 8765, ForgeHorde's own.",
+ "next": "Only if we want agents drawing small sprites from nothing (icons, UI marks, pixel fonts): wrap `atelier call` as a ForgeHorde tool or a scoped MCP. It cannot open an existing PNG for editing (a picture can only be a reference to compare against), so it does not replace our scripts for touching up generated art.",
+ "checked": "2026-11-16: run in the engine sandbox (no network, writes only in a temp folder) with `atelier call ... --home <temp>`: 27 tools; drew a 16 x 24 lamp, doc_components found the one stray pixel planted, exported an RGBA sheet at 8x. Export needs op sheet/anim/font (format is only gif/apng)."
 }

@@ -262,8 +262,8 @@
      "status": "done"
     },
     {
-     "text": "Atelier for agent pixel touch-ups over MCP",
-     "status": "later"
+     "text": "Atelier for agent pixel touch-ups over MCP (2026-11-16: works sandboxed; draws from scratch only, cannot edit an existing PNG, so trialled, not adopted)",
+     "status": "done"
     },
     {
      "text": "pixelmon with our cached SDXL weights",
