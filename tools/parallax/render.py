@@ -7,9 +7,9 @@ Two methods, so they can be compared on the same picture:
   cv2.remap, refined twice): smooth depth, but edges stretch where a near
   thing uncovers what is behind it.
 
-Every move loops (the last frame leads back into the first). A pivot a
-quarter of the way from far to near keeps the background almost still and
-moves it a little the other way; the frame is cropped by the largest move
+Every move loops (the last frame leads back into the first). The
+the farthest layer barely moves (FAR_MOVE) and every nearer one moves the same way,
+more the nearer it is; the frame is cropped by the largest move
 and scaled back so no edge shows.
 """
 import math
@@ -18,7 +18,7 @@ import cv2
 import imageio_ffmpeg
 import numpy as np
 
-PIVOT = 0.25   # share of the depth range, from far, that stays still
+FAR_MOVE = 0.04   # how far the farthest layer moves, as a share of the nearest layer's move
 ZOOM = 0.06    # push: how much the nearest layer grows at the peak
 
 
@@ -47,9 +47,12 @@ def crop_for(name, reach, w, h):
 
 
 def factor(nearness, near, far):
-    """How much a depth moves: -PIVOT/(1-PIVOT)..1 from far to near."""
+    """How much a depth moves, from FAR_MOVE (farthest) to 1 (nearest), all the same way.
+    Until 2026-11-16 a pivot a quarter of the way from far stood still and the sky moved a
+    third of the foreground's move the other way: Mark found the background far too busy,
+    and the city, near the pivot, hardly moved."""
     span = max(near - far, 1e-6)
-    return ((nearness - far) / span - PIVOT) / (1 - PIVOT)
+    return FAR_MOVE + (1 - FAR_MOVE) * (nearness - far) / span
 
 
 def _affine(w, h, dx, dy, scale):

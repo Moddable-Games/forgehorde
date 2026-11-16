@@ -44,4 +44,8 @@ Each layer now gets a whole picture from Klein, like the clean plate: an **empty
 
 Rain in a source picture moves with whichever layer it is in, so pictures are now made dry and weather is drawn over the scene: `tools/parallax/weather.py`, modelled on RPGJS / CanvasEngine weather (@canvasengine/presets, MIT): Studio's preset names and vocabulary (speed, wind, density, colours, sway, spin, flicker, haze). Particles (rain, snow, ash, embers, leaves, petals, fireflies, spores, sand) in two sheets, far and near, each following the camera by its own factor; fog as tileable noise drifting round a small circle, heavier low down, drawn behind the nearest layer. Every motion is a whole number of cycles per clip, so the video loops. The parallax tool has a Weather choice (25 presets). Not yet in the web player.
 
+## Gentler background (2026-11-16)
+
+Mark: the background moved far too much against the foreground, and the city hardly at all. The old pivot (a quarter of the way from far stood still, farther moved the other way) gave the sky -0.33 and the city 0.08. Now every layer moves the same way by depth, from 0.04 (farthest) to 1 (nearest): sky 0.04, city 0.34, rooftop and hero 1.
+
 **Next:** a "Layers by fill" option in the parallax tool: depth bands as now, then a Klein fill for each band's hidden area (heavy, about 2 minutes per layer), so the far layers are whole.
