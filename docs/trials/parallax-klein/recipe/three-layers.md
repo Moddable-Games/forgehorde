@@ -21,3 +21,8 @@ Mark's review of scene 6: the hero carried bits of canal and train (the figure c
 - Move: new `circle` (side to side and up and down in one loop, equal reach), 8 s: `parallax-circle.mp4`.
 
 Rain painted into the picture moves with whichever layer it is in; the next scene should be drawn dry and get rain as its own layer.
+
+## Dry scene with our own rain (2026-11-16)
+
+Klein asked for "the same picture with no rain falling" on each source (original, plate, city below; 2 seeds where it mattered). Seed 11 was driest for the original (job 20261116-154706-781b60) and the plate (20261116-154706-4df0da); city below 20261116-154706-bdd565 (magenta corner painted out). Sky streakiness (thin bright vertical edges in the top 120 rows) fell from 0.046 to 0.005-0.007. Hero: BiRefNet job 20261116-155748-0684ae, same box as the wet picture.
+Built by `build3.py` (the scene 7 method as one script) and `assemble.py` with `"weather"`: `parallax-dry.mp4` (no weather), `parallax-dry-rain.mp4` (steadyRain). The page shows the dry layers; weather is in the videos only so far.

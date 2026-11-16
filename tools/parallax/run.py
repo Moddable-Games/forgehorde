@@ -25,6 +25,7 @@ sys.path.insert(0, str(HERE.parent / "depth-map"))
 sys.path.insert(0, str(HERE))
 import depth    # noqa: E402
 import render   # noqa: E402
+import weather   # noqa: E402
 import scene    # noqa: E402
 
 FPS = 30
@@ -33,6 +34,11 @@ MAX_WIDTH = 1600
 
 def say(line):
     print(line, file=sys.stderr, flush=True)
+
+
+def _weather(rgb, sky, i, move, reach):
+    """Weather over a warp frame (no layers to put fog behind: it goes on top)."""
+    return rgb if sky is None else sky.draw(rgb, i, move[0] * reach, move[1] * reach)
 
 
 def main():
@@ -85,15 +91,18 @@ def main():
     files = []
     frames = round(seconds * FPS)
     t0 = time.time()
+    sky = weather.make(inputs.get("weather", "none"), w, h, frames, seconds)
+    if sky is not None:
+        say(f"weather: {inputs['weather']}")
     if method in ("layers", "both"):
         render.write(outdir / "parallax-layers.mp4",
-                     lambda i: render.frame_layers(layers, render.motion(move, i / frames), reach, w, h), frames, w, h, FPS, crop)
+                     lambda i: render.frame_layers(layers, render.motion(move, i / frames), reach, w, h, sky, i), frames, w, h, FPS, crop)
         files.append("parallax-layers.mp4")
     if method in ("warp", "both"):
         f = render.factor(d, float(d.max()), float(d.min())).astype(np.float32)
         rgb = rgba[..., :3]
         render.write(outdir / "parallax-warp.mp4",
-                     lambda i: render.frame_warp(rgb, f, render.motion(move, i / frames), reach, w, h), frames, w, h, FPS, crop)
+                     lambda i: _weather(render.frame_warp(rgb, f, (m := render.motion(move, i / frames)), reach, w, h), sky, i, m, reach), frames, w, h, FPS, crop)
         files.append("parallax-warp.mp4")
     say(f"{frames} frames per video in {time.time() - t0:.1f} s")
 

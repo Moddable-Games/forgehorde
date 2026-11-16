@@ -90,6 +90,114 @@
    "min": 2,
    "max": 20,
    "step": 1
+  },
+  "weather": {
+   "type": "choice",
+   "label": "Weather",
+   "default": "none",
+   "choices": [
+    {
+     "value": "none",
+     "label": "None"
+    },
+    {
+     "value": "lightRain",
+     "label": "Light rain (rain)"
+    },
+    {
+     "value": "steadyRain",
+     "label": "Steady rain (rain)"
+    },
+    {
+     "value": "stormRain",
+     "label": "Storm rain (rain)"
+    },
+    {
+     "value": "lightSnow",
+     "label": "Light snow (snow)"
+    },
+    {
+     "value": "winterSnow",
+     "label": "Winter snow (snow)"
+    },
+    {
+     "value": "blizzardSnow",
+     "label": "Blizzard snow (snow)"
+    },
+    {
+     "value": "rpgMorningMist",
+     "label": "Morning mist (fog)"
+    },
+    {
+     "value": "rpgForestFog",
+     "label": "Forest fog (fog)"
+    },
+    {
+     "value": "rpgSwampFog",
+     "label": "Swamp fog (fog)"
+    },
+    {
+     "value": "rpgNightFog",
+     "label": "Night fog (fog)"
+    },
+    {
+     "value": "rpgHeavyFog",
+     "label": "Heavy fog (fog)"
+    },
+    {
+     "value": "volcanoEmbers",
+     "label": "Volcano embers (embers)"
+    },
+    {
+     "value": "eruptionEmbers",
+     "label": "Eruption embers (embers)"
+    },
+    {
+     "value": "ashfall",
+     "label": "Ashfall (ash)"
+    },
+    {
+     "value": "autumnLeaves",
+     "label": "Autumn leaves (leaves)"
+    },
+    {
+     "value": "autumnGust",
+     "label": "Autumn gust (leaves)"
+    },
+    {
+     "value": "sakuraPetals",
+     "label": "Sakura petals (petals)"
+    },
+    {
+     "value": "sakuraStorm",
+     "label": "Sakura storm (petals)"
+    },
+    {
+     "value": "summerFireflies",
+     "label": "Summer fireflies (fireflies)"
+    },
+    {
+     "value": "swampFireflies",
+     "label": "Swamp fireflies (fireflies)"
+    },
+    {
+     "value": "forestSpores",
+     "label": "Forest spores (spores)"
+    },
+    {
+     "value": "enchantedSpores",
+     "label": "Enchanted spores (spores)"
+    },
+    {
+     "value": "dustWind",
+     "label": "Dust wind (dust and sand)"
+    },
+    {
+     "value": "sandstorm",
+     "label": "Sandstorm (dust and sand)"
+    }
+   ],
+   "help": "Drawn over the scene in the videos, looping with them (Studio's preset names). Best on a dry, clear picture: rain painted into the picture moves with whichever layer it is in. Fog sits behind the nearest layer."
   }
  },
  "outputs": [

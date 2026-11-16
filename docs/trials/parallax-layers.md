@@ -40,4 +40,8 @@ Mark saw smudges in the sky behind buildings, and the city still splitting a lit
 
 Each layer now gets a whole picture from Klein, like the clean plate: an **empty sky** (asked to remove the whole city; seed 11 clean, seed 7 kept half the city) behind the city, the **city continued below the rooftop** behind the foreground. The city layer takes everything under a smooth line drawn above the highest towers (a wide envelope of the depth skyline, raised 20 px, soft top edge), so every tower moves whole with the city. Recipe: `parallax-klein/recipe/three-layers.md`; scene on the trial page (drift) plus `parallax-rise.mp4`. No smudge, no ghost towers, both moves. Not yet in the tool: it needs the two extra Klein pictures as inputs (or made by the tool).
 
+## Weather layer (2026-11-16)
+
+Rain in a source picture moves with whichever layer it is in, so pictures are now made dry and weather is drawn over the scene: `tools/parallax/weather.py`, modelled on RPGJS / CanvasEngine weather (@canvasengine/presets, MIT): Studio's preset names and vocabulary (speed, wind, density, colours, sway, spin, flicker, haze). Particles (rain, snow, ash, embers, leaves, petals, fireflies, spores, sand) in two sheets, far and near, each following the camera by its own factor; fog as tileable noise drifting round a small circle, heavier low down, drawn behind the nearest layer. Every motion is a whole number of cycles per clip, so the video loops. The parallax tool has a Weather choice (25 presets). Not yet in the web player.
+
 **Next:** a "Layers by fill" option in the parallax tool: depth bands as now, then a Klein fill for each band's hidden area (heavy, about 2 minutes per layer), so the far layers are whole.

@@ -9,6 +9,7 @@ from PIL import Image
 P = Path("/Applications/MAMP/htdocs/personal/forge/tools/parallax")
 sys.path.insert(0, str(P))
 import render
+import weather
 spec, out = json.load(open(sys.argv[1])), Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True)
 layers = []
 for L in spec["layers"]:
@@ -24,7 +25,8 @@ reach = max(4, round(w * spec.get("strength", 3) / 100)); move = spec.get("motio
 near, far = layers[0]["nearness"], layers[-1]["nearness"]
 crop = render.crop_for(move, reach, w, h)
 frames = round(seconds * 30)
-render.write(out / "parallax-layers.mp4", lambda i: render.frame_layers(layers, render.motion(move, i / frames), reach, w, h), frames, w, h, 30, crop)
+sky = weather.make(spec.get("weather", "none"), w, h, frames, seconds)
+render.write(out / "parallax-layers.mp4", lambda i: render.frame_layers(layers, render.motion(move, i / frames), reach, w, h, sky, i), frames, w, h, 30, crop)
 web = []
 for i, L in enumerate(layers):
     name = f"layer-{i + 1}.webp"
