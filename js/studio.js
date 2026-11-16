@@ -1,5 +1,5 @@
 // Studio: editors for the assets the tools make (roadmap 7, "one studio").
-// First tab: the pixel editor, Pixelorama's web build (MIT) served locally at
+// This tab: Pixelorama's web build (beside our own Sprite editor, js/sprite.js, for comparison) (MIT) served locally at
 // /studio/pixelorama/ (bin/get-pixelorama fetches it). It runs inside the page;
 // pictures go in through its File > Open (or a file dropped on it) and come out
 // as browser downloads.

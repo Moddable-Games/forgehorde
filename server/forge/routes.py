@@ -6,10 +6,10 @@ import shutil
 import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import audit, backends, bench, gallery, conversations, corpus, evals, events, history, jobs, keys, memory, overview, retrieve, reviews, search, tools, uploads
+from . import audit, backends, bench, gallery, conversations, corpus, evals, events, history, jobs, keys, memory, overview, retrieve, reviews, search, sprites, tools, uploads
 from .auth import Caller, caller, scoped
 from .config import CATALOG, DATA, VERSION
 
@@ -236,6 +236,63 @@ class ToolRun(BaseModel):
 def tool_run(tool_id: str, body: ToolRun, c: Caller = Depends(scoped("run-tools"))):
     try:
         return tools.submit(tool_id, body.inputs, c.name, body.collection, body.label)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+# ---- sprites (Studio: the Sprite editor) ------------------------------------
+
+@api.get("/sprites")
+def sprite_list(c: Caller = Depends(scoped("read-outputs"))):
+    """Every sprite, newest first, without pixel data."""
+    return sprites.listing()
+
+
+@api.get("/sprites/{sid}")
+def sprite_get(sid: str, c: Caller = Depends(scoped("read-outputs"))):
+    """One sprite with its layers, frames and cels (PNG data URLs); see server/forge/sprites.py."""
+    try:
+        d = sprites.get(sid)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if not d:
+        raise HTTPException(404, "no such sprite")
+    return d
+
+
+@api.get("/sprites/{sid}/sheet.png")
+def sprite_sheet(sid: str, c: Caller = Depends(scoped("read-outputs"))):
+    """The frames flattened in one row, as saved by the editor."""
+    try:
+        png = sprites.sheet_png(sid)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if png is None:
+        raise HTTPException(404, "no sheet saved for this sprite")
+    return Response(png, media_type="image/png")
+
+
+class SpriteIn(BaseModel):
+    sprite: dict
+    base_rev: int | None = None   # the rev your change started from; omit to overwrite
+
+
+@api.put("/sprites")
+def sprite_save(body: SpriteIn, c: Caller = Depends(scoped("run-tools"))):
+    """Create (no id) or replace a sprite. A base_rev older than the stored one is refused
+    with 409 and the stored sprite, so a person and an agent never overwrite each other unseen."""
+    try:
+        return sprites.save(body.sprite, c.name, body.base_rev)
+    except sprites.Conflict as e:
+        raise HTTPException(409, {"message": str(e), "rev": e.stored.get("rev"), "by": e.stored.get("by")})
+    except (ValueError, KeyError, TypeError) as e:
+        raise HTTPException(400, f"bad sprite: {e}")
+
+
+@api.delete("/sprites/{sid}")
+def sprite_delete(sid: str, c: Caller = Depends(scoped("run-tools"))):
+    try:
+        return {"deleted": sprites.delete(sid)}
     except ValueError as e:
         raise HTTPException(400, str(e))
 

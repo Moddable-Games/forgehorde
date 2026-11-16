@@ -2,6 +2,7 @@
 // model, tool and words in the prompt. A collection (a trial, a batch) can be
 // laid out as prompts against models. Any item can be run again with its own
 // inputs, or used as the reference image for a new picture.
+import { openPicture } from "./sprite.js";
 import { el, get, link, pageHead } from "./api.js";
 
 const ALL = "";
@@ -166,6 +167,7 @@ function zoom(i, dialog) {
         // a picture becomes a moving depth scene (video and web page)
         i.kind === "image" ? el("button", { type: "button", onclick: () => rerun("parallax", { image: `job:${i.job}/${i.file}` }) }, "Make a parallax scene") : null,
         i.kind === "image" ? el("button", { type: "button", onclick: () => rerun("sprite-sheet", { image: `job:${i.job}/${i.file}` }) }, "Make a sprite sheet") : null,
+        i.kind === "image" ? el("button", { type: "button", onclick: () => openPicture(i.url, i.label || i.file.replace(/\.[^.]+$/, "")) }, "Open in Sprite editor") : null,
         i.kind === "video" ? el("button", { type: "button", onclick: () => rerun("sprite-sheet", { video: `job:${i.job}/${i.file}`, mode: "video" }) }, "Make a sprite sheet") : null,
         // a sound feeds the audio tools: its parts, or its notes
         i.kind === "audio" ? el("button", { type: "button", onclick: () => rerun("stem-split", { audio: `job:${i.job}/${i.file}` }) }, "Split into stems") : null,

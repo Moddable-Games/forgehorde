@@ -47,6 +47,11 @@ No key: 401. Missing scope: 403 with the scope named. Every call, allowed or not
 | `POST /api/uploads` | run-tools | the image's bytes as the body (PNG, JPEG, WebP, GIF, up to 25 MB) -> `{id}` for an image input |
 | `GET /api/uploads/{id}` | read-outputs | an uploaded image |
 | `POST /api/tools/{id}/run` | run-tools | `{inputs: {...}, collection?, label?}` -> the queued job; image and audio inputs take an upload id or `job:<job id>/<file>`; `collection` (a trial, a batch) and `label` (this run's place in it) group runs on the Gallery page |
+| `GET /api/sprites` | read-outputs | Sprite editor documents, newest first: `{id, name, width, height, fps, frames, layers, rev, by, updated}` |
+| `GET /api/sprites/{id}` | read-outputs | one sprite: `layers` (bottom to top: `{id, name, visible, opacity}`), `frames` (`{cels: {<layer id>: PNG data URL}}`, a missing cel is empty), `palette`, `rev`, `sheet` (frames flattened in one row) |
+| `GET /api/sprites/{id}/sheet.png` | read-outputs | that sheet as a PNG |
+| `PUT /api/sprites` | run-tools | `{sprite, base_rev?}`: create (no `id`) or replace; a `base_rev` older than the stored rev is refused with 409, so edits from the page and from agents never overwrite each other unseen. Open editors follow saves made elsewhere within a few seconds |
+| `DELETE /api/sprites/{id}` | run-tools | delete a sprite |
 | `GET /api/jobs` | read-outputs | latest jobs |
 | `GET /api/jobs/{id}` | read-outputs | status (`queued`, `running`, `done`, `failed`, `cancelled`), log, result, `memory` (peaks while it ran) |
 | `GET /api/outputs/{job}/{file}` | read-outputs | a job's file |
