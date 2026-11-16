@@ -550,8 +550,10 @@ dialog.gallery-zoom { width: min(1400px, calc(100vw - 32px)); max-height: calc(1
   background: var(--panel); color: var(--text); border: 1px solid var(--line-strong); border-radius: var(--radius); }
 dialog.gallery-zoom::backdrop { background: rgba(0, 0, 0, 0.7); }
 .gallery-zoom-inner { display: grid; grid-template-columns: minmax(0, 1fr) 340px; max-height: calc(100vh - 34px); }
-.gallery-zoom-media { background: var(--field); display: flex; align-items: center; justify-content: center; min-height: 0; padding: 12px; }
-.gallery-zoom-media img { max-width: 100%; max-height: calc(100vh - 60px); object-fit: contain; }
+.gallery-zoom-media { background: var(--field); display: flex; align-items: center; justify-content: center; min-height: 0; min-width: 0; overflow: hidden; padding: 12px; }
+/* pictures and videos fit their column (a 1344 px video drew over the details, 2026-11-16) */
+.gallery-zoom-media img, .gallery-zoom-media video { max-width: 100%; max-height: calc(100vh - 60px); object-fit: contain; display: block; }
+.gallery-zoom-media audio { width: 100%; }
 .gallery-zoom-about { padding: 18px; overflow-y: auto; }
 .gallery-facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: var(--fs-s); }
 .gallery-facts dt { color: var(--muted); }
@@ -568,3 +570,6 @@ img.input-preview { max-width: 160px; max-height: 160px; object-fit: contain; ba
   .tool-group { grid-template-columns: 1fr; }
 }
 audio.input-preview { width: 100%; max-width: 420px; }
+
+/* a run's non-image parts, listed by name beside the thumbnails */
+.gallery-part { display: inline-block; padding: 4px 8px; background: var(--panel-2); border-radius: var(--radius-s); font-size: var(--fs-s); }

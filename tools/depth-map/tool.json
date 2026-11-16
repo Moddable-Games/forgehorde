@@ -8,12 +8,42 @@
  "entry": "run.py",
  "heavy": false,
  "inputs": {
-  "image": {"type": "image", "label": "Picture", "required": true},
-  "model": {"type": "choice", "label": "Model", "default": "small",
-            "choices": [{"value": "small", "label": "Small (Apache 2.0)"}, {"value": "large", "label": "Large (CC BY-NC 4.0, comparison only)"}]},
-  "layers": {"type": "number", "label": "Depth layers", "default": 3, "min": 1, "max": 8, "step": 1, "help": "1 = the maps only."}
+  "image": {
+   "type": "image",
+   "label": "Picture",
+   "required": true
+  },
+  "model": {
+   "type": "choice",
+   "label": "Model",
+   "default": "small",
+   "choices": [
+    {
+     "value": "small",
+     "label": "Small (Apache 2.0)"
+    },
+    {
+     "value": "large",
+     "label": "Large (CC BY-NC 4.0, comparison only)"
+    }
+   ]
+  },
+  "layers": {
+   "type": "number",
+   "label": "Depth layers",
+   "default": 3,
+   "min": 1,
+   "max": 8,
+   "step": 1,
+   "help": "1 = the maps only."
+  }
  },
- "outputs": ["image"],
+ "outputs": [
+  "image"
+ ],
+ "results": [
+  "depth.png"
+ ],
  "model": "depth-anything/Depth-Anything-V2-Small-hf (and -Large-hf)",
  "licence": "Small: Apache 2.0; Large: CC BY-NC 4.0 (Hugging Face licence tags, read 2026-11-16).",
  "source": "https://github.com/DepthAnything/Depth-Anything-V2"

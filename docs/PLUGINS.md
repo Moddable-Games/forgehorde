@@ -28,8 +28,10 @@ A tool is a folder in `tools/` with a manifest and a script. ForgeHorde finds it
 
 `model_name` is the short name the Gallery shows on each item. A tool that runs several models reports the one it used as `data.model` in its result instead.
 
+`results` (optional) lists file patterns for a run's end results, such as `["*.mp4"]`. Only matching files become Gallery items; the run's other files (layers, maps, pages) are listed as parts in the first result's details. Leave it out and every file is an item.
+
 - `runtime` names a Python interpreter from the `runtimes` setting. A tool runs in whatever environment already has its model installed; ForgeHorde itself never imports torch.
-- Input types: `text`, `number`, `choice`, `image`, `points`. Choices come inline (`"choices": [...]`) or from a JSON file in the tool folder (`choices_from`), as plain values or `{"value", "label"}`.
+- Input types: `text`, `number`, `choice`, `image`, `audio`, `points`. Choices come inline (`"choices": [...]`) or from a JSON file in the tool folder (`choices_from`), as plain values or `{"value", "label"}`.
 - `image`: the form shows a file picker that uploads at once; agents upload with `POST /api/uploads` (or MCP `upload_image`) and pass the returned id, or pass `job:<job id>/<file>` to use another job's output. `run.py` receives the file's path. PNG, JPEG, WebP and GIF up to 25 MB, checked by their bytes.
 - `audio`: the same for sounds (WAV, MP3, FLAC, Ogg up to 120 MB; the form shows a player). The same upload route takes them (MCP `upload_image` too, despite its name).
 - `points`: clicks on an image input (`"image": "<input name>"`), as `[[x, y, 1], [x, y, 0]]` in the image's pixels: 1 = keep, 0 = leave out (shift-click in the form). `min` and `max` bound the count.

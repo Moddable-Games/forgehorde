@@ -101,7 +101,10 @@ function tile(i, dialog, caption = true) {
     : el("video", { controls: true, preload: "metadata", src: i.url });
   return el("figure.gallery-tile", {}, media, caption ? el("figcaption", {},
     el("strong", {}, i.model), i.variant ? el("span", {}, i.variant) : null, el("span", { title: i.file }, i.label || i.file.split("/").pop()),
+    // runs with several results (four stems, two videos): which one this is
+    i.label ? el("span.muted.small", {}, i.file.split("/").pop()) : null,
     el("span.machine", {}, cost(i)),
+    i.parts?.length ? el("span.muted.small", {}, `+${i.parts.length} parts`) : null,
     i.kind !== "image" ? el("button.small", { type: "button", onclick: () => zoom(i, dialog) }, "Details") : null) : null);
 }
 
@@ -155,7 +158,8 @@ function zoom(i, dialog) {
         refs(i.inputs),
         el("dt", {}, "Licence"), el("dd", {}, i.licence || "not recorded"),
         el("dt", {}, "Made"), el("dd", {}, date, i.imported ? " (brought in from a script run)" : ""),
-        el("dt", {}, "Job"), el("dd", {}, el("code", {}, i.job))),
+        el("dt", {}, "Job"), el("dd", {}, el("code", {}, i.job)),
+        parts(i.parts)),
       el("div.row", {},
         el("button.primary", { type: "button", onclick: () => rerun(i.tool, i.inputs) }, "Run again"),
         i.kind === "image" ? el("button", { type: "button", onclick: asReference }, "Use as reference") : null,
@@ -164,8 +168,17 @@ function zoom(i, dialog) {
         // a sound feeds the audio tools: its parts, or its notes
         i.kind === "audio" ? el("button", { type: "button", onclick: () => rerun("stem-split", { audio: `job:${i.job}/${i.file}` }) }, "Split into stems") : null,
         i.kind === "audio" ? el("button", { type: "button", onclick: () => rerun("audio-notes", { audio: `job:${i.job}/${i.file}` }) }, "Turn into notes") : null,
+        i.parts?.some((p) => p.kind === "page") ? link(i.parts.find((p) => p.kind === "page").url, "Open the web page") : null,
         link(i.url, "Open the file")))));
   dialog.showModal();
+}
+
+// The run's other files (depth layers, maps, a web page): small, in the details only.
+function parts(list) {
+  if (!list?.length) return null;
+  return [el("dt", {}, `Parts (${list.length})`),
+    el("dd.gallery-refs", {}, list.map((p) => el("a", { href: p.url, target: "_blank", rel: "noopener", title: p.file },
+      p.thumb ? el("img", { src: p.thumb, alt: p.file, loading: "lazy" }) : el("span.gallery-part", {}, p.file))))];
 }
 
 // Reference images a run was given (upload ids or job:<id>/<file>), shown small.

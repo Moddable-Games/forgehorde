@@ -6,9 +6,16 @@ model, prompt, seed), what it cost (seconds, memory peak) and where it belongs
 filters and compares these; "Run again" sends the job's own inputs back to its
 tool, so anything in the gallery can be made again here.
 
+A tool can name its end results (`results` in tool.json: file patterns such as
+"*.mp4"): only those become items, and every other file of the run (depth
+layers, a depth map, the web page) rides along as `parts` of the run's first
+result, so one parallax run is one item, not nine. A run with no file
+matching its patterns shows every file, as tools without `results` do.
+
 Thumbnails are JPEGs made with macOS `sips` on first request and kept in
 data/thumbs/<job>/<file>.jpg.
 """
+import fnmatch
 import json
 import subprocess
 from pathlib import Path
@@ -21,6 +28,17 @@ THUMBS = DATA / "thumbs"
 KINDS = {".png": "image", ".jpg": "image", ".jpeg": "image", ".webp": "image", ".gif": "image",
          ".wav": "audio", ".mp3": "audio", ".flac": "audio", ".ogg": "audio",
          ".mp4": "video", ".webm": "video", ".mov": "video"}
+PART_KINDS = {**KINDS, ".html": "page", ".mid": "midi", ".json": "data"}
+
+
+def _split(files, patterns):
+    """(results, parts) of a run's files by the tool's `results` patterns."""
+    if not patterns:
+        return files, []
+    results = [f for f in files if any(fnmatch.fnmatch(f, p) for p in patterns)]
+    if not results:
+        return files, []
+    return results, [f for f in files if f not in results]
 SDXL_STYLES = {"pixel-lora": "pixel-art LoRA", "pixel-party": "Pixel Party model"}
 
 
@@ -60,7 +78,12 @@ def listing():
         per_file = {i["file"]: i for i in data.get("images", []) if isinstance(i, dict) and "file" in i}
         tool = names.get(job["params"]["tool"])
         took = round(job["finished"] - job["started"], 1) if job.get("finished") and job.get("started") else None
-        for name in result.get("files", []):
+        shown, extra = _split(result.get("files", []), (tool or {}).get("results"))
+        parts = [{"file": f, "kind": PART_KINDS.get(Path(f).suffix.lower(), "file"), "url": f"/api/outputs/{job['id']}/{f}",
+                  "thumb": f"/api/thumbs/{job['id']}/{f}" if KINDS.get(Path(f).suffix.lower()) == "image" else None}
+                 for f in extra if output_path(job["id"], f)]
+        first = True
+        for name in shown:
             kind = KINDS.get(Path(name).suffix.lower())
             if not kind or not output_path(job["id"], name):
                 continue
@@ -80,7 +103,9 @@ def listing():
                 "collection": job["params"].get("collection"), "label": job["params"].get("label"),
                 "inputs": job["params"]["inputs"], "who": job.get("who"), "made": job.get("finished"),
                 "imported": job.get("imported"),
+                "parts": parts if first else [],   # the run's other files, on its first result only
             })
+            first = False
     items.sort(key=lambda i: (i["made"] or 0, i["file"]), reverse=True)
     return items
 
