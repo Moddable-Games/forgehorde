@@ -4,13 +4,13 @@
  "url": "https://github.com/ACE-Step/ACE-Step-1.5",
  "area": "music",
  "licence": "MIT (repository and the ACE-Step/Ace-Step1.5 weights on Hugging Face)",
- "status": "idea",
+ "status": "adopted",
  "what": "Open music generation: full songs with or without vocals from tags and lyrics, plus remix and repaint. macOS runs its language model on MLX; community 4-bit and 8-bit MLX builds exist.",
  "fit": 5,
  "fit_why": "Roadmap 4 (music sketches): building tracks are made in LMMS today; ACE-Step can sketch a theme to compare, and is MIT so its output can ship.",
  "effort": 2,
  "effort_why": "Official macOS launch path; one ForgeHorde tool like the image tool.",
  "needs": "About 10 GB of weights; MLX on Apple Silicon (MPS for the rest, which earlier versions found noisy outside float32).",
- "next": "A ForgeHorde tool: tags + lyrics + length in, WAV out; first sketches against two of our LMMS building tracks.",
- "checked": "2026-11-16: licence read from the GitHub API (MIT) and the Hugging Face tags of ACE-Step/Ace-Step1.5 (MIT)"
+ "next": "Done: music-sketch tool. Next: lyrics and vocals, longer pieces, and its cover and repaint modes (an existing track as the start).",
+ "checked": "2026-11-16: installed from source (commit ca1e85f) in its own venv, weights 10.1 GB; run sandboxed. Fixes needed: ACE-Step rewrites model code in its checkpoint folder on load (we pre-build a checkpoint folder of links plus the source's code), and its Mac profile holds two copies of the music model (out of memory; use_mlx_dit=False). 30 s in 136 s, peak 25 GB with swap."
 }

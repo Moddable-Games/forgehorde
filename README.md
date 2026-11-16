@@ -56,6 +56,8 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 - The voice check compares Japanese and Chinese by how they are read (kana, pinyin), so a word written in kanji in the script and kana by Whisper no longer counts as a mistake
 - Parallax tool: one picture into a moving depth scene, as a looping MP4 (camera drift, orbit, push or rise) and a web page that follows the pointer or a phone's tilt; what each layer hides is painted in, and depth edges are sharpened so outlines move as one piece
 - Every picture in the Gallery can be made into a parallax scene
+- Music sketch tool: a song or loop from a description, instrumental or with lyrics, made here by ACE-Step 1.5 (MIT), its planner choosing tempo, key and structure; about two minutes for 30 seconds
+- Stem split timed with nothing else running: 10 seconds for a minute of music
 - The Gallery shows each run's end results only: a parallax run is its videos, with the depth layers and the web page under Parts in the details (tools name their results)
 - Videos in the Gallery's details view stay in their column instead of covering the details; labelled tiles also show the file name, so four stems from one split can be told apart
 - OpenFilm tried: the parallax page doubles as an OpenFilm page and renders the same frames three times faster than our own renderer
