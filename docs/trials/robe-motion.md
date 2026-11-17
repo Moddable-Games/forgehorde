@@ -1,6 +1,6 @@
 # A moving figure on an empty rooftop
 
-2026-11-16 to 17. The question: can the hero stand in a parallax scene with his cloak moving, while the camera circles? Gallery collections "Robe motion trial" and "Parallax layers trial". Results in `docs/trials/robe-motion/` (open `/trials/robe-motion/page-B7/parallax.html` and `page-C11-fog/parallax.html` on the server).
+2026-11-16 to 17. The question: can the hero stand in a parallax scene with his cloak moving, while the camera circles? Gallery collections "Robe motion trial" and "Parallax layers trial". Results in `docs/trials/robe-motion/` (open `/trials/robe-motion/page-B7/parallax.html`, steady rain, and `page-C11-fog/parallax.html`, heavy fog, on the server; both with the Klein fill). Night fog barely shows on an already hazy night scene: use heavy fog there.
 
 ## The figure
 

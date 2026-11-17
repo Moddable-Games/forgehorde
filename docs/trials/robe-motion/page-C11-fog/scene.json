@@ -27,7 +27,7 @@
  ],
  "weather": {
   "kind": "fog",
-  "name": "rpgNightFog",
+  "name": "rpgHeavyFog",
   "noise": "fog.png",
   "lo": -2.2843775749206543,
   "hi": 2.1062097549438477,
@@ -35,10 +35,10 @@
    336,
    192
   ],
-  "height": 0.56,
-  "density": 0.95,
-  "opacity": 0.46,
-  "colour": "#a9b0c8",
-  "radius": 64.512
+  "height": 0.68,
+  "density": 1.5,
+  "opacity": 0.62,
+  "colour": "#c8ccd6",
+  "radius": 53.76
  }
 }
