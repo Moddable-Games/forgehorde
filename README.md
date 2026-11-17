@@ -55,6 +55,7 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 - Parallax weather tool: any finished parallax scene with every weather (or a chosen few, or mixes such as storm rain with night fog), one MP4 each in about 40 seconds, drawn again from the scene's saved layers so fog stays behind the ground and the figure
 - Weather: fog lies thickest where the ground starts instead of behind the foreground; snow, ash, leaves, petals and sand easier to see; mixes of presets in videos and on the web page
 - Parallax ledge cut keeps the clouds round a big moon with the sky, so they no longer slide across its face
+- City lights on the parallax middle layer, from the picture's own pixels: most neon signs breathe, a few stutter, buzz or die out for a moment, some windows switch off, every rhythm looping with the video (Parallax weather, City life: Lights)
 
 #### 2026-11-16
 - WFC district layouts tool: new layouts learnt from a District 42 char-grid map, each checked for walkability (ground joined up, pockets cut off, map edges reached) and ranked

@@ -56,6 +56,8 @@ def main():
     started = time.time()
     scene = saved.Saved(Path(inputs["video"]).parent)
     todo = wanted(inputs.get("weather", "all"))
+    if inputs.get("life", "none") == "lights":
+        say(f"city lights: {scene.light_up()} neon signs and windows flicker")
     n = scene.frames(FPS)
     floor = weather.floor_of(scene.layers[0]["rgba"][..., 3])
     cy = round(scene.crop * scene.h / scene.w)
@@ -83,7 +85,7 @@ def main():
     took = round(time.time() - started, 1)
     say(f"done in {took} s")
     print(json.dumps({"files": ["weathers.jpg"] + files, "data": {
-        "weathers": todo, "seconds_of_video": scene.seconds, "motion": scene.move, "figure": scene.figure is not None,
+        "weathers": todo, "seconds_of_video": scene.seconds, "motion": scene.move, "figure": scene.figure is not None, "life": inputs.get("life", "none"),
         "width": scene.w, "height": scene.h, "seconds": took}}))
 
 

@@ -2,7 +2,7 @@
  "id": "parallax-weather",
  "name": "Parallax weather",
  "model_name": "No model",
- "summary": "Weather for a finished parallax scene: pick a video made by the Parallax tool and get one looping MP4 per weather (rain, snow, fog, embers, ash, leaves, petals, fireflies, spores, sand), or mixes such as storm rain with night fog. The scene is drawn again from the layers the Parallax job saved, so fog stays behind the ground and any figure stands in front of it, without depth, Klein or keying again. About 40 seconds per weather, plus a contact sheet of them all.",
+ "summary": "Weather for a finished parallax scene: pick a video made by the Parallax tool and get one looping MP4 per weather (rain, snow, fog, embers, ash, leaves, petals, fireflies, spores, sand), or mixes such as storm rain with night fog. The scene is drawn again from the layers the Parallax job saved, so fog stays behind the ground and any figure stands in front of it, without depth, Klein or keying again. About 40 seconds per weather, plus a contact sheet of them all. Optionally the city's neon and windows flicker too.",
  "category": "video",
  "runtime": "audio",
  "entry": "run.py",
@@ -19,6 +19,22 @@
    "label": "Weathers",
    "default": "all",
    "help": "Separated by commas; join with + to mix (stormRain+rpgNightFog). Names: lightRain, steadyRain, stormRain, lightSnow, winterSnow, blizzardSnow, volcanoEmbers, eruptionEmbers, ashfall, autumnLeaves, autumnGust, sakuraPetals, sakuraStorm, summerFireflies, swampFireflies, forestSpores, enchantedSpores, dustWind, sandstorm, rpgMorningMist, rpgForestFog, rpgSwampFog, rpgNightFog, rpgHeavyFog. Or a family (rain, snow, fog, embers, ash, leaves, petals, fireflies, spores, sand), all, or mixes (a set of pairings)."
+  },
+  "life": {
+   "type": "choice",
+   "label": "City life",
+   "default": "none",
+   "choices": [
+    {
+     "value": "none",
+     "label": "None"
+    },
+    {
+     "value": "lights",
+     "label": "Lights: neon signs and windows flicker (from the picture's own pixels)"
+    }
+   ],
+   "help": "Brings the middle (city) layer to life: most signs breathe a little, a few have a faulty stutter, buzz or dying flicker, some windows switch off for part of the loop. Every rhythm loops."
   }
  },
  "outputs": [
