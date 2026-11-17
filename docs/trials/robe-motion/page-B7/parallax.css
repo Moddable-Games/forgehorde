@@ -1,0 +1,12 @@
+/* A parallax scene from the ForgeHorde parallax tool: layers stacked far to
+   near, moved by parallax.js. The scene keeps the picture's shape; each layer
+   is enlarged so it overhangs every side by --over (a share of the scene,
+   set by the script), the same view as the tool's MP4, so no edge shows. */
+:root { --ground: #050608; }
+html, body { height: 100%; margin: 0; background: var(--ground); }
+.stage { display: grid; place-items: center; height: 100%; overflow: hidden; }
+.scene { position: relative; width: min(100vw, calc(100vh * var(--aspect, 1.75))); aspect-ratio: var(--aspect, 1.75); overflow: hidden; }
+.scene img, .scene canvas.weather { position: absolute; left: calc(var(--over, 0.035) * -100%); top: calc(var(--over, 0.035) * -100%);
+             width: calc(100% * (1 + 2 * var(--over, 0.035))); height: auto;
+             will-change: transform; user-select: none; pointer-events: none; }
+.scene canvas.weather { aspect-ratio: var(--aspect, 1.75); }

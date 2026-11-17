@@ -2,7 +2,7 @@
  "id": "parallax",
  "name": "Parallax",
  "model_name": "Depth Anything V2 Small",
- "summary": "One picture into a moving depth scene: cut into layers by depth, with what each layer hides painted in, then a looping camera move as an MP4 and a web page that follows the pointer or a phone's tilt. Give it a clean plate (the same picture without the main figure) and the background layers are cut from that instead: no smudge where the figure stood. Compare the layered move with a per-pixel depth warp. Light: depth in seconds, about a minute of rendering.",
+ "summary": "One picture into a moving depth scene: cut into layers by depth, with what each layer hides painted in, then a looping camera move as an MP4 and a web page that follows the pointer or a phone's tilt. For a scene seen from a rooftop, ledge or street, cut \"Ground at the bottom\" and let Klein paint what the ground hides. Stand a character in it from a green-screen clip (Video models): keyed, looped and moving with the ground. Weather on top. Light: depth in seconds, about a minute of rendering; with the Klein fill it waits for the heavy lane (about 2 minutes more).",
  "category": "video",
  "runtime": "audio",
  "entry": "run.py",
@@ -18,6 +18,44 @@
    "label": "Clean plate (optional)",
    "required": false,
    "help": "The same picture with the main figure removed (for example ask Klein to remove the person). Every layer behind the foreground is then cut from the plate itself, so nothing of the figure is left behind it; the figure stays in the foreground layer."
+  },
+  "cut": {
+   "type": "choice",
+   "label": "How to cut",
+   "default": "depth",
+   "choices": [
+    {
+     "value": "depth",
+     "label": "By depth (any picture)"
+    },
+    {
+     "value": "ledge",
+     "label": "Ground at the bottom (rooftop, ledge, street): ground, middle, sky"
+    }
+   ],
+   "help": "Ground at the bottom: everything below the top edge of the nearest ground is the foreground, and a flat skyline splits the middle from the sky (a big moon stays with the sky). Always 3 layers."
+  },
+  "under": {
+   "type": "choice",
+   "label": "What the foreground hides",
+   "default": "telea",
+   "choices": [
+    {
+     "value": "telea",
+     "label": "Painted quickly (Telea: soft, can blur when the foreground moves a lot)"
+    },
+    {
+     "value": "klein",
+     "label": "Drawn by FLUX.2 Klein 4B (sharp, about 2 minutes, heavy lane)"
+    }
+   ],
+   "help": "Klein gets the picture with the foreground painted magenta and draws the scene carrying on behind it; the result is matched to the picture's colours and blended in. Saved as under.png."
+  },
+  "under_prompt": {
+   "type": "text",
+   "label": "Klein's instruction (optional)",
+   "required": false,
+   "help": "Only with Klein. Empty: \"carry the scene on below the ground, no rooftop or floor\" (or for a depth cut, \"what is behind it\"). Name what should be there: \"the canal, streets and lights seen from high above\"."
   },
   "motion": {
    "type": "choice",
@@ -198,6 +236,61 @@
     }
    ],
    "help": "Drawn over the scene in the videos, looping with them (Studio's preset names). Best on a dry, clear picture: rain painted into the picture moves with whichever layer it is in. Fog sits behind the nearest layer."
+  },
+  "figure": {
+   "type": "video",
+   "label": "Figure (optional)",
+   "required": false,
+   "help": "A clip of a character standing still on a plain green screen, from Video models (\"the figure stands still, only the cloak sways\"). Keyed out, played forwards then back so it never jumps, and stood on the foreground: it moves with the ground. Best on a picture drawn without anyone in it."
+  },
+  "figure_at": {
+   "type": "points",
+   "label": "Figure's place",
+   "image": "image",
+   "max": 1,
+   "required": false,
+   "help": "Click where the figure's feet stand."
+  },
+  "figure_height": {
+   "type": "number",
+   "label": "Figure height (% of the picture's height)",
+   "default": 55,
+   "min": 5,
+   "max": 100,
+   "step": 1
+  },
+  "figure_speed": {
+   "type": "number",
+   "label": "Figure speed",
+   "default": 0.67,
+   "min": 0.25,
+   "max": 2,
+   "step": 0.05,
+   "help": "1 = the clip's own speed. Wan's clips run at 24 frames a second; two thirds of that (the default) made the calmer cloak in the rooftop trial."
+  },
+  "figure_reflection": {
+   "type": "number",
+   "label": "Reflection below the figure",
+   "default": 0.3,
+   "min": 0,
+   "max": 0.8,
+   "step": 0.05,
+   "help": "A faded mirror image under the feet, for a wet floor. 0 for a dry one."
+  },
+  "figure_mirror": {
+   "type": "choice",
+   "label": "Flip the figure",
+   "default": "no",
+   "choices": [
+    {
+     "value": "no",
+     "label": "No"
+    },
+    {
+     "value": "yes",
+     "label": "Yes, left to right"
+    }
+   ]
   }
  },
  "outputs": [
@@ -207,7 +300,12 @@
  "results": [
   "*.mp4"
  ],
- "model": "depth-anything/Depth-Anything-V2-Small-hf; OpenCV Telea inpainting; H.264 through imageio-ffmpeg's bundled ffmpeg",
- "licence": "Depth Anything V2 Small: Apache 2.0 (Hugging Face licence tag, read 2026-11-16). OpenCV Apache 2.0. Our code: the layer fill, both renderers and the web page.",
- "source": "https://github.com/DepthAnything/Depth-Anything-V2"
+ "model": "depth-anything/Depth-Anything-V2-Small-hf; OpenCV Telea inpainting; H.264 through imageio-ffmpeg's bundled ffmpeg; optional FLUX.2 Klein 4B through the image-models tool (what the foreground hides)",
+ "licence": "Depth Anything V2 Small: Apache 2.0 (Hugging Face licence tag, read 2026-11-16). OpenCV Apache 2.0. Our code: the layer fill, both renderers and the web page. FLUX.2 Klein 4B: Apache 2.0.",
+ "source": "https://github.com/DepthAnything/Depth-Anything-V2",
+ "heavy_when": {
+  "under": [
+   "klein"
+  ]
+ }
 }

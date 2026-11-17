@@ -2,7 +2,7 @@
 
 A tool is a folder with a `tool.json` manifest and an entry script:
 
-  tools/<id>/tool.json   {"id", "name", "summary", "runtime", "entry", "heavy",
+  tools/<id>/tool.json   {"id", "name", "summary", "runtime", "entry", "heavy", "heavy_when",
                           "inputs": {<name>: {"type", "label", "default", "choices"|"choices_from", ...}},
                           types: text, number, choice, image and audio (an upload id or job:<id>/<file>;
                           run.py receives the file's path), points (clicks on an image input:
@@ -12,6 +12,10 @@ A tool is a folder with a `tool.json` manifest and an entry script:
                          writes files into outdir, prints progress lines on stderr,
                          and prints one JSON object on its last stdout line:
                          {"files": ["name.wav", ...], "text": "...", "data": {...}}
+
+`heavy_when` ({<input>: [values]}) puts a light tool's run in the heavy lane when an input
+takes one of those values (parallax with the Klein fill: Depth Small alone is light, Klein
+is not).
 
 `runtime` names a Python interpreter from settings (forge, audio, ...), so a
 tool runs in whatever environment already has its model installed, without
@@ -105,7 +109,9 @@ def submit(tool_id, inputs, who, collection=None, label=None):
             if len(str(value)) > 80:
                 raise ValueError(f"{key} is too long (80 characters at most)")
             params[key] = str(value).strip()
-    return jobs.submit("tool", params, who, heavy=tool.get("heavy", True))
+    heavy = tool.get("heavy", True) or any(params["inputs"].get(name) in values
+                                           for name, values in tool.get("heavy_when", {}).items())
+    return jobs.submit("tool", params, who, heavy=heavy)
 
 
 async def _run(job, outdir):

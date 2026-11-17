@@ -85,9 +85,11 @@ def onto_front(front, rgb, figure, front_own):
     return out
 
 
-def build(rgba, bands, reach, haze_last=False):
+def build(rgba, bands, reach, haze_last=False, under=None):
     """bands: [(mask, nearness)] nearest first (depth.bands). reach: largest move in px.
     haze_last: fill the farthest layer (sky) with soft haze instead of Telea.
+    under: a picture (RGB, the picture's size) of what the nearest layer hides, painted by
+    Klein; the second layer's hidden part is taken from it instead of Telea.
     Returns [{"rgba", "nearness", "filled"}] nearest first."""
     rgb, alpha = rgba[..., :3], rgba[..., 3] > 0
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * reach + 1, 2 * reach + 1))
@@ -102,7 +104,11 @@ def build(rgba, bands, reach, haze_last=False):
         behind = alpha & ~nearer   # this layer and everything farther
         farthest = i == len(bands) - 1
         fill = _haze if farthest and haze_last else _fill
-        painted = fill(rgb, own if farthest else behind, want) if want.any() else rgb
+        if i == 1 and under is not None and want.any():
+            painted = rgb.copy()
+            painted[want] = under[want]
+        else:
+            painted = fill(rgb, own if farthest else behind, want) if want.any() else rgb
         a = (own | want).astype(np.float32)
         a = cv2.GaussianBlur(a, (3, 3), 0.7) if i < len(bands) - 1 else a   # soft 1 px edge
         layer = np.dstack([painted, (a * 255).round().astype(np.uint8)])

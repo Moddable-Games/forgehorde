@@ -46,6 +46,13 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 
 ## Changelog
 
+#### 2026-11-17
+- Parallax tool, "ground at the bottom" cut for rooftop, ledge and street scenes: ground, middle and sky split by a flat skyline, so far towers stay whole
+- Parallax tool can have FLUX.2 Klein paint what the foreground hides (sharp city under a moving rooftop instead of a soft smear); such runs wait for the heavy lane
+- Parallax tool stands a character in the scene from a green-screen clip: keyed, looped forwards and back, shadowed and reflected, moving with the ground
+- Parallax web pages play the weather and the moving figure too
+- Tools can ask for the heavy lane only for some inputs (`heavy_when`)
+
 #### 2026-11-16
 - WFC district layouts tool: new layouts learnt from a District 42 char-grid map, each checked for walkability (ground joined up, pockets cut off, map edges reached) and ranked
 - Stem split tool: a song into drums, bass, vocals and the rest (or six parts) with Demucs

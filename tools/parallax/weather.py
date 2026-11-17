@@ -213,3 +213,24 @@ def make(name, w, h, frames, seconds, seed=7):
         return None
     p = PRESETS[name]
     return Fog(p, w, h, frames, seconds, seed) if p["effect"] == "fog" else Particles(p, w, h, frames, seconds, seed)
+
+
+def web(name, w, h, seconds, outdir, seed=7):
+    """The weather for the web page (web/weather.js): the preset resolved into plain
+    settings for scene.json, so the tables above stay the one source. Fog also writes its
+    tileable noise as fog.png. Returns (settings or None, extra file names)."""
+    if not name or name == "none":
+        return None, []
+    p = PRESETS[name]
+    if p["effect"] == "fog":
+        f = Fog(p, w, h, 2, seconds, seed)
+        n = f.noise
+        lo, hi = float(n.min()), float(n.max())
+        cv2.imwrite(str(outdir / "fog.png"), ((n - lo) / (hi - lo) * 255).round().astype(np.uint8))
+        return {"kind": "fog", "name": name, "noise": "fog.png", "lo": lo, "hi": hi, "tile": [f.tw, f.th],
+                "height": p.get("height", 0.5), "density": p.get("density", 1.0), "opacity": p.get("opacity", 0.45),
+                "colour": p.get("colour", "#c8ccd6"), "radius": f.radius}, ["fog.png"]
+    st = STYLES[p["effect"]]
+    return {"kind": "particles", "name": name, "seed": seed, "style": st, "speed": p.get("speed", 1.0),
+            "wind": p.get("wind", 0.0), "density": p.get("density", 300) * (w * h) / (1344 * 768),
+            "slant": SLANT.get(p["effect"], 1.2), "sheets": list(SHEETS)}, []

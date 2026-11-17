@@ -1,0 +1,70 @@
+{
+ "width": 1344,
+ "height": 768,
+ "reach": 0.020089285714285716,
+ "over": 0.041935483870967745,
+ "motion": "circle",
+ "seconds": 8.0,
+ "zoom": 0.06,
+ "layers": [
+  {
+   "file": "figure.webp",
+   "factor": 1.0,
+   "figure": true
+  },
+  {
+   "file": "layer-1.webp",
+   "factor": 1.0
+  },
+  {
+   "file": "layer-2.webp",
+   "factor": 0.34
+  },
+  {
+   "file": "layer-3.webp",
+   "factor": 0.04
+  }
+ ],
+ "weather": {
+  "kind": "particles",
+  "name": "steadyRain",
+  "seed": 7,
+  "style": {
+   "shape": "streak",
+   "colours": [
+    "#cdd7eb"
+   ],
+   "size": [
+    26,
+    52
+   ],
+   "fall": 9,
+   "sway": 0,
+   "alpha": [
+    0.25,
+    0.45
+   ],
+   "blend": "normal"
+  },
+  "speed": 1.0,
+  "wind": 0.3,
+  "density": 650.0,
+  "slant": 0.6,
+  "sheets": [
+   {
+    "share": 0.6,
+    "scale": 0.55,
+    "fall": 0.6,
+    "alpha": 0.6,
+    "camera": 0.35
+   },
+   {
+    "share": 0.4,
+    "scale": 1.0,
+    "fall": 1.0,
+    "alpha": 1.0,
+    "camera": 1.3
+   }
+  ]
+ }
+}

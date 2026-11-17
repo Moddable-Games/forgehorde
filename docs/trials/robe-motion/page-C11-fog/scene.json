@@ -1,0 +1,44 @@
+{
+ "width": 1344,
+ "height": 768,
+ "reach": 0.020089285714285716,
+ "over": 0.041935483870967745,
+ "motion": "circle",
+ "seconds": 8.0,
+ "zoom": 0.06,
+ "layers": [
+  {
+   "file": "figure.webp",
+   "factor": 1.0,
+   "figure": true
+  },
+  {
+   "file": "layer-1.webp",
+   "factor": 1.0
+  },
+  {
+   "file": "layer-2.webp",
+   "factor": 0.34
+  },
+  {
+   "file": "layer-3.webp",
+   "factor": 0.04
+  }
+ ],
+ "weather": {
+  "kind": "fog",
+  "name": "rpgNightFog",
+  "noise": "fog.png",
+  "lo": -2.2843775749206543,
+  "hi": 2.1062097549438477,
+  "tile": [
+   336,
+   192
+  ],
+  "height": 0.56,
+  "density": 0.95,
+  "opacity": 0.46,
+  "colour": "#a9b0c8",
+  "radius": 64.512
+ }
+}
