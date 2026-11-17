@@ -164,7 +164,8 @@ def main():
         return [{**layers[0], "rgba": front(i)}] + layers[1:]
 
     t0 = time.time()
-    sky = weather.make(inputs.get("weather", "none"), w, h, frames, seconds)
+    floor = weather.floor_of(layers[0]["rgba"][..., 3])   # fog thickest where the ground starts
+    sky = weather.make(inputs.get("weather", "none"), w, h, frames, seconds, floor=floor)
     if sky is not None:
         say(f"weather: {inputs['weather']}")
     if method in ("layers", "both"):
@@ -195,7 +196,7 @@ def main():
     if under_pic is not None:
         Image.fromarray(under_pic).save(outdir / "under.png")
         files.append("under.png")
-    sky_web, sky_files = weather.web(inputs.get("weather", "none"), w, h, seconds, outdir)
+    sky_web, sky_files = weather.web(inputs.get("weather", "none"), w, h, seconds, outdir, floor=floor)
     # the page shows the same view: layers enlarged by w / (w - 2 crop), "over" = the overhang a side
     (outdir / "scene.json").write_text(json.dumps({"width": w, "height": h, "reach": reach / w, "over": crop / (w - 2 * crop),
                                                    "motion": move, "seconds": seconds, "zoom": render.ZOOM,

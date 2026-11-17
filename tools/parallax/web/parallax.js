@@ -16,8 +16,8 @@
   let data = null;
   let layers = [];
   let filming = false;
-  let weather = null;
-  let sky = null;   // the weather canvas's 2D context
+  let effects = [];   // weather.js effects: fog behind the ground, the rest in front
+  const skies = [];   // [{ g: canvas 2D context, effects }]
   let phase = 0;    // loop phase for the weather, 0..1
 
   // The tool's camera moves (render.py motion()): x and y in -1..1, zoom 0..1.
@@ -40,10 +40,10 @@
       const scale = 1 + data.zoom * z * Math.max(layer.factor, 0) + 0.01 * z;
       layer.img.style.transform = `translate3d(${dx}%, ${dy}%, 0) scale(${scale})`;
     }
-    if (weather) {   // in the picture's own pixels, as weather.py draws it
-      const px = data.reach * data.width;
-      sky.clearRect(0, 0, data.width, data.height);
-      weather.draw(sky, phase, x * px, y * px);
+    const px = data.reach * data.width;   // in the picture's own pixels, as weather.py draws it
+    for (const s of skies) {
+      s.g.clearRect(0, 0, data.width, data.height);
+      for (const e of s.effects) e.draw(s.g, phase, x * px, y * px);
     }
   }
 
@@ -59,19 +59,21 @@
       scene.append(img);
       return { img, factor: layer.factor, figure: !!layer.figure };
     });
-    weather = window.ParallaxWeather ? window.ParallaxWeather.make(data.weather, data.width, data.height, data.seconds) : null;
-    if (weather) {
+    effects = window.ParallaxWeather ? window.ParallaxWeather.make(data.weather, data.width, data.height, data.seconds) : [];
+    // fog goes just behind the nearest ground layer (and any figure on it), the rest on top
+    const ground = layers.filter((l) => !l.figure).pop();
+    for (const behind of [true, false]) {
+      const mine = effects.filter((e) => e.behind === behind);
+      if (!mine.length) continue;
       const canvas = document.createElement("canvas");
       canvas.className = "weather";
       canvas.width = data.width;
       canvas.height = data.height;
-      sky = canvas.getContext("2d");
-      // fog goes just behind the nearest ground layer (and any figure on it), the rest on top
-      const ground = layers.filter((l) => !l.figure).pop();
-      if (weather.behind && ground) scene.insertBefore(canvas, ground.img);
+      if (behind && ground) scene.insertBefore(canvas, ground.img);
       else scene.append(canvas);
+      skies.push({ g: canvas.getContext("2d"), effects: mine });
     }
-    await Promise.all([...layers.map((layer) => layer.img.decode()), weather ? weather.ready : null]);
+    await Promise.all([...layers.map((layer) => layer.img.decode()), ...effects.map((e) => e.ready)]);
     if (!filming) requestAnimationFrame(tick);
   })();
 

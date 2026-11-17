@@ -62,23 +62,22 @@ def _affine(w, h, dx, dy, scale):
 
 
 def frame_layers(layers, move, reach, w, h, weather=None, i=0):
-    """weather: a weather.make() effect drawn over the composite; fog (weather.behind) goes
-    in just before the nearest layer, so a figure stands in front of it. i = frame number."""
+    """weather: a weather.make() effect (or mix): draw_back just before the nearest layer (fog,
+    so a figure stands in front of it), draw_front over everything. i = frame number."""
     x, y, z = move
     near, far = layers[0]["nearness"], layers[-1]["nearness"]
     out = np.zeros((h, w, 3), np.float32)
-    behind = weather is not None and getattr(weather, "behind", False)
     for k, layer in enumerate(reversed(layers)):   # far first
-        if behind and k == len(layers) - 1:
-            out = weather.draw(out, i, x * reach, y * reach)
+        if weather is not None and k == len(layers) - 1:
+            out = weather.draw_back(out, i, x * reach, y * reach)
         f = factor(layer["nearness"], near, far)
         m = _affine(w, h, x * reach * f, y * reach * f, 1 + ZOOM * z * max(f, 0) + 0.01 * z)
         border = cv2.BORDER_REPLICATE if k == 0 else cv2.BORDER_CONSTANT
         moved = cv2.warpAffine(layer["rgba"], m, (w, h), flags=cv2.INTER_LINEAR, borderMode=border).astype(np.float32)
         a = moved[..., 3:4] / 255
         out = moved[..., :3] * a + out * (1 - a)
-    if weather is not None and not behind:
-        out = weather.draw(out, i, x * reach, y * reach)
+    if weather is not None:
+        out = weather.draw_front(out, i, x * reach, y * reach)
     return out
 
 

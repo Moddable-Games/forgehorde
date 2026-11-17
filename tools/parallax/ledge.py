@@ -10,7 +10,8 @@ stands on (2026-11-17, rooftop scenes B7 and C11):
 - sky: the picture above a flat skyline, soft haze grown below it. The skyline is a wide
   envelope over the depth skyline (301 columns, 30 px up): a narrower one dipped between
   towers and cut a faint far tower in two, its halves moving at different speeds. A big
-  red-orange moon high in the frame stays with the sky.
+  red-orange moon high in the frame stays with the sky, and so do the clouds round it (the
+  line drops below the moon in its columns unless a building stands in front).
 
 Depth Anything Small finds the same roof edge and skyline as Large on the trial scenes
 (within a few px), so the light model serves.
@@ -82,6 +83,19 @@ def skyline(raw, rgb):
         up = [i + 1 for i in range(n) if cy[i][0] < h * 0.35 and sizes[i] > h * w * 0.0015]
         if up:
             moon = ndimage.binary_fill_holes(ndimage.binary_dilation(lab == max(up, key=lambda k: sizes[k - 1]), iterations=5))
+    if moon.any():
+        # the moon's clouds go with the sky: in the moon's columns (and a margin either side,
+        # eased in) the line drops below the moon unless a building stands in front of it. The
+        # envelope, pulled up by tall buildings at the frame's edges, ran across the moon's
+        # lower half, so clouds over it moved with the city and slid across its face (C11)
+        ys, xs = np.where(moon)
+        low = ys.max() + 10
+        pad = max(40, (xs.max() - xs.min()) // 4)
+        cols = np.zeros(w, np.float32)
+        cols[max(0, xs.min() - pad):xs.max() + pad + 1] = 1
+        cols = np.clip(ndimage.gaussian_filter1d(cols, pad / 2) * 2, 0, 1)
+        wanted = ndimage.median_filter(np.where(first > low, low, first - 30).astype(np.float32), 61)   # no single-column blips
+        line = line + cols * np.maximum(wanted - line, 0)
     return line, moon
 
 

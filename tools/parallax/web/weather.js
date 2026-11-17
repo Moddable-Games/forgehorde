@@ -120,11 +120,16 @@ window.ParallaxWeather = (function () {
     const sg = small.getContext("2d");
     const out = sg.createImageData(small.width, small.height);
     const col = [1, 3, 5].map((i) => parseInt(cfg.colour.slice(i, i + 2), 16));
-    const top = 1 - cfg.height;
-    const weight = new Float32Array(small.height);
-    for (let y = 0; y < small.height; y++) {
-      const r = Math.min(1, Math.max(0, (y / small.height - top) / Math.max(1e-3, (1 - top) * 0.7)));
-      weight[y] = r * r * (3 - 2 * r);
+    // thickest where the visible ground starts (cfg.floor: per 4 px column, a share of the
+    // height; weather.py Fog.floor), not at the frame's bottom behind a rooftop
+    const weight = new Float32Array(small.width * small.height);
+    for (let x = 0; x < small.width; x++) {
+      const fl = cfg.floor ? cfg.floor[Math.min(cfg.floor.length - 1, x)] : 1;
+      const top = fl * (1 - cfg.height);
+      for (let y = 0; y < small.height; y++) {
+        const r = Math.min(1, Math.max(0, (y / small.height - top) / Math.max(1e-3, (fl - top) * 0.7)));
+        weight[y * small.width + x] = r * r * (3 - 2 * r);
+      }
     }
     const ready = img.decode().then(() => {
       const c = document.createElement("canvas");
@@ -148,8 +153,8 @@ window.ParallaxWeather = (function () {
       const strength = cfg.opacity * Math.min(1.5, cfg.density);
       const d = out.data;
       for (let y = 0, i = 0; y < small.height; y++) {
-        const wy = weight[y];
         for (let x = 0; x < small.width; x++, i += 4) {
+          const wy = weight[y * small.width + x];
           let a = 0;
           if (wy > 0) {
             const n = 0.6 * sample(x + offs[0][0], y + offs[0][1]) + 0.4 * sample(x + offs[1][0], y + offs[1][1]);
@@ -166,9 +171,11 @@ window.ParallaxWeather = (function () {
   }
 
   return {
-    make(cfg, w, h, seconds) {
-      if (!cfg) return null;
-      return cfg.kind === "fog" ? fog(cfg, w, h) : particles(cfg, w, h, seconds);
+    // scene.json "weather": a list of effects (a mix), or one, or null
+    make(cfgs, w, h, seconds) {
+      if (!cfgs) return [];
+      return (Array.isArray(cfgs) ? cfgs : [cfgs]).map((cfg) =>
+        cfg.kind === "fog" ? fog(cfg, w, h) : particles(cfg, w, h, seconds));
     },
   };
 })();

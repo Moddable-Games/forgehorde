@@ -30,3 +30,11 @@ The parallax tool's new "ground at the bottom" cut (`tools/parallax/ledge.py`):
 Depth Anything Small finds the same roof edge and skyline as Large (within a few px), so the tool stays light; only the Klein fill puts a run in the heavy lane (`heavy_when`). The full job (Klein, figure, steady rain, 8 s circle at 2 %) ran through the queue in 163 s, 122 of them Klein (peak 11.1 GB).
 
 Weather now also plays on the web page (`web/weather.js`, settings from `weather.py` in scene.json; fog as a noise picture behind the foreground), and the figure is an animated WebP layer.
+
+## Weather (2026-11-17, later)
+
+All 24 presets side by side on C11 showed: fog thickest at the frame's bottom, which the rooftop hides (morning, forest and swamp fog differed only in colour); ash dark on a dark night; light snow, leaves and petals too small; dust and sand barely there. Fixes: fog lies thickest where the ground starts (`Fog.floor`), the three faint fogs stronger, ash pale with a little haze, snow, leaves and petals bigger, sand brighter with more haze. Mixes (`+`) draw fog behind the ground and particles in front.
+
+The moon in C11 was split from its clouds: the skyline envelope, pulled up by the tall buildings at both edges, ran across the moon's lower half, so its clouds moved with the city. In the moon's columns the line now drops below the moon unless a building stands in front.
+
+Weather is a render of saved layers, not a whole parallax run: the Parallax weather tool takes a finished job's video and renders any number of weathers from its folder (about 40 s each, light lane). Gallery collection "Parallax weather trial": B7 and C11, every preset and nine mixes.
