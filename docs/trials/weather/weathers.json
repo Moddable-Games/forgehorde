@@ -1,0 +1,134 @@
+[
+ {
+  "name": "lightRain",
+  "file": "weather-lightRain.mp4"
+ },
+ {
+  "name": "steadyRain",
+  "file": "weather-steadyRain.mp4"
+ },
+ {
+  "name": "stormRain",
+  "file": "weather-stormRain.mp4"
+ },
+ {
+  "name": "lightSnow",
+  "file": "weather-lightSnow.mp4"
+ },
+ {
+  "name": "winterSnow",
+  "file": "weather-winterSnow.mp4"
+ },
+ {
+  "name": "blizzardSnow",
+  "file": "weather-blizzardSnow.mp4"
+ },
+ {
+  "name": "volcanoEmbers",
+  "file": "weather-volcanoEmbers.mp4"
+ },
+ {
+  "name": "eruptionEmbers",
+  "file": "weather-eruptionEmbers.mp4"
+ },
+ {
+  "name": "ashfall",
+  "file": "weather-ashfall.mp4"
+ },
+ {
+  "name": "autumnLeaves",
+  "file": "weather-autumnLeaves.mp4"
+ },
+ {
+  "name": "autumnGust",
+  "file": "weather-autumnGust.mp4"
+ },
+ {
+  "name": "sakuraPetals",
+  "file": "weather-sakuraPetals.mp4"
+ },
+ {
+  "name": "sakuraStorm",
+  "file": "weather-sakuraStorm.mp4"
+ },
+ {
+  "name": "summerFireflies",
+  "file": "weather-summerFireflies.mp4"
+ },
+ {
+  "name": "swampFireflies",
+  "file": "weather-swampFireflies.mp4"
+ },
+ {
+  "name": "forestSpores",
+  "file": "weather-forestSpores.mp4"
+ },
+ {
+  "name": "enchantedSpores",
+  "file": "weather-enchantedSpores.mp4"
+ },
+ {
+  "name": "dustWind",
+  "file": "weather-dustWind.mp4"
+ },
+ {
+  "name": "sandstorm",
+  "file": "weather-sandstorm.mp4"
+ },
+ {
+  "name": "rpgMorningMist",
+  "file": "weather-rpgMorningMist.mp4"
+ },
+ {
+  "name": "rpgForestFog",
+  "file": "weather-rpgForestFog.mp4"
+ },
+ {
+  "name": "rpgSwampFog",
+  "file": "weather-rpgSwampFog.mp4"
+ },
+ {
+  "name": "rpgNightFog",
+  "file": "weather-rpgNightFog.mp4"
+ },
+ {
+  "name": "rpgHeavyFog",
+  "file": "weather-rpgHeavyFog.mp4"
+ },
+ {
+  "name": "stormRain+rpgNightFog",
+  "file": "weather-stormRain-and-rpgNightFog.mp4"
+ },
+ {
+  "name": "steadyRain+rpgMorningMist",
+  "file": "weather-steadyRain-and-rpgMorningMist.mp4"
+ },
+ {
+  "name": "winterSnow+rpgMorningMist",
+  "file": "weather-winterSnow-and-rpgMorningMist.mp4"
+ },
+ {
+  "name": "blizzardSnow+rpgHeavyFog",
+  "file": "weather-blizzardSnow-and-rpgHeavyFog.mp4"
+ },
+ {
+  "name": "ashfall+volcanoEmbers",
+  "file": "weather-ashfall-and-volcanoEmbers.mp4"
+ },
+ {
+  "name": "eruptionEmbers+rpgNightFog",
+  "file": "weather-eruptionEmbers-and-rpgNightFog.mp4"
+ },
+ {
+  "name": "swampFireflies+rpgSwampFog",
+  "file": "weather-swampFireflies-and-rpgSwampFog.mp4"
+ },
+ {
+  "name": "enchantedSpores+rpgForestFog",
+  "file": "weather-enchantedSpores-and-rpgForestFog.mp4"
+ },
+ {
+  "name": "sandstorm+dustWind",
+  "file": "weather-sandstorm-and-dustWind.mp4"
+ }
+]

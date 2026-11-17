@@ -13,3 +13,6 @@ __pycache__/
 *.pyc
 
 .DS_Store
+
+# weather trial renders (about 280 MB; the originals are in data/outputs)
+docs/trials/weather/*/
