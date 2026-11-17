@@ -56,6 +56,7 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 - Weather: fog lies thickest where the ground starts instead of behind the foreground; snow, ash, leaves, petals and sand easier to see; mixes of presets in videos and on the web page
 - Parallax ledge cut keeps the clouds round a big moon with the sky, so they no longer slide across its face
 - City lights on the parallax middle layer, from the picture's own pixels: most neon signs breathe, a few stutter, buzz or die out for a moment, some windows switch off, every rhythm looping with the video (Parallax weather, City life: Lights)
+- Video models: Wan 2.1 FLF2V 14B, which takes an end picture as well as a start; ending on the start picture makes a seamless loop (about 3 hours for 33 frames at 832 x 480, 14 GB peak). LingBot-Video removed (never used)
 
 #### 2026-11-16
 - WFC district layouts tool: new layouts learnt from a District 42 char-grid map, each checked for walkability (ground joined up, pockets cut off, map edges reached) and ranked

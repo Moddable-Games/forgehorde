@@ -5,7 +5,7 @@ stable-diffusion.cpp (sd-cli -M vid_gen, outside code) runs under the image
 tool's sandbox profile (tools/image-models/engine.sb: no network, writes only
 in a temporary folder outside the projects); the clip is moved into the job's
 folder afterwards. Commands follow stable-diffusion.cpp's docs/models/wan.md
-and lingbot_video.md (commit 532d2c1). Weights come from the local Hugging Face
+(commit 532d2c1). Weights come from the local Hugging Face
 cache only.
 """
 import glob
@@ -33,16 +33,6 @@ SHAPES = {"wide": (832, 480), "tall": (480, 832), "small": (640, 352), "square":
 WAN_NEGATIVE = ("色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，"
                 "丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，"
                 "杂乱的背景，三条腿，背景人很多，倒着走")
-# LingBot-Video takes structured JSON captions; the negative list is the one in sd.cpp's lingbot_video.md.
-LINGBOT_NEGATIVE = json.dumps({"universal_negative": {
-    "visual_quality": ["low quality", "worst quality", "blurry", "pixelated", "jpeg artifacts", "low resolution",
-                       "unstable color", "color flicker", "underexposed", "overexposed", "invisible subject",
-                       "subject hidden in darkness"],
-    "composition_and_content": ["text", "watermark", "signature", "logo", "subtitles", "pillarboxed", "side bars"],
-    "temporal_and_motion_stability": ["flickering", "jittery", "motion blur", "temporal inconsistency", "warping",
-                                      "morphing", "incoherent motion", "unnatural movement",
-                                      "static object with sudden jump", "frame-to-frame inconsistency"]}})
-
 MODELS = {
     "wan22-ti2v-5b": {"name": "Wan 2.2 TI2V 5B", "fps": 24, "start_image": True, "tae": "taew2_2", "files": {
         "--diffusion-model": "models--QuantStack--Wan2.2-TI2V-5B-GGUF/snapshots/*/Wan2.2-TI2V-5B-Q4_K_M.gguf",
@@ -54,11 +44,14 @@ MODELS = {
         "--vae": "models--Comfy-Org--Wan_2.1_ComfyUI_repackaged/snapshots/*/split_files/vae/wan_2.1_vae.safetensors",
         "--t5xxl": "models--city96--umt5-xxl-encoder-gguf/snapshots/*/umt5-xxl-encoder-Q4_K_M.gguf"},
         "args": ["--cfg-scale", "6.0", "--sampling-method", "euler", "--flow-shift", "3.0"]},
-    "lingbot-1.3b": {"name": "LingBot-Video 1.3B", "fps": 16, "start_image": False, "lingbot": True, "tae": None, "files": {
-        "--diffusion-model": "models--robbyant--lingbot-video-dense-1.3b/snapshots/*/transformer/diffusion_pytorch_model.safetensors",
+    # First and last frame (2026-11-17): the same picture at both ends makes a seamless loop.
+    # Q3_K_M (8.6 GB): Q4 (10.3+ GB) would pass macOS's GPU limit of about 10.7 GB on 16 GB.
+    "wan21-flf2v-14b": {"name": "Wan 2.1 FLF2V 14B", "fps": 16, "start_image": True, "end_image": True, "tae": "taew2_1", "files": {
+        "--diffusion-model": "models--city96--Wan2.1-FLF2V-14B-720P-gguf/snapshots/*/wan2.1-flf2v-14b-720p-Q3_K_M.gguf",
         "--vae": "models--Comfy-Org--Wan_2.1_ComfyUI_repackaged/snapshots/*/split_files/vae/wan_2.1_vae.safetensors",
-        "--llm": "models--Qwen--Qwen3-VL-4B-Instruct-GGUF/snapshots/*/Qwen3VL-4B-Instruct-Q4_K_M.gguf"},
-        "args": ["--cfg-scale", "3"]},
+        "--t5xxl": "models--city96--umt5-xxl-encoder-gguf/snapshots/*/umt5-xxl-encoder-Q4_K_M.gguf",
+        "--clip_vision": "models--Comfy-Org--Wan_2.1_ComfyUI_repackaged/snapshots/*/split_files/clip_vision/clip_vision_h.safetensors"},
+        "args": ["--cfg-scale", "5.0", "--sampling-method", "euler", "--flow-shift", "3.0", "--offload-to-cpu"]},
 }
 
 
@@ -90,15 +83,17 @@ def main():
     frames, seed = int(inputs.get("frames", 33)), int(inputs.get("seed", 7))
     if inputs.get("image") and not spec["start_image"]:
         raise SystemExit(f"{spec['name']} makes video from text only; use Wan 2.2 TI2V 5B for a start picture")
+    end = inputs.get("end", "none")
+    if end != "none" and not spec.get("end_image"):
+        raise SystemExit(f"{spec['name']} takes no end picture; use Wan 2.1 FLF2V 14B")
+    if end != "none" and not inputs.get("image"):
+        raise SystemExit("an end picture needs a start picture")
     prompt = inputs["prompt"]
-    if spec.get("lingbot"):
-        prompt = json.dumps({"caption": {"comprehensive_description": prompt}})
-    negative = inputs.get("negative") or (LINGBOT_NEGATIVE if spec.get("lingbot") else WAN_NEGATIVE)
+    negative = inputs.get("negative") or WAN_NEGATIVE
     work = Path(tempfile.mkdtemp(prefix="forge-video-"))
     name = f"{inputs['model']}-{seed}.webm"
     try:
         argv = [str(SD_CLI), "-M", "vid_gen"]
-        # LingBot's latents crash taew2_1 (GGML_ASSERT a->ne[2] == b->ne[2] in the decode, 2026-11-15): full decoder only
         fast = inputs.get("decode", "fast") == "fast" and spec["tae"] is not None
         for flag, pattern in spec["files"].items():
             if flag == "--vae" and fast:
@@ -117,9 +112,16 @@ def main():
             argv += ["--steps", str(int(inputs["steps"]))]
         if inputs.get("image"):
             argv += ["-i", str(start_picture(inputs["image"], work / "start.png", w, h))]
+        if end == "same":   # the loop closes on the picture it opened with
+            argv += ["--end-img", str(work / "start.png")]
+        elif end == "picture":
+            if not inputs.get("end_image"):
+                raise SystemExit("pick the end picture")
+            argv += ["--end-img", str(start_picture(inputs["end_image"], work / "end.png", w, h))]
         say(f"{spec['name']}: {frames} frames at {w} x {h}, {spec['fps']} fps, seed {seed}, "
             + ("tiny decoder" if fast else "full decoder")
-            + (", from a start picture" if inputs.get("image") else ""))
+            + (", from a start picture" if inputs.get("image") else "")
+            + ({"same": ", ending on it (a loop)", "picture": ", to an end picture"}.get(end, "")))
         started = time.time()
         proc = subprocess.Popen(["/usr/bin/time", "-l", "sandbox-exec", "-f", str(SANDBOX),
                                  "-D", f"WORK={work}", "-D", f"HOME={HOME}", *argv],
@@ -146,7 +148,7 @@ def main():
     print(json.dumps({"files": [name], "data": {
         "model": spec["name"], "model_licence": "Apache 2.0", "engine": "sdcpp", "width": w, "height": h,
         "frames": frames, "fps": spec["fps"], "seconds_of_video": round(frames / spec["fps"], 2),
-        "start_picture": bool(inputs.get("image")), "decoder": "TAEHV (MIT)" if fast else "full VAE",
+        "start_picture": bool(inputs.get("image")), "end": end, "decoder": "TAEHV (MIT)" if fast else "full VAE",
         "images": [{"file": name, "seed": seed, "seconds": took, "peak_gb": peak_gb}]}}))
 
 
