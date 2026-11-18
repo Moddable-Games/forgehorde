@@ -44,14 +44,6 @@ MODELS = {
         "--vae": "models--Comfy-Org--Wan_2.1_ComfyUI_repackaged/snapshots/*/split_files/vae/wan_2.1_vae.safetensors",
         "--t5xxl": "models--city96--umt5-xxl-encoder-gguf/snapshots/*/umt5-xxl-encoder-Q4_K_M.gguf"},
         "args": ["--cfg-scale", "6.0", "--sampling-method", "euler", "--flow-shift", "3.0"]},
-    # First and last frame (2026-11-17): the same picture at both ends makes a seamless loop.
-    # Q3_K_M (8.6 GB): Q4 (10.3+ GB) would pass macOS's GPU limit of about 10.7 GB on 16 GB.
-    "wan21-flf2v-14b": {"name": "Wan 2.1 FLF2V 14B", "fps": 16, "start_image": True, "end_image": True, "tae": "taew2_1", "files": {
-        "--diffusion-model": "models--city96--Wan2.1-FLF2V-14B-720P-gguf/snapshots/*/wan2.1-flf2v-14b-720p-Q3_K_M.gguf",
-        "--vae": "models--Comfy-Org--Wan_2.1_ComfyUI_repackaged/snapshots/*/split_files/vae/wan_2.1_vae.safetensors",
-        "--t5xxl": "models--city96--umt5-xxl-encoder-gguf/snapshots/*/umt5-xxl-encoder-Q4_K_M.gguf",
-        "--clip_vision": "models--Comfy-Org--Wan_2.1_ComfyUI_repackaged/snapshots/*/split_files/clip_vision/clip_vision_h.safetensors"},
-        "args": ["--cfg-scale", "5.0", "--sampling-method", "euler", "--flow-shift", "3.0", "--offload-to-cpu"]},
 }
 
 
@@ -83,11 +75,6 @@ def main():
     frames, seed = int(inputs.get("frames", 33)), int(inputs.get("seed", 7))
     if inputs.get("image") and not spec["start_image"]:
         raise SystemExit(f"{spec['name']} makes video from text only; use Wan 2.2 TI2V 5B for a start picture")
-    end = inputs.get("end", "none")
-    if end != "none" and not spec.get("end_image"):
-        raise SystemExit(f"{spec['name']} takes no end picture; use Wan 2.1 FLF2V 14B")
-    if end != "none" and not inputs.get("image"):
-        raise SystemExit("an end picture needs a start picture")
     prompt = inputs["prompt"]
     negative = inputs.get("negative") or WAN_NEGATIVE
     work = Path(tempfile.mkdtemp(prefix="forge-video-"))
@@ -112,16 +99,9 @@ def main():
             argv += ["--steps", str(int(inputs["steps"]))]
         if inputs.get("image"):
             argv += ["-i", str(start_picture(inputs["image"], work / "start.png", w, h))]
-        if end == "same":   # the loop closes on the picture it opened with
-            argv += ["--end-img", str(work / "start.png")]
-        elif end == "picture":
-            if not inputs.get("end_image"):
-                raise SystemExit("pick the end picture")
-            argv += ["--end-img", str(start_picture(inputs["end_image"], work / "end.png", w, h))]
         say(f"{spec['name']}: {frames} frames at {w} x {h}, {spec['fps']} fps, seed {seed}, "
             + ("tiny decoder" if fast else "full decoder")
-            + (", from a start picture" if inputs.get("image") else "")
-            + ({"same": ", ending on it (a loop)", "picture": ", to an end picture"}.get(end, "")))
+            + (", from a start picture" if inputs.get("image") else ""))
         started = time.time()
         proc = subprocess.Popen(["/usr/bin/time", "-l", "sandbox-exec", "-f", str(SANDBOX),
                                  "-D", f"WORK={work}", "-D", f"HOME={HOME}", *argv],
@@ -148,7 +128,7 @@ def main():
     print(json.dumps({"files": [name], "data": {
         "model": spec["name"], "model_licence": "Apache 2.0", "engine": "sdcpp", "width": w, "height": h,
         "frames": frames, "fps": spec["fps"], "seconds_of_video": round(frames / spec["fps"], 2),
-        "start_picture": bool(inputs.get("image")), "end": end, "decoder": "TAEHV (MIT)" if fast else "full VAE",
+        "start_picture": bool(inputs.get("image")), "decoder": "TAEHV (MIT)" if fast else "full VAE",
         "images": [{"file": name, "seed": seed, "seconds": took, "peak_gb": peak_gb}]}}))
 
 
