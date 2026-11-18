@@ -12,10 +12,18 @@ A track:
      "synth": {"wave", "attack", "release", "cutoff"},             notes tracks
      "sampler": {"keys": {"<midi pitch>": src}, "src", "base", "amp",  notes tracks played
                  "loop", "oneshot"}                                 by samples (optional)
-     "notes": [{"t", "d", "p", "v"}]}                             notes tracks
-Audio clip: src is "job:<job id>/<file>" (a tool's output) or "upload:<id>"; at is the
-beat it starts on; offset and length are seconds into the sound and of it.
-Note: t and d in beats, p a MIDI pitch (60 = C4), v 0..1.
+     "notes": [{"t", "d", "p", "v", "pan"?, "full"?}]},            notes tracks
+     "effects": [effect, ...], "effectsOn": bool,                  see lmms_effects.py
+     "automation": {"gain"|"pan": {"points": [{"t", "v", "c"}]}},  c: step, linear, smooth
+     "chord": {"type", "range"}, "arp": {...},                    LMMS's chord and arpeggio
+     "stem": {"src", "basis", "on"},                               LMMS's own render of the track
+     "lmms": {...}}                                                where it came from in LMMS
+ "lmms": {"project", "file", "timesig", "master"}: the song came from LMMS (lmms_import.py)
+Audio clip: src is "job:<job id>/<file>" (a tool's output) or "upload:<id>", or null with
+"orig" naming a sample not found yet; at is the beat it starts on; offset and length are
+seconds into the sound and of it.
+Note: t and d in beats, p a MIDI pitch (60 = C4), v 0..2 (1 = LMMS's 100 %), full: a beat
+step that plays its whole sound.
 """
 import json
 import re
@@ -29,7 +37,11 @@ STORE.mkdir(parents=True, exist_ok=True)
 ID = re.compile(r"^[a-z0-9-]{4,40}$")
 SRC = re.compile(r"^(job:[0-9]{8}-[0-9]{6}-[0-9a-f]{6}/(?!.*\.\.)[A-Za-z0-9._/-]+|upload:[0-9a-f]{32}\.(wav|mp3|flac|ogg))$")
 WAVES = ("sine", "triangle", "square", "sawtooth")
-MAX_TRACKS = 32
+MAX_TRACKS = 64
+MAX_EFFECTS = 16
+MAX_POINTS = 4000
+EFFECT_TYPES = ("reverbsc", "delay", "flanger", "amplifier", "bassbooster", "dualfilter", "eq",
+                "chorus", "compressor", "distortion", "lmms")
 MAX_NOTES = 20000
 
 
@@ -74,7 +86,9 @@ def _check(doc):
         _num(t.get("gain", 1), 0, 2, "gain")
         _num(t.get("pan", 0), -1, 1, "pan")
         for c in t.get("clips") or []:
-            if not SRC.match(str(c.get("src", ""))):
+            if c.get("src") is None and c.get("orig"):
+                pass
+            elif not SRC.match(str(c.get("src", ""))):
                 raise ValueError(f"a clip's src is job:<job>/<file> or upload:<id>, not {c.get('src')!r}")
             _num(c.get("at", 0), 0, 1e5, "a clip's start beat")
             _num(c.get("offset", 0), 0, 1e5, "a clip's offset")
@@ -91,8 +105,32 @@ def _check(doc):
             _num(n["t"], 0, 1e5, "a note's beat")
             _num(n["d"], 1 / 64, 1e4, "a note's length")
             _num(n["p"], 0, 127, "a note's pitch")
-            _num(n.get("v", 0.8), 0, 1, "a note's velocity")
+            _num(n.get("v", 0.8), 0, 2, "a note's velocity")
+            _num(n.get("pan", 0), -1, 1, "a note's pan")
         notes += len(t.get("notes") or [])
+        effects = t.get("effects") or []
+        if len(effects) > MAX_EFFECTS:
+            raise ValueError(f"at most {MAX_EFFECTS} effects on a track")
+        for fx in effects:
+            if fx.get("type") not in EFFECT_TYPES:
+                raise ValueError(f"an effect's type is one of {', '.join(EFFECT_TYPES)}")
+            _num(fx.get("wet", 1), -1, 1, "an effect's wet/dry")
+            for k, v in (fx.get("params") or {}).items():
+                _num(v, -1e6, 1e6, f"effect setting {k}")
+        for param, lane in (t.get("automation") or {}).items():
+            if param not in ("gain", "pan"):
+                raise ValueError("automation moves gain or pan")
+            pts = lane.get("points") or []
+            if len(pts) > MAX_POINTS:
+                raise ValueError(f"at most {MAX_POINTS} automation points per lane")
+            for pt in pts:
+                _num(pt["t"], 0, 1e5, "an automation point's beat")
+                _num(pt["v"], -1 if param == "pan" else 0, 2 if param == "gain" else 1, f"a {param} point")
+                if pt.get("c", "linear") not in ("step", "linear", "smooth"):
+                    raise ValueError("an automation point's curve is step, linear or smooth")
+        stem = t.get("stem")
+        if stem and stem.get("src") is not None and not SRC.match(str(stem["src"])):
+            raise ValueError("a stem's src is job:<job>/<file> or upload:<id>")
     if notes > MAX_NOTES:
         raise ValueError(f"at most {MAX_NOTES} notes")
 
@@ -105,7 +143,7 @@ def save(doc, who, base_rev=None):
     stored = get(sid) if doc.get("id") else None
     if stored and base_rev is not None and int(base_rev) != stored.get("rev", 0):
         raise Conflict(stored)
-    out = {k: doc[k] for k in ("bpm", "bars", "loop", "tracks") if k in doc} | {
+    out = {k: doc[k] for k in ("bpm", "bars", "loop", "tracks", "lmms") if k in doc} | {
         "id": sid, "name": (doc.get("name") or "Untitled song")[:80],
         "updated": round(time.time(), 3), "by": who, "rev": (stored or {}).get("rev", 0) + 1}
     tmp = _path(sid).with_suffix(".tmp")

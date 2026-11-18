@@ -50,7 +50,10 @@ claude mcp add-json forge '{"type": "http", "url": "http://127.0.0.1:8765/mcp",
 | `list_documents(kind)` | read-outputs | Studio documents: `sprite`, `song` or `film`, newest first |
 | `get_document(kind, doc_id)` | read-outputs | one sprite, song or film (schemas in API.md) |
 | `save_document(kind, document_json, base_rev?)` | run-tools | create or replace one; a stale `base_rev` is refused so a person's edits in the open editor are never lost; the open editor follows the save |
-| `import_lmms(path, name?)` | run-tools | an LMMS project on this machine as a new song (soundfont and sample instruments as samplers) |
+| `import_lmms(path, name?)` | run-tools | an LMMS project on this machine as a new song: notes, beat and bassline (unrolled), effects, volume and pan automation; instruments the browser cannot play sampled by LMMS. Returns `{id, rev, warnings, missing}` |
+| `export_lmms(song_id, place, folder?, name?, replace?)` | admin | a song saved as an LMMS project into a save place; one that came from LMMS is written over its original, so what only LMMS has stays |
+| `render_lmms(song_id)` | run-tools | LMMS renders the song into the Gallery beside the editor's mix; returns a task |
+| `lmms_task(task_id)` | read-outputs | an LMMS render or stems task: status, message, result |
 
 A call without the scope fails with the reason ("this key lacks the 'run-tools' scope"); a connection without a valid key is refused with 401 before MCP starts.
 

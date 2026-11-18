@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import audit, backends, bench, gallery, conversations, corpus, evals, films, events, history, jobs, keys, lmms, memory, overview, places, retrieve, reviews, search, songs, sprites, tools, uploads
+from . import audit, backends, bench, gallery, conversations, corpus, evals, films, events, history, jobs, keys, lmms, lmms_export, lmms_import, memory, overview, places, retrieve, reviews, search, songs, sprites, tools, uploads
 from .auth import Caller, caller, scoped
 from .config import CATALOG, DATA, VERSION
 
@@ -359,16 +359,157 @@ def song_save(body: SongIn, c: Caller = Depends(scoped("run-tools"))):
 
 @api.post("/songs/import-lmms")
 async def song_import_lmms(request: Request, name: str = "", c: Caller = Depends(scoped("run-tools"))):
-    """An LMMS project (.mmp or .mmpz bytes as the body) saved as a new song: instrument
-    tracks become notes tracks played by samplers made from their own soundfont or sample,
-    sample tracks become audio tracks (server/forge/lmms.py). Returns the song and
-    {warnings} for anything not brought over."""
+    """An LMMS project (.mmp or .mmpz bytes as the body) saved as a new song (server/forge/
+    lmms_import.py). Returns the song plus {warnings} (what plays differently or only in
+    LMMS) and {missing}: samples not found in the sample folders ([{orig, tracks}])."""
     try:
-        song, warnings = lmms.convert(await request.body(), name)
+        song, warnings, missing = lmms.convert(await request.body(), name)
         saved = songs.save(song, c.name)
     except Exception as e:   # bad XML, missing files, LMMS failures: all the caller's to see
         raise HTTPException(400, f"could not import: {e}")
-    return saved | {"warnings": warnings}
+    return saved | {"warnings": warnings, "missing": missing}
+
+
+def _song(sid):
+    song = songs.get(sid) if re.fullmatch(r"[a-z0-9-]{4,40}", sid or "") else None
+    if not song:
+        raise HTTPException(404, "no such song")
+    return song
+
+
+@api.get("/lmms")
+def lmms_info(c: Caller = Depends(scoped("read-outputs"))):
+    """LMMS on this machine: {binary, folders: [{path, from, removable}]} (where samples are looked for)."""
+    return {"binary": lmms.binary(), "folders": lmms.folders()}
+
+
+class Folder(BaseModel):
+    path: str = ""
+    place: str = ""
+
+
+def _place_folder(body):
+    if body.place:
+        return places._folder(body.place, body.path)
+    return body.path
+
+
+@api.post("/lmms/folders")
+def lmms_folder_add(body: Folder, c: Caller = Depends(scoped("admin"))):
+    """Add a sample folder (a path, or a save place and a folder inside it)."""
+    try:
+        lmms.add_folder(_place_folder(body))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"folders": lmms.folders()}
+
+
+@api.delete("/lmms/folders")
+def lmms_folder_remove(body: Folder, c: Caller = Depends(scoped("admin"))):
+    lmms.remove_folder(body.path)
+    return {"folders": lmms.folders()}
+
+
+@api.post("/songs/{sid}/lmms/relink")
+def song_relink(sid: str, body: Folder, c: Caller = Depends(scoped("run-tools"))):
+    """Look again for the samples the song is missing (sample folders, plus one folder named
+    by a save place and a path inside it); the song is saved when any are found.
+    Returns {found, missing, rev}."""
+    song = _song(sid)
+    try:
+        extra = [_place_folder(body)] if (body.place or body.path) else []
+        found = lmms_import.relink(song, extra)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    rev = song["rev"]
+    if found:
+        rev = songs.save(song, c.name, song["rev"])["rev"]
+    left = [x for t in song["tracks"] for x in [*(k.get("orig") for k in t.get("clips") or [] if not k.get("src")),
+                                                (t.get("sampler") or {}).get("orig") if (t.get("sampler") or {}).get("orig")
+                                                and not (t.get("sampler") or {}).get("src") and not (t.get("sampler") or {}).get("keys") else None] if x]
+    return {"found": found, "missing": sorted(set(left)), "rev": rev}
+
+
+@api.get("/songs/{sid}/lmms/export")
+def song_lmms_export(sid: str, c: Caller = Depends(scoped("read-outputs"))):
+    """The song as an LMMS project (.mmp), written over the project it came from (server/forge/
+    lmms_export.py). Samples are named by their full paths on this machine. Header
+    X-Warnings: what LMMS will play differently (JSON list)."""
+    song = _song(sid)
+    data, warnings = lmms_export.build(song)
+    name = lmms_export._safe(song.get("name"))
+    return Response(data, media_type="application/xml", headers={
+        "Content-Disposition": f'attachment; filename="{name}.mmp"', "X-Warnings": json.dumps(warnings)[:6000]})
+
+
+class LmmsSave(BaseModel):
+    place: str
+    path: str = ""
+    name: str = ""
+    replace: bool = False
+
+
+@api.post("/songs/{sid}/lmms/save")
+def song_lmms_save(sid: str, body: LmmsSave, c: Caller = Depends(scoped("admin"))):
+    """The LMMS project saved into a save place (samples it needs copied beside it, in
+    "<name> samples"); the song remembers the file, so Reload from LMMS reads it back.
+    Returns {file, warnings, rev}."""
+    song = _song(sid)
+    try:
+        path, warnings = lmms_export.save(song, body.place, body.path, body.name, body.replace)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    song["lmms"] = (song.get("lmms") or {}) | {"file": path}
+    rev = songs.save(song, c.name, song["rev"])["rev"]
+    return {"file": path, "warnings": warnings, "rev": rev}
+
+
+@api.post("/songs/{sid}/lmms/reload")
+def song_lmms_reload(sid: str, c: Caller = Depends(scoped("run-tools"))):
+    """Read the song's LMMS file again (after editing it in LMMS): the song is replaced by it,
+    keeping its id and name. Returns the song with {warnings, missing}."""
+    song = _song(sid)
+    f = (song.get("lmms") or {}).get("file")
+    if not f or not os.path.isfile(f):
+        raise HTTPException(400, "this song has no LMMS file to read: save it as an LMMS project first")
+    try:
+        fresh, warnings, missing = lmms_import.convert(open(f, "rb").read(), song["name"], f)
+        fresh["id"] = sid
+        saved = songs.save(fresh, c.name, song["rev"])
+    except Exception as e:
+        raise HTTPException(400, f"could not read {os.path.basename(f)}: {e}")
+    return saved | {"warnings": warnings, "missing": missing}
+
+
+@api.post("/songs/{sid}/lmms/render")
+def song_lmms_render(sid: str, c: Caller = Depends(scoped("run-tools"))):
+    """LMMS renders the song (as exported) into the Gallery, collection Songs, to compare with
+    the editor's own render. Returns a task: GET /api/lmms/tasks/{id}."""
+    if not lmms.binary():
+        raise HTTPException(400, "LMMS is not installed here")
+    return lmms_export.render_to_gallery(_song(sid), c.name)
+
+
+class Stems(BaseModel):
+    tracks: list[str] = []
+
+
+@api.post("/songs/{sid}/lmms/stems")
+def song_lmms_stems(sid: str, body: Stems, c: Caller = Depends(scoped("run-tools"))):
+    """LMMS renders each track (or the listed track ids) on its own; each becomes its track's
+    stem and the song is saved. Returns a task: GET /api/lmms/tasks/{id}."""
+    if not lmms.binary():
+        raise HTTPException(400, "LMMS is not installed here")
+    _song(sid)
+    return lmms_export.stems(sid, c.name, set(body.tracks) or None)
+
+
+@api.get("/lmms/tasks/{tid}")
+def lmms_task(tid: str, c: Caller = Depends(scoped("read-outputs"))):
+    t = lmms_export.TASKS.get(tid)
+    if not t:
+        raise HTTPException(404, "no such task")
+    return t
 
 
 @api.post("/songs/{sid}/render")

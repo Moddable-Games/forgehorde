@@ -111,10 +111,10 @@ function drawClip(g, st, c, clip, top, colour, cw) {
       g.fillRect(px, mid - a, 1, a * 2);
     }
   } else {
-    g.fillStyle = c.muted; g.fillText("loading...", Math.max(x, KEYS) + 6, y + h / 2);
+    g.fillStyle = c.muted; g.fillText(clip.src ? "loading..." : "missing sample (LMMS menu: find it)", Math.max(x, KEYS) + 6, y + h / 2);
   }
   g.fillStyle = c.text; g.textBaseline = "top";
-  g.fillText(clip.src.split("/").pop(), Math.max(x, KEYS) + 5, y + 3);
+  g.fillText((clip.orig || clip.src || "").split("/").pop(), Math.max(x, KEYS) + 5, y + 3);
   g.textBaseline = "middle";
 }
 
@@ -156,5 +156,64 @@ export function pianoRoll(canvas, st, c, track) {
     g.fillRect(x + 0.5, y + 1, Math.max(3, n.d * st.zoom - 1), ROW - 2);
     g.globalAlpha = 1;
   }
+  heads(g, st, c, h);
+}
+
+// An automation lane (the chosen track's volume or pan over time) in the piano roll's
+// place: points joined as they play (held for a step, ramped otherwise), the track's own
+// knob value as a dashed line before the first point.
+export const LANES = { gain: { min: 0, max: 2, label: (v) => `${Math.round(v * 100)}%` },
+  pan: { min: -1, max: 1, label: (v) => (Math.abs(v) < 0.005 ? "C" : `${v < 0 ? "L" : "R"}${Math.round(Math.abs(v) * 100)}`) } };
+const PAD = 12;   // px above and below the lane's range
+
+export const laneY = (h, kind, v) => PAD + (1 - (v - LANES[kind].min) / (LANES[kind].max - LANES[kind].min)) * (h - 2 * PAD);
+export const laneV = (h, kind, y) => {
+  const r = LANES[kind], f = 1 - (y - PAD) / Math.max(1, h - 2 * PAD);
+  return Math.min(r.max, Math.max(r.min, r.min + f * (r.max - r.min)));
+};
+
+export function lane(canvas, st, c, track, kind) {
+  const [g, w, h] = context(canvas);
+  g.fillStyle = c.bg; g.fillRect(0, 0, w, h);
+  g.fillStyle = c.panel; g.fillRect(0, 0, KEYS, h);
+  g.font = "10px " + getComputedStyle(canvas).fontFamily;
+  g.textBaseline = "middle";
+  const r = LANES[kind];
+  for (const v of kind === "gain" ? [0, 0.5, 1, 1.5, 2] : [-1, -0.5, 0, 0.5, 1]) {
+    const y = Math.round(laneY(h, kind, v)) + 0.5;
+    g.strokeStyle = v === (kind === "gain" ? 1 : 0) ? c.strong : c.line;
+    g.beginPath(); g.moveTo(KEYS, y); g.lineTo(w, y); g.stroke();
+    g.fillStyle = c.muted; g.fillText(r.label(v), 4, y);
+  }
+  grid(g, st, c, 0, h, w);
+  const pts = track.automation?.[kind]?.points || [];
+  const base = kind === "gain" ? track.gain : track.pan;
+  const colour = c.series[st.doc.tracks.indexOf(track) % c.series.length];
+  g.lineWidth = 2;
+  g.strokeStyle = colour;
+  g.setLineDash(pts.length ? [4, 4] : []);
+  g.beginPath();
+  g.moveTo(KEYS, laneY(h, kind, base));
+  g.lineTo(pts.length ? xOf(st, pts[0].t) : w, laneY(h, kind, base));
+  g.stroke();
+  g.setLineDash([]);
+  if (pts.length) {
+    g.beginPath();
+    g.moveTo(xOf(st, pts[0].t), laneY(h, kind, pts[0].v));
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i];
+      if (a.c === "step") g.lineTo(xOf(st, b.t), laneY(h, kind, a.v));
+      g.lineTo(xOf(st, b.t), laneY(h, kind, b.v));
+    }
+    g.lineTo(w, laneY(h, kind, pts[pts.length - 1].v));
+    g.stroke();
+    for (const p of pts) {
+      const x = xOf(st, p.t);
+      if (x < KEYS - 4 || x > w + 4) continue;
+      g.fillStyle = st.point === p ? c.accent : colour;
+      g.beginPath(); g.arc(x, laneY(h, kind, p.v), 4, 0, Math.PI * 2); g.fill();
+    }
+  }
+  g.lineWidth = 1;
   heads(g, st, c, h);
 }

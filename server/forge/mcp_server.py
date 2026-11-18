@@ -233,12 +233,54 @@ async def save_document(kind: str, document_json: str, base_rev: int = -1) -> di
 @server.tool()
 @_logged("import_lmms", "run-tools")
 async def import_lmms(path: str, name: str = "") -> dict:
-    """An LMMS project on this machine (.mmp or .mmpz, under ~/Documents/lmms or /Applications/MAMP/htdocs) as
-    a new Audio editor song; soundfont and sample instruments become samplers. Returns {id, rev, warnings}."""
+    """An LMMS project on this machine (.mmp or .mmpz, under ~/Documents/lmms, ~/Desktop, ~/Downloads or
+    /Applications/MAMP/htdocs) as a new Audio editor song: notes, beat and bassline (unrolled), effects, volume
+    and pan automation; instruments the browser cannot play are sampled by LMMS. Returns {id, rev, warnings,
+    missing} (missing: samples not found in the sample folders)."""
     from pathlib import Path
     p = Path(path).expanduser().resolve()
     if p.suffix not in (".mmp", ".mmpz") or not any(p.is_relative_to(a.resolve()) for a in lmms.ALLOWED if a.exists()):
-        raise ValueError("an .mmp or .mmpz file under ~/Documents/lmms or /Applications/MAMP/htdocs")
-    song, warnings = lmms.convert(p.read_bytes(), name or p.stem)
+        raise ValueError("an .mmp or .mmpz file under ~/Documents/lmms, ~/Desktop, ~/Downloads or /Applications/MAMP/htdocs")
+    from . import lmms_import
+    song, warnings, missing = lmms_import.convert(p.read_bytes(), name or p.stem, p)
     out = songs.save(song, current.get().name)
-    return {"id": out["id"], "rev": out["rev"], "warnings": warnings}
+    return {"id": out["id"], "rev": out["rev"], "warnings": warnings, "missing": missing}
+
+
+@server.tool()
+@_logged("export_lmms", "admin")
+async def export_lmms(song_id: str, place: str, folder: str = "", name: str = "", replace: bool = False) -> dict:
+    """An Audio editor song saved as an LMMS project (.mmp) into a save place (GET /api/places lists them) and a
+    folder inside it; a song that came from LMMS is written over its original project, so what only LMMS has
+    stays. Samples it needs are copied beside it. Returns {file, warnings}."""
+    from . import lmms_export
+    song = songs.get(song_id)
+    if not song:
+        raise ValueError("no such song")
+    path, warnings = lmms_export.save(song, place, folder, name, replace)
+    song["lmms"] = (song.get("lmms") or {}) | {"file": path}
+    songs.save(song, current.get().name, song["rev"])
+    return {"file": path, "warnings": warnings}
+
+
+@server.tool()
+@_logged("render_lmms", "run-tools")
+async def render_lmms(song_id: str) -> dict:
+    """LMMS renders an Audio editor song into the Gallery (collection Songs), beside the editor's own mix, to
+    compare. Returns a task {id, status}; poll it with lmms_task."""
+    from . import lmms_export
+    song = songs.get(song_id)
+    if not song:
+        raise ValueError("no such song")
+    return lmms_export.render_to_gallery(song, current.get().name)
+
+
+@server.tool()
+@_logged("lmms_task", "read-outputs")
+async def lmms_task(task_id: str) -> dict:
+    """An LMMS render or stems task: {status: running|done|failed, message, result}."""
+    from . import lmms_export
+    t = lmms_export.TASKS.get(task_id)
+    if not t:
+        raise ValueError("no such task")
+    return t

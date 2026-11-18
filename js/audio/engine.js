@@ -2,6 +2,8 @@
 // looping, and the same schedule rendered offline to a WAV mix. Sounds are fetched and
 // decoded once per page and kept with their peaks for drawing waveforms.
 import * as D from "./doc.js";
+import * as FX from "./effects.js";
+import { expand } from "./chords.js";
 
 const AHEAD = 0.4;   // seconds: the next loop pass is scheduled this early
 
@@ -36,7 +38,8 @@ export class Engine {
 
   async loadAll(doc, onEach) {
     this.loaded = this.loaded || new Map();
-    const srcs = new Set(doc.tracks.flatMap((t) => [...(t.clips || []).map((c) => c.src), ...D.samplerSrcs(t)]));
+    const srcs = new Set(doc.tracks.flatMap((t) => [...(t.clips || []).map((c) => c.src), ...D.samplerSrcs(t), t.stem?.src])
+      .filter(Boolean));
     await Promise.all([...srcs].map((src) => this.load(src).then((s) => { this.loaded.set(src, s); onEach?.(); })
       .catch((e) => onEach?.(e))));
   }
@@ -94,7 +97,8 @@ export class Engine {
     await this.loadAll(doc);
     const rate = 44100;
     const end = D.endBeat(doc);
-    const seconds = D.sec(end, doc.bpm) + 1;   // the last note's tail
+    const tail = doc.tracks.some((t) => t.effects?.some((f) => f.on !== false && ["reverbsc", "delay"].includes(f.type))) ? 4 : 1;
+    const seconds = D.sec(end, doc.bpm) + tail;   // the last note's tail, and the effects' 
     const off = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate);
     schedule(off, off.destination, doc, this.loaded, 0, end, 0);
     return wav(await off.startRendering());
@@ -102,42 +106,175 @@ export class Engine {
 }
 
 // Everything audible from beat `from` to `to`, starting at context time `when`.
+// Each track is wired the way LMMS wires it: its notes (each with its own volume and
+// pan), then the track's volume and pan (both can be automated), then its effects.
 function schedule(ctx, out, doc, loaded, from, to, when) {
   const nodes = [];
+  const master = ctx.createGain();
+  master.gain.value = (doc.lmms?.master?.vol ?? 100) / 100;
+  master.connect(out);
+  nodes.push(master);
+  const pitch = doc.lmms?.master?.pitch || 0;
   for (const t of D.audible(doc)) {
-    const gain = ctx.createGain();
-    gain.gain.value = t.gain;
-    const pan = ctx.createStereoPanner();
-    pan.pan.value = t.pan;
-    gain.connect(pan).connect(out);
-    nodes.push(gain, pan);
+    const stem = t.stem?.on && t.stem.src && loaded?.get(t.stem.src);
+    if (stem) { nodes.push(...playStem(ctx, out, doc, t, stem, from, to, when)); continue; }   // LMMS applied its master volume
+    const input = ctx.createGain();
+    const vol = ctx.createGain();
+    vol.gain.value = 0;
+    const lift = ctx.createGain();   // the LMMS mixer channel's volume, when there is one
+    lift.gain.value = t.lmms?.fxvol ?? 1;
+    input.connect(vol).connect(lift);
+    nodes.push(input, vol, lift);
+    automate(vol.gain, t.automation?.gain?.points, t.gain, doc.bpm, from, to, when);
+    const panned = ctx.createGain();
+    nodes.push(panned, ...pan(ctx, lift, panned, t, doc.bpm, from, to, when));
+    nodes.push(...FX.buildChain(ctx, panned, master, t.effects, t.effectsOn !== false));
     if (t.kind === "audio") {
       for (const c of t.clips) {
-        const s = loaded?.get(c.src);
+        const s = c.src && !c.mute && loaded?.get(c.src);
         if (!s) continue;
         const cStart = c.at, cEnd = c.at + D.beats(c.length, doc.bpm);
         const a = Math.max(cStart, from), b = Math.min(cEnd, to);
         if (b <= a) continue;
         const src = ctx.createBufferSource();
         src.buffer = s.buffer;
-        src.connect(gain);
+        src.connect(input);
         const at = when + D.sec(a - from, doc.bpm);
         src.start(at, c.offset + D.sec(a - cStart, doc.bpm), D.sec(b - a, doc.bpm));
         src.endsAt = at + D.sec(b - a, doc.bpm);
         nodes.push(src);
       }
     } else {
-      for (const n of t.notes) {
+      const notes = expand(t, doc.bpm);
+      const next = retriggers(t, notes);
+      for (const n of notes) {
         if (n.t < from || n.t >= to) continue;
-        const d = Math.min(n.d, to - n.t);
+        let d = Math.min(n.d, to - n.t);
+        const cut = next.get(n);
+        const cutAt = cut === undefined ? undefined : when + D.sec(cut - from, doc.bpm);
+        if (cut !== undefined && !n.full) d = Math.min(d, cut - n.t);
         const at = when + D.sec(n.t - from, doc.bpm), dur = D.sec(d, doc.bpm);
-        const smp = t.sampler && !t.sampler.off && sampled(loaded, t.sampler, n.p);
-        nodes.push(...(smp ? sampleVoice(ctx, gain, t, smp, n.v ?? 0.8, at, dur)
-          : voice(ctx, gain, t.synth, n.p, n.v ?? 0.8, at, dur)));
+        const p = n.p + pitch;
+        const noteOut = notePan(ctx, input, n.pan, nodes);
+        const smp = t.sampler && !t.sampler.off && sampled(loaded, t.sampler, p);
+        nodes.push(...(smp ? sampleVoice(ctx, noteOut, t, smp, n.v ?? 0.8, at, dur, !!n.full, cutAt)
+          : voice(ctx, noteOut, t.synth, p, n.v ?? 0.8, at, dur)));
       }
     }
   }
   return nodes;
+}
+
+// Instruments that run as one stream in LMMS (ZynAddSubFX) let go of a key when it is
+// struck again: note -> beat where the same key next starts.
+const ONE_STREAM = ["zynaddsubfx"];
+
+function retriggers(t, notes) {
+  const out = new Map();
+  if (!t.sampler?.baked || !ONE_STREAM.includes(t.lmms?.instrument)) return out;
+  const last = new Map();
+  for (const n of [...notes].sort((a, b) => a.t - b.t)) {
+    const prev = last.get(n.p);
+    if (prev && n.t > prev.t) out.set(prev, n.t);
+    last.set(n.p, n);
+  }
+  return out;
+}
+
+// LMMS's panning: the far side is turned down, the near side kept (no equal-power law).
+const PAN_LEFT = new Float32Array([1, 1, 0]), PAN_RIGHT = new Float32Array([0, 1, 1]);
+
+// A mono sound reaches a splitter on its left channel only (discrete up-mix): this node
+// up-mixes it to both sides first, as LMMS plays mono samples.
+export function stereo(ctx) {
+  return new GainNode(ctx, { channelCount: 2, channelCountMode: "explicit", channelInterpretation: "speakers" });
+}
+
+function pan(ctx, from, to, t, bpm, b0, b1, when) {
+  const split = ctx.createChannelSplitter(2), merge = ctx.createChannelMerger(2);
+  const l = ctx.createGain(), r = ctx.createGain();
+  const up = stereo(ctx);
+  from.connect(up).connect(split);
+  split.connect(l, 0).connect(merge, 0, 0);
+  split.connect(r, 1).connect(merge, 0, 1);
+  merge.connect(to);
+  const pts = t.automation?.pan?.points;
+  if (!pts?.length) {
+    const v = t.pan || 0;
+    l.gain.value = v > 0 ? 1 - v : 1;
+    r.gain.value = v < 0 ? 1 + v : 1;
+    return [up, split, merge, l, r];
+  }
+  l.gain.value = 0;
+  r.gain.value = 0;
+  const value = ctx.createConstantSource();
+  const sl = ctx.createWaveShaper(), sr = ctx.createWaveShaper();
+  sl.curve = PAN_LEFT;
+  sr.curve = PAN_RIGHT;
+  value.offset.value = 0;
+  value.connect(sl).connect(l.gain);
+  value.connect(sr).connect(r.gain);
+  automate(value.offset, pts, t.pan || 0, bpm, b0, b1, when);
+  value.start(when);
+  return [up, split, merge, l, r, value, sl, sr];
+}
+
+function notePan(ctx, out, p, nodes) {
+  if (!p) return out;
+  const up = stereo(ctx), split = ctx.createChannelSplitter(2), merge = ctx.createChannelMerger(2);
+  const l = ctx.createGain(), r = ctx.createGain();
+  l.gain.value = p > 0 ? 1 - p : 1;
+  r.gain.value = p < 0 ? 1 + p : 1;
+  up.connect(split);
+  split.connect(l, 0).connect(merge, 0, 0);
+  split.connect(r, 1).connect(merge, 0, 1);
+  merge.connect(out);
+  nodes.push(up, split, merge, l, r);
+  return up;
+}
+
+// An automation lane on an AudioParam: the value at `from`, then each point after it, held
+// (step) or ramped (linear, smooth) from the point before. Before the first point the
+// knob's own value holds, as in LMMS.
+function automate(param, points, base, bpm, from, to, when) {
+  if (!points?.length) { param.setValueAtTime(base, when); return; }
+  param.setValueAtTime(valueAt(points, base, from), when);
+  for (let i = 0; i < points.length; i++) {
+    const pt = points[i];
+    if (pt.t <= from) continue;
+    if (pt.t > to) break;
+    const at = when + D.sec(pt.t - from, bpm), prev = points[i - 1];
+    if (!prev || prev.c === "step") param.setValueAtTime(pt.v, at);
+    else param.linearRampToValueAtTime(pt.v, at);
+  }
+}
+
+export function valueAt(points, base, beat) {
+  if (!points?.length || beat < points[0].t) return base;
+  for (let i = points.length - 1; i >= 0; i--) {
+    const a = points[i];
+    if (beat < a.t) continue;
+    const b = points[i + 1];
+    if (!b || a.c === "step") return a.v;
+    return a.v + ((b.v - a.v) * (beat - a.t)) / (b.t - a.t);
+  }
+  return base;
+}
+
+// LMMS's own render of the track, played in place of its notes (volume follows the knob).
+function playStem(ctx, out, doc, t, stem, from, to, when) {
+  const g = ctx.createGain();
+  g.gain.value = t.gain / (t.stem.gain || t.gain || 1);
+  g.connect(out);
+  const length = D.beats(stem.buffer.duration, doc.bpm);
+  const b = Math.min(length, to);
+  if (b <= from) return [g];
+  const src = ctx.createBufferSource();
+  src.buffer = stem.buffer;
+  src.connect(g);
+  src.start(when, D.sec(from, doc.bpm), D.sec(b - from, doc.bpm));
+  src.endsAt = when + D.sec(b - from, doc.bpm);
+  return [g, src];
 }
 
 // The sample a sampler plays for a pitch: that key's own sample, else the nearest key's
@@ -150,31 +287,102 @@ function sampled(loaded, sm, pitch) {
     src = sm.keys[base];
   } else src = sm.src;
   const s = src && loaded?.get(src);
-  return s ? { buffer: s.buffer, rate: 2 ** ((pitch - base) / 12) } : null;
+  return s ? { buffer: s.buffer, rate: 2 ** ((pitch - base + (keys.length ? 0 : (sm.detune || 0) / 100)) / 12) } : null;
 }
 
-// A sampled note: the sample from its start, held for the note (or to its end, one-shot,
-// as drum hits ring on), then released.
-function sampleVoice(ctx, out, t, smp, vel, at, dur) {
-  const sm = t.sampler, release = t.synth?.release ?? 0.2;
+function reversed(buffer) {
+  if (!buffer._rev) {
+    const r = new AudioBuffer({ length: buffer.length, numberOfChannels: buffer.numberOfChannels, sampleRate: buffer.sampleRate });
+    for (let c = 0; c < buffer.numberOfChannels; c++) r.getChannelData(c).set(buffer.getChannelData(c).slice().reverse());
+    buffer._rev = r;
+  }
+  return buffer._rev;
+}
+
+// A sampled note, as LMMS's sample player plays it: from the start point to the end point
+// (reversed, looped), held for the note and cut when it ends (a beat step plays the whole
+// sample), shaped by the volume envelope and filter when the track has them. Samples LMMS
+// made of its own instruments (baked) already carry their envelope.
+function sampleVoice(ctx, out, t, smp, vel, at, dur, full, cutAt) {
+  const sm = t.sampler;
+  const buffer = sm.reverse ? reversed(smp.buffer) : smp.buffer;
+  const len = buffer.duration;
+  let a = (sm.start ?? 0) * len, b = (sm.end ?? 1) * len;
+  if (sm.reverse) [a, b] = [len - b, len - a];
+  b = Math.max(a + 0.001, b);
   const src = ctx.createBufferSource();
-  src.buffer = smp.buffer;
+  src.buffer = buffer;
   src.playbackRate.value = smp.rate;
-  src.loop = !!sm.loop;
+  if (sm.loop && !sm.oneshot && !full) {
+    src.loop = true;
+    src.loopStart = sm.reverse ? a : Math.max(a, (sm.lstart ?? 0) * len);
+    src.loopEnd = b;
+  }
+  const natural = (b - a) / smp.rate;
   const env = ctx.createGain();
   const peak = vel * (sm.amp ?? 1);
-  const natural = smp.buffer.duration / smp.rate;
-  const stop = sm.oneshot ? at + natural : at + Math.max(0.01, dur) + release;
-  env.gain.setValueAtTime(peak, at);
-  if (!sm.oneshot) {
-    env.gain.setValueAtTime(peak, at + Math.max(0.01, dur));
-    env.gain.linearRampToValueAtTime(0, stop);
+  const e = sm.env && !sm.baked ? envelope(sm.env) : null;
+  let stop;
+  if (full && !sm.baked && sm.step) dur = sm.step;   // LMMS plays a beat step for its envelope's length
+  if (sm.oneshot || (full && !(!sm.baked && sm.step))) {
+    stop = at + natural;
+    env.gain.setValueAtTime(peak, at);
+    if (cutAt !== undefined && cutAt < stop) {   // the key struck again: let go
+      env.gain.setValueAtTime(peak, cutAt);
+      env.gain.linearRampToValueAtTime(0, cutAt + 0.03);
+      stop = cutAt + 0.03;
+    }
+  } else {
+    const held = Math.max(0.005, src.loop ? dur : Math.min(dur, natural));
+    const rel = e ? e.rel : sm.baked ? Math.max(0.03, sm.rel ?? 0.03) : 0.005;
+    stop = at + held + rel;
+    if (e) shape(env.gain, e, peak, at, held);
+    else {
+      env.gain.setValueAtTime(peak, at);
+      env.gain.setValueAtTime(peak, at + held);
+      env.gain.linearRampToValueAtTime(0, stop);
+    }
   }
-  src.connect(env).connect(out);
-  src.start(at);
+  let head = src;
+  const made = [src, env];
+  if (sm.filter && !sm.baked) {
+    const f = FX.filterNodes(ctx, sm.filter.type, sm.filter.cut, sm.filter.res);
+    src.connect(f.input);
+    head = f.output;
+    made.push(...f.nodes);
+  }
+  head.connect(env).connect(out);
+  src.start(at, a, src.loop ? undefined : b - a);
   src.stop(stop + 0.02);
   src.endsAt = stop;
-  return [src, env];
+  return made;
+}
+
+// LMMS's volume envelope (stable-1.2): each stage is 5 s x knob squared; decay runs to the
+// sustain level; the level is amount x envelope + (1 - amount).
+function envelope(env) {
+  const sq = (v) => 5 * v * v;
+  const amt = env.amt ?? 0, sus = env.sus ?? 0.5;
+  return { pdel: sq(env.pdel || 0), att: sq(env.att || 0), hold: sq(env.hold ?? 0.5),
+    dec: 5 * ((env.dec ?? 0.5) * (1 - sus)) ** 2, sus, rel: Math.max(0.002, sq(env.rel ?? 0.1)), amt,
+    add: amt >= 0 ? 1 - amt : 1 };
+}
+
+function shape(param, e, peak, at, held) {
+  const lv = (x) => peak * (e.amt * x + e.add);
+  const p1 = e.pdel, p2 = p1 + e.att, p3 = p2 + e.hold, p4 = p3 + e.dec;
+  const stages = [[0, 0], [p1, 0], [p2, 1], [p3, 1], [p4, e.sus]];   // seconds from the note's start, level
+  let level = e.sus;
+  param.setValueAtTime(lv(0), at);
+  for (let i = 1; i < stages.length; i++) {
+    const [t0, v0] = stages[i - 1], [t1, v1] = stages[i];
+    if (t1 <= held) { param.linearRampToValueAtTime(lv(v1), at + t1); continue; }
+    level = v0 + ((v1 - v0) * (held - t0)) / Math.max(1e-6, t1 - t0);   // released mid-stage
+    param.linearRampToValueAtTime(lv(level), at + held);
+    break;
+  }
+  param.setValueAtTime(lv(level), at + held);
+  param.linearRampToValueAtTime(lv(0), at + held + e.rel);   // release: the envelope back to 0
 }
 
 // A synth note: oscillator, low-pass filter, attack and release.

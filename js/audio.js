@@ -9,6 +9,8 @@ import { el, get, send } from "./api.js";
 import * as D from "./audio/doc.js";
 import * as P from "./audio/draw.js";
 import { Engine } from "./audio/engine.js";
+import * as Panels from "./audio/panels.js";
+import { openLmms } from "./audio/lmms-panel.js";
 
 const IMPORT_KEY = "forge-audio-import";   // the Gallery leaves {src, name} here
 const POLL_MS = 4000;
@@ -24,7 +26,7 @@ export async function render(view, [sid]) {
   const mine = ++gen;
   s = {
     doc: D.blank(), engine, x0: 0, zoom: 24, pitchTop: 84, cursor: 0, playhead: null,
-    track: null, clip: null, notes: new Set(), noteLen: 1, dirty: false, warned: false,
+    track: null, clip: null, notes: new Set(), noteLen: 1, dirty: false, warned: false, lane: null, point: null, openFx: new Set(),
     undo: [], redo: [], drag: null, raf: 0, ui: {}, c: null,
   };
   view.append(layout());
@@ -197,6 +199,7 @@ function layout() {
       el("button.small", { type: "button", onclick: () => change(() => { s.track = D.addNotesTrack(s.doc, "Notes").id; }) }, "Add notes track"),
       el("button.small", { type: "button", onclick: renderToGallery, title: "Mix the song and keep it in the Gallery as MP3 and WAV, with download links" }, "Render to Gallery"),
       el("button.small", { type: "button", onclick: exportMix, title: "Mix the song and download it as a WAV now" }, "Download WAV"),
+      el("button.small", { type: "button", onclick: () => openLmms(lmmsCtx()), title: "Save as an LMMS project, read it back after editing it in LMMS, LMMS's own render and stems, samples and their folders" }, "LMMS"),
       el("button.small.primary", { type: "button", onclick: () => save() }, "Save"), u.status),
     el("div.audio-main", {},
       el("div.audio-heads-col", {}, el("div.audio-ruler-gap"), u.heads),
@@ -312,31 +315,43 @@ function selectedTrack() {
 function drawSide() {
   const t = selectedTrack();
   const u = s.ui;
-  if (!t || t.kind !== "notes") {
-    u.side.replaceChildren(el("h3", {}, "Piano roll"),
-      el("p.audio-hint", {}, "Pick a notes track to edit its notes, or press Notes on an audio track to find the notes in its sound."));
+  if (!t) {
+    u.side.replaceChildren(el("h3", {}, "Track"), el("p.audio-hint", {}, "Pick a track to edit its notes, effects and automation."));
     return;
   }
-  u.side.replaceChildren(
-    el("h3", {}, t.name),
-    t.sampler ? el("p.audio-hint", {}, t.sampler.keys && Object.keys(t.sampler.keys).length
-      ? `Played by samples of its LMMS soundfont: ${Object.keys(t.sampler.keys).length} keys${t.sampler.oneshot ? ", each hit rings out" : ""}.`
-      : "Played by its LMMS sample, pitched by the note.") : null,
-    t.sampler ? el("label.audio-check", {}, el("input", { type: "checkbox", checked: !!t.sampler.off,
-      onchange: (e) => change(() => { t.sampler.off = e.target.checked; }, false) }), "Play with the synth instead") : null,
-    el("label.audio-field", {}, "Synth sound",
-      el("select", { onchange: (e) => change(() => { t.synth.wave = e.target.value; }, false) },
-        WAVES.map((w) => el("option", { value: w, selected: t.synth.wave === w }, w)))),
-    el("label.audio-field", {}, "Brightness",
-      el("input", { type: "range", min: 200, max: 12000, step: 100, value: t.synth.cutoff,
-        onchange: (e) => change(() => { t.synth.cutoff = +e.target.value; }, false) })),
-    el("label.audio-field", {}, "Release",
-      el("input", { type: "range", min: 0.02, max: 2, step: 0.02, value: t.synth.release,
-        onchange: (e) => change(() => { t.synth.release = +e.target.value; }, false) })),
-    el("label.audio-field", {}, "New notes",
-      el("select", { onchange: (e) => { s.noteLen = +e.target.value; } },
-        NOTE_LENGTHS.map(([v, label]) => el("option", { value: v, selected: +v === s.noteLen }, label)))),
-    el("p.audio-hint", {}, "Click to add a note, drag to move, drag its right end to lengthen, right-click to delete. Shift-click adds to the selection; Delete removes it."));
+  const views = [["", t.kind === "notes" ? "Notes" : "Clips"], ["gain", "Volume"], ["pan", "Pan"]].map(([k, label]) =>
+    el("button.small.audio-toggle", { type: "button", "aria-pressed": String((s.lane || "") === k),
+      title: k ? `Draw this track's ${label.toLowerCase()} over time (automation) below` : undefined,
+      onclick: () => { s.lane = k || null; s.point = null; drawSide(); drawCanvases(); } }, label));
+  const hint = s.lane
+    ? "Click to add a point, drag to move it, right-click to delete, shift-click to hold its value (step) until the next."
+    : t.kind === "notes" ? "Click to add a note, drag to move, drag its right end to lengthen, right-click to delete. Shift-click adds to the selection; Delete removes it."
+      : "Clips are edited in the arrangement above.";
+  const parts = [el("h3", {}, t.name), el("div.audio-head-row", {}, ...views), el("p.audio-hint", {}, hint)];
+  if (t.kind === "notes") {
+    parts.push(...Panels.playing(t, change),
+      el("h4", {}, "Synth"),
+      el("label.audio-field", {}, "Synth sound",
+        el("select", { onchange: (e) => change(() => { t.synth.wave = e.target.value; }, false) },
+          WAVES.map((w) => el("option", { value: w, selected: t.synth.wave === w }, w)))),
+      el("label.audio-field", {}, "Brightness",
+        el("input", { type: "range", min: 200, max: 12000, step: 100, value: t.synth.cutoff,
+          onchange: (e) => change(() => { t.synth.cutoff = +e.target.value; }, false) })),
+      el("label.audio-field", {}, "Release",
+        el("input", { type: "range", min: 0.02, max: 2, step: 0.02, value: t.synth.release,
+          onchange: (e) => change(() => { t.synth.release = +e.target.value; }, false) })),
+      el("label.audio-field", {}, "New notes",
+        el("select", { onchange: (e) => { s.noteLen = +e.target.value; } },
+          NOTE_LENGTHS.map(([v, label]) => el("option", { value: v, selected: +v === s.noteLen }, label)))));
+  }
+  parts.push(...Panels.effects(t, change, s.openFx), ...Panels.stem(t, change));
+  u.side.replaceChildren(...parts.filter((p) => p != null));
+}
+
+// What the LMMS dialog needs from the editor.
+function lmmsCtx() {
+  return { s, note, change, saveFirst, redraw: drawCanvases,
+    reopen: async () => { if (s.doc.id) setDoc(D.fromJson(await get(`/api/songs/${s.doc.id}`)), true); } };
 }
 
 // ---- canvases ------------------------------------------------------------------------
@@ -360,7 +375,8 @@ function drawCanvases() {
   if (!s?.c) return;
   P.arrange(s.ui.arrange, s, s.c);
   const t = selectedTrack();
-  P.pianoRoll(s.ui.piano, s, s.c, t?.kind === "notes" ? t : null);
+  if (s.lane && t) P.lane(s.ui.piano, s, s.c, t, s.lane);
+  else P.pianoRoll(s.ui.piano, s, s.c, t?.kind === "notes" ? t : null);
   const at = s.playhead ?? s.cursor;
   const bar = Math.floor(at / D.BEATS_PER_BAR) + 1, beat = Math.floor(at % D.BEATS_PER_BAR) + 1;
   s.ui.time.textContent = `${bar}.${beat}  ${fmt(D.sec(at, s.doc.bpm))}`;
@@ -505,6 +521,7 @@ function bindPiano() {
   }), { passive: false });
   c.addEventListener("contextmenu", (e) => {
     e.preventDefault();
+    if (s.lane) { laneDelete(e); return; }
     const t = notesTrack();
     const { x, y } = local(e, c);
     const n = t && noteAt(t, x, y);
@@ -512,6 +529,7 @@ function bindPiano() {
   });
   c.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
+    if (s.lane) { laneDown(e); return; }
     const t = notesTrack();
     if (!t) return;
     const { x, y } = local(e, c);
@@ -539,6 +557,7 @@ function bindPiano() {
     drawCanvases();
   });
   c.addEventListener("pointermove", (e) => {
+    if (s.lane) { laneMove(e); return; }
     const { x, y } = local(e, c);
     const t = notesTrack(), d = s.drag;
     if (!d) {
@@ -563,11 +582,71 @@ function bindPiano() {
   c.addEventListener("pointercancel", end);
 }
 
+// ---- automation lane (volume or pan over time), in the piano roll's place -------------------
+
+function lanePoints(create = false) {
+  const t = selectedTrack();
+  if (!t) return null;
+  if (create) ((t.automation ||= {})[s.lane] ||= { points: [] });
+  return t.automation?.[s.lane]?.points || null;
+}
+
+function pointAt(x, y) {
+  const c = s.ui.piano, h = c.clientHeight;
+  return (lanePoints() || []).find((p) => Math.abs(P.xOf(s, p.t) - x) < 7 && Math.abs(P.laneY(h, s.lane, p.v) - y) < 7) || null;
+}
+
+function laneDown(e) {
+  const c = s.ui.piano;
+  const { x, y } = local(e, c);
+  if (x < P.KEYS) return;
+  c.setPointerCapture(e.pointerId);
+  let p = pointAt(x, y);
+  if (p && e.shiftKey) { change(() => { p.c = p.c === "step" ? "linear" : "step"; }, false); return; }
+  remember();
+  if (!p) {
+    const step = Math.min(1, P.gridStep(s.zoom));
+    const beat = Math.max(0, e.altKey ? P.beatOf(s, x) : Math.round(P.beatOf(s, x) / step) * step);
+    p = { t: beat, v: Math.round(P.laneV(c.clientHeight, s.lane, y) * 100) / 100, c: "linear" };
+    const pts = lanePoints(true);
+    pts.push(p);
+    pts.sort((a, b) => a.t - b.t);
+    touch();
+  }
+  s.point = p;
+  s.drag = { kind: "point" };
+  drawCanvases();
+}
+
+function laneMove(e) {
+  const c = s.ui.piano;
+  const { x, y } = local(e, c);
+  if (!s.drag) { c.style.cursor = pointAt(x, y) ? "grab" : x >= P.KEYS ? "crosshair" : "default"; return; }
+  const p = s.point, step = e.altKey ? 0 : Math.min(1, P.gridStep(s.zoom));
+  const beat = Math.max(0, P.beatOf(s, x));
+  p.t = step ? Math.round(beat / step) * step : beat;
+  p.v = Math.round(P.laneV(c.clientHeight, s.lane, y) * 100) / 100;
+  lanePoints().sort((a, b) => a.t - b.t);
+  touch();
+  drawCanvases();
+}
+
+function laneDelete(e) {
+  const { x, y } = local(e, s.ui.piano);
+  const p = pointAt(x, y);
+  if (!p) return;
+  change(() => {
+    const pts = lanePoints();
+    pts.splice(pts.indexOf(p), 1);
+    if (!pts.length) delete selectedTrack().automation[s.lane];
+  }, false);
+}
+
 // ---- transport -----------------------------------------------------------------------
 
 function togglePlay(restart = false) {
   if (engine.play && !restart) { stop(); return; }
-  if (s.doc.tracks.some((t) => t.clips?.some((c) => !engine.ready(c.src)))) note("Some sounds are still loading; they join once loaded.");
+  if (s.doc.tracks.some((t) => t.clips?.some((c) => c.src && !engine.ready(c.src)))) note("Some sounds are still loading; they join once loaded.");
   const from = s.doc.loop && (s.cursor < s.doc.loop[0] || s.cursor >= s.doc.loop[1]) ? s.doc.loop[0] : s.cursor;
   engine.start(s.doc, from);
   s.ui.play.textContent = "Stop";
@@ -653,14 +732,17 @@ async function importFile(e) {
   try {
     if (/\.mmpz?$/i.test(file.name)) {
       if (s.dirty) { note("Save or drop your changes before opening another song.", true); return; }
-      note(`Importing ${file.name}: LMMS plays each soundfont note once (a few seconds per new instrument)...`);
+      note(`Importing ${file.name}: LMMS plays each instrument the browser cannot once per key (a few seconds per new instrument)...`);
       const r = await fetch(`/api/songs/import-lmms?name=${encodeURIComponent(name)}`, { method: "POST", credentials: "same-origin", body: file });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `import failed (${r.status})`);
       const song = await r.json();
       await open(song.id);
       history.replaceState(null, "", `#audio/${song.id}`);
-      const w = song.warnings || [];
-      note(`Imported ${file.name}: ${song.tracks.length} tracks.${w.length ? " Not brought over: " + w.join("; ") : ""}`, w.length > 0);
+      const w = song.warnings || [], miss = song.missing || [];
+      note(`Imported ${file.name}: ${song.tracks.length} tracks.${w.length ? " " + w.join("; ") + "." : ""}`
+        + (miss.length ? ` ${miss.length} samples were not found and play on the synth.` : ""), miss.length > 0,
+      ...(miss.length ? [el("button.small", { type: "button", onclick: () => openLmms(lmmsCtx(), "missing") }, "Find them")] : []));
+      if (miss.length) openLmms(lmmsCtx(), "missing");
     } else {
       note(`Uploading ${file.name}...`);
       const r = await fetch("/api/uploads", { method: "POST", credentials: "same-origin", body: file });

@@ -17,15 +17,38 @@ export function fromJson(d) {
   return {
     ...blank(), ...d,
     tracks: (d.tracks || []).map((t) => ({
-      gain: 1, pan: 0, mute: false, solo: false, clips: [], notes: [], ...t,
+      gain: 1, pan: 0, mute: false, solo: false, clips: [], notes: [], effects: [], effectsOn: true, ...t,
       synth: t.kind === "notes" ? { ...SYNTH, ...(t.synth || {}) } : undefined,
     })),
   };
 }
 
 export function toJson(doc) {
-  const { id, name, bpm, bars, loop, tracks } = doc;
-  return { id, name, bpm, bars, loop, tracks: JSON.parse(JSON.stringify(tracks)) };
+  const { id, name, bpm, bars, loop, tracks, lmms } = doc;
+  const out = { id, name, bpm, bars, loop, tracks: JSON.parse(JSON.stringify(tracks)) };
+  if (lmms) out.lmms = JSON.parse(JSON.stringify(lmms));
+  return out;
+}
+
+// A fingerprint of what shapes a track's sound (not its volume, pan, mute or solo): a
+// stem LMMS rendered from an older fingerprint is out of date.
+export function soundOf(t) {
+  const { notes, clips, sampler, synth, effects, effectsOn, chord, arp, automation } = t;
+  const text = JSON.stringify({ notes, clips, sampler, synth, effects, effectsOn, chord, arp, automation });
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(16);
+}
+
+// Samples a song names but has not found yet: [{orig, tracks}].
+export function missing(doc) {
+  const out = new Map();
+  for (const t of doc.tracks) {
+    const names = [...(t.clips || []).filter((c) => !c.src && c.orig).map((c) => c.orig),
+      ...(t.sampler && !t.sampler.src && t.sampler.orig && !Object.keys(t.sampler.keys || {}).length ? [t.sampler.orig] : [])];
+    for (const n of names) out.set(n, [...new Set([...(out.get(n) || []), t.name])]);
+  }
+  return [...out].map(([orig, tracks]) => ({ orig, tracks }));
 }
 
 // "job:<job>/<file>" -> /api/outputs/<job>/<file>; "upload:<id>" -> /api/uploads/<id>
