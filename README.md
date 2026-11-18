@@ -47,6 +47,8 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 ## Changelog
 
 #### 2026-11-18
+- Audio editor tracks show what plays them: a notes track that plays a sample draws the sample's waveform inside each note, LMMS instruments and the synth show as note bars, and each track is labelled Sample, LMMS synth, Synth, Audio or Missing
+- Missing samples stay silent and show in red (they used to play the synth, a loud buzz); the LMMS dialog shows where the project expected each file and takes a whole folder chosen in the browser, finding every missing sample in it by name (also folders macOS keeps ForgeHorde out of, such as the Desktop)
 - Audio editor and LMMS both ways: a song opened from LMMS saves back over its own project (download, or into a folder with the samples beside it), keeping everything only LMMS has; after editing it in LMMS, Reload brings the changes in. New songs become new LMMS projects
 - LMMS projects open whole: beat and bassline patterns unrolled onto the timeline, chords and arpeggios kept as settings, LMMS's sample player settings (start, end, loop, reverse, envelope, filter), every instrument the browser cannot play (soundfonts, ZynAddSubFX, LMMS's own synths) sampled by LMMS once per key, and all 110 projects in the LMMS folder open
 - Audio editor effects as a chain per track, matching LMMS's: reverb, delay, flanger, chorus, compressor, distortion, amplifier, bass boost, filters and EQ, with LMMS's wet/dry; volume and pan automation drawn and edited on lanes under the piano roll

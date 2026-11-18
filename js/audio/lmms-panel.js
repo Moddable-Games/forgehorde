@@ -46,11 +46,16 @@ export async function openLmms(ctx, focus = "") {
   if (missing.length) {
     sections.push(el("section.audio-lmms-part" + (focus === "missing" ? ".on" : ""), {},
       el("h4", {}, `Missing samples (${missing.length})`),
-      el("p.audio-hint", {}, "They play on the synth until found. Look in the folder chosen above (its sub-folders too), or choose each file."),
-      el("button.small", { type: "button", onclick: () => relink(ctx, say, pick) }, "Look in the chosen folder"),
+      el("p.audio-hint", {}, "They stay silent until found. The project names each file by where it was when the song was made "
+        + "(shown below). If ForgeHorde cannot reach that folder (macOS keeps it out of the Desktop, for one), choose the folder "
+        + "here: your browser reads the files, and every sample whose name matches is found at once."),
+      el("div.audio-head-row", {},
+        folderButton((files) => useFiles(ctx, say, missing, files)),
+        el("button.small", { type: "button", onclick: () => relink(ctx, say, pick) }, "Look in the folder chosen above")),
       el("ul.audio-missing", {}, ...missing.map((m) => el("li", {},
-        el("span", {}, el("strong", {}, m.orig.split("/").pop()), ` (${m.tracks.join(", ")})`),
-        fileButton((file) => useFile(ctx, say, m.orig, file)))))));
+        el("span", {}, el("strong", {}, m.orig.split("/").pop()), ` (${m.tracks.join(", ")})`,
+          m.orig.includes("/") ? el("code.audio-path", {}, m.orig) : null),
+        fileButton((file) => useFiles(ctx, say, [m], [file], true)))))));
   }
   sections.push(el("section.audio-lmms-part", {},
     el("h4", {}, "Where samples are looked for"),
@@ -149,20 +154,39 @@ async function relink(ctx, say, pick) {
   } catch (e) { say(e.message, true); }
 }
 
-// A file from this computer for a missing sample: uploaded, and every use of it pointed there.
-async function useFile(ctx, say, orig, file) {
-  say(`Uploading ${file.name}...`);
-  const r = await fetch("/api/uploads", { method: "POST", credentials: "same-origin", body: file });
-  if (!r.ok) return say((await r.json().catch(() => ({}))).detail || `upload failed (${r.status})`, true);
-  const src = `upload:${(await r.json()).id}`;
+// A folder chosen in the browser (its sub-folders too): the browser can read folders the
+// server is kept out of.
+function folderButton(onFiles) {
+  const input = el("input", { type: "file", hidden: true, multiple: true, webkitdirectory: true,
+    onchange: (e) => e.target.files.length && onFiles([...e.target.files]) });
+  return el("span", {}, input, el("button.small.primary", { type: "button", onclick: () => input.click() }, "Choose the folder they are in"));
+}
+
+// Files from this computer for missing samples: each missing sample takes the file of the
+// same name (`any`: the one file given, whatever its name), uploaded, and every use of the
+// sample pointed there, as one undo step.
+async function useFiles(ctx, say, missing, files, any = false) {
+  const base = (p) => p.split(/[\\/]/).pop().toLowerCase();
+  const byName = new Map(files.map((f) => [base(f.name), f]));
+  const pairs = missing.map((m) => [m.orig, any ? files[0] : byName.get(base(m.orig))]).filter(([, f]) => f);
+  if (!pairs.length) return say(`None of the ${missing.length} missing samples is in that folder.`, true);
+  const found = new Map();
+  for (const [orig, file] of pairs) {
+    say(`Uploading ${file.name} (${found.size + 1} of ${pairs.length})...`);
+    const r = await fetch("/api/uploads", { method: "POST", credentials: "same-origin", body: file });
+    if (!r.ok) return say(`${file.name}: ${(await r.json().catch(() => ({}))).detail || `upload failed (${r.status})`}`, true);
+    found.set(orig, `upload:${(await r.json()).id}`);
+  }
   ctx.change(() => {
     for (const t of ctx.s.doc.tracks) {
-      for (const c of t.clips || []) if (!c.src && c.orig === orig) { c.src = src; delete c.path; }
-      if (t.sampler && !t.sampler.src && t.sampler.orig === orig) { t.sampler.src = src; delete t.sampler.path; }
+      for (const c of t.clips || []) if (!c.src && found.has(c.orig)) { c.src = found.get(c.orig); delete c.path; }
+      if (t.sampler && !t.sampler.src && found.has(t.sampler.orig)) { t.sampler.src = found.get(t.sampler.orig); delete t.sampler.path; }
     }
   });
   ctx.s.engine.loadAll(ctx.s.doc, () => ctx.redraw());
-  openLmms(ctx, "missing");
+  await openLmms(ctx, "missing");
+  const left = D.missing(ctx.s.doc).length;
+  ctx.note(`Found ${found.size} sample${found.size === 1 ? "" : "s"}.${left ? ` Still missing: ${left}.` : " Nothing is missing now: save the song to keep it."}`, left > 0);
 }
 
 async function folderChange(ctx, method, body, focus) {

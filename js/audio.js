@@ -282,7 +282,8 @@ function trackHead(t, i) {
     el("div.audio-head-row", {},
       t.kind === "audio"
         ? el("button.small", { type: "button", title: "The notes the audio notes tool finds in this sound, as a notes track below", onclick: () => notesOf(t) }, "Notes")
-        : el("span.audio-kind", {}, `${t.notes.length} notes`),
+        : el("span.audio-kind" + (D.sourceOf(t).kind === "missing" ? ".bad" : ""), { title: `${t.notes.length} notes, played by: ${D.sourceOf(t).label}` },
+          D.sourceOf(t).short),
       el("button.small", { type: "button", title: "Move up", onclick: () => moveTrack(t, -1) }, "Up"),
       el("button.small", { type: "button", title: "Move down", onclick: () => moveTrack(t, 1) }, "Down"),
       el("button.small.danger", { type: "button", onclick: () => change(() => {

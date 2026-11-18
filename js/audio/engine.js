@@ -156,9 +156,12 @@ function schedule(ctx, out, doc, loaded, from, to, when) {
         const at = when + D.sec(n.t - from, doc.bpm), dur = D.sec(d, doc.bpm);
         const p = n.p + pitch;
         const noteOut = notePan(ctx, input, n.pan, nodes);
-        const smp = t.sampler && !t.sampler.off && sampled(loaded, t.sampler, p);
-        nodes.push(...(smp ? sampleVoice(ctx, noteOut, t, smp, n.v ?? 0.8, at, dur, !!n.full, cutAt)
-          : voice(ctx, noteOut, t.synth, p, n.v ?? 0.8, at, dur)));
+        if (t.sampler && !t.sampler.off) {
+          // a sampler plays its sample or nothing: never the synth in place of a sample
+          // still loading or not found (that was a loud buzz where a voice should be)
+          const smp = sampled(loaded, t.sampler, p);
+          if (smp) nodes.push(...sampleVoice(ctx, noteOut, t, smp, n.v ?? 0.8, at, dur, !!n.full, cutAt));
+        } else nodes.push(...voice(ctx, noteOut, t.synth, p, n.v ?? 0.8, at, dur));
       }
     }
   }

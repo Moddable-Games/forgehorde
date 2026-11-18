@@ -14,7 +14,7 @@ export function colours(node) {
   const v = (k) => css.getPropertyValue(k).trim();
   return {
     bg: v("--field"), panel: v("--panel"), panel2: v("--panel-2"), line: v("--line"), strong: v("--line-strong"),
-    text: v("--text"), muted: v("--muted"), accent: v("--accent"), soft: v("--accent-soft"), cool: v("--cool"),
+    text: v("--text"), muted: v("--muted"), bad: v("--bad"), accent: v("--accent"), soft: v("--accent-soft"), cool: v("--cool"),
     series: [1, 2, 3, 4, 5, 6].map((i) => v(`--series-${i}`)),
   };
 }
@@ -82,7 +82,7 @@ export function arrange(canvas, st, c) {
     g.strokeStyle = c.line; g.beginPath(); g.moveTo(0, top + LANE - 0.5); g.lineTo(w, top + LANE - 0.5); g.stroke();
     g.globalAlpha = D.audible(doc).includes(t) ? 1 : 0.4;
     if (t.kind === "audio") for (const clip of t.clips) drawClip(g, st, c, clip, top, colour, w);
-    else drawNotesLane(g, st, t, top, colour, w);
+    else drawNotesLane(g, st, t, top, colour, w, c);
     g.globalAlpha = 1;
   });
   g.fillStyle = c.panel; g.fillRect(0, 0, KEYS, h);
@@ -111,14 +111,88 @@ function drawClip(g, st, c, clip, top, colour, cw) {
       g.fillRect(px, mid - a, 1, a * 2);
     }
   } else {
-    g.fillStyle = c.muted; g.fillText(clip.src ? "loading..." : "missing sample (LMMS menu: find it)", Math.max(x, KEYS) + 6, y + h / 2);
+    g.fillStyle = clip.src ? c.muted : c.bad; g.fillText(clip.src ? "loading..." : "missing sample (LMMS button: find it)", Math.max(x, KEYS) + 6, y + h / 2);
   }
   g.fillStyle = c.text; g.textBaseline = "top";
   g.fillText((clip.orig || clip.src || "").split("/").pop(), Math.max(x, KEYS) + 5, y + 3);
   g.textBaseline = "middle";
 }
 
-function drawNotesLane(g, st, t, top, colour, cw) {
+// A notes lane looks like what plays it: a sample's waveform inside each note (LMMS's
+// sample player), red outlines where the sample is missing, plain note bars for synths
+// and LMMS instruments. A label at the left names the source.
+function drawNotesLane(g, st, t, top, colour, cw, c) {
+  const src = D.sourceOf(t);
+  const name = (t.sampler?.orig || "").split("/").pop();
+  if (src.kind === "sample") drawSampleNotes(g, st, t, top, colour, cw, c);
+  else if (src.kind === "missing") drawMissingNotes(g, st, t, top, cw, c);
+  else drawNoteBars(g, st, t, top, colour, cw);
+  const label = src.kind === "sample" ? `sample: ${name}` : src.kind === "missing"
+    ? `missing sample: ${name} (LMMS button: find it)` : src.kind === "lmms" ? `notes played by LMMS's ${t.lmms?.instrument || "instrument"}`
+    : "notes played by the synth";
+  g.font = "11px " + getComputedStyle(g.canvas).fontFamily;
+  g.textBaseline = "top";
+  const w = g.measureText(label).width;
+  g.fillStyle = c.panel; g.globalAlpha *= 0.85; g.fillRect(KEYS + 2, top + 2, w + 8, 15); g.globalAlpha /= 0.85;
+  g.fillStyle = src.kind === "missing" ? c.bad : c.text;
+  g.fillText(label, KEYS + 6, top + 4);
+  g.textBaseline = "middle";
+}
+
+// How long a note sounds (beats) and where in the sample each moment comes from.
+function sampleSpan(t, s, n, bpm) {
+  const sm = t.sampler, dur = s.buffer.duration;
+  const rate = 2 ** ((n.p - (sm.base ?? 69) + (sm.detune || 0) / 100) / 12);
+  const a = (sm.start ?? 0) * dur, b = (sm.end ?? 1) * dur, l = (sm.lstart ?? 0) * dur;
+  const natural = Math.max(0, b - a) / rate;
+  let secs = n.full ? (sm.step || natural) : D.sec(n.d, bpm);
+  if (!sm.loop) secs = Math.min(secs, natural);
+  const at = (sec) => {   // seconds into the sample, sec seconds into the note
+    let p = a + sec * rate;
+    if (sm.loop && p > b && b > l) p = l + ((p - b) % (b - l));
+    return sm.reverse ? dur - p : p;
+  };
+  return { beats: D.beats(secs, bpm), at };
+}
+
+function drawSampleNotes(g, st, t, top, colour, cw, c) {
+  const s = st.engine.ready(t.sampler.src);
+  if (!s) return drawNoteBars(g, st, t, top, colour, cw);
+  const y = top + 18, h = LANE - 22, mid = y + h / 2;
+  const notes = [...t.notes].sort((p, q) => p.t - q.t);
+  notes.forEach((n, i) => {
+    const x = xOf(st, n.t);
+    if (x > cw) return;
+    const span = sampleSpan(t, s, n, st.doc.bpm);
+    const next = notes[i + 1] && notes[i + 1].t > n.t ? xOf(st, notes[i + 1].t) : Infinity;
+    const end = Math.min(x + span.beats * st.zoom, next, cw);   // drawn up to the next hit
+    if (end < KEYS) return;
+    g.fillStyle = colour + "26"; g.fillRect(Math.max(x, KEYS), y, end - Math.max(x, KEYS), h);
+    g.fillStyle = colour; g.fillRect(Math.max(x, KEYS), y, 1, h);   // the hit
+    const perPx = D.sec(1 / st.zoom, st.doc.bpm);
+    for (let px = Math.max(x, KEYS); px < end; px++) {
+      const p0 = span.at(D.sec((px - x) / st.zoom, st.doc.bpm));
+      const i0 = Math.floor(p0 * s.peaks.rate), n1 = Math.max(1, Math.ceil(perPx * s.peaks.rate));
+      let m = 0;
+      for (let k = i0; k < i0 + n1 && k < s.peaks.length; k++) if (k >= 0) m = Math.max(m, s.peaks[k]);
+      const a = Math.max(0.5, m * (n.v ?? 0.8) * (h / 2 - 2));
+      g.fillRect(px, mid - a, 1, a * 2);
+    }
+  });
+}
+
+function drawMissingNotes(g, st, t, top, cw, c) {
+  const y = top + 18, h = LANE - 22;
+  g.strokeStyle = c.bad; g.fillStyle = c.bad;
+  for (const n of t.notes) {
+    const x = xOf(st, n.t), w = Math.max(3, (n.full ? 1 : n.d) * st.zoom);
+    if (x > cw || x + w < KEYS) continue;
+    g.globalAlpha *= 0.15; g.fillRect(x, y, w, h); g.globalAlpha /= 0.15;
+    g.setLineDash([4, 3]); g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); g.setLineDash([]);
+  }
+}
+
+function drawNoteBars(g, st, t, top, colour, cw) {
   if (!t.notes.length) return;
   let lo = 127, hi = 0;
   for (const n of t.notes) { lo = Math.min(lo, n.p); hi = Math.max(hi, n.p); }

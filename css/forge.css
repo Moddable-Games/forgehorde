@@ -693,7 +693,9 @@ button.sprite-swatch.on { outline: 2px solid var(--accent); outline-offset: 1px;
 .audio-head[data-colour="5"] .audio-swatch { background: var(--series-6); }
 .audio-track-name { flex: 1; min-width: 0; padding: 1px 4px; font-size: var(--fs-s); }
 button.audio-toggle[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.audio-kind { flex: 1; font-size: var(--fs-xs); color: var(--muted); }
+.audio-kind { flex: 1; min-width: 0; font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+ul.audio-missing code.audio-path { display: block; font-size: var(--fs-xs); color: var(--muted); overflow-wrap: anywhere; }
+span.audio-kind.bad { color: var(--bad); font-weight: 600; }
 .audio-arrange-box { min-width: 0; line-height: 0; }
 .audio-arrange, .audio-piano { display: block; touch-action: none; }
 .audio-roll { min-height: 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); }

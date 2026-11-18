@@ -40,6 +40,23 @@ export function soundOf(t) {
   return (h >>> 0).toString(16);
 }
 
+// What makes a track's sound, so the editor can show it: "audio" (clips of recorded
+// sound), "sample" (notes play one sample, LMMS's sample player), "lmms" (notes play keys
+// LMMS recorded from one of its instruments), "synth" (the editor's own synth) or
+// "missing" (notes meant to play a sample that has not been found).
+export function sourceOf(t) {
+  if (t.kind === "audio") {
+    const lost = (t.clips || []).filter((c) => !c.src && c.orig).length;
+    return lost ? { kind: "missing", label: `${lost} missing`, short: "Missing" } : { kind: "audio", label: "audio", short: "Audio" };
+  }
+  const sm = t.sampler;
+  if (!sm || sm.off) return { kind: "synth", label: "synth", short: "Synth" };
+  if (Object.keys(sm.keys || {}).length) return { kind: "lmms", label: `LMMS ${t.lmms?.instrument || "instrument"}`, short: "LMMS synth" };
+  if (sm.src) return { kind: "sample", label: "sample", short: "Sample" };
+  if (sm.orig) return { kind: "missing", label: "missing sample", short: "Missing" };
+  return { kind: "synth", label: "synth", short: "Synth" };
+}
+
 // Samples a song names but has not found yet: [{orig, tracks}].
 export function missing(doc) {
   const out = new Map();
