@@ -18,19 +18,18 @@ import * as corpus from "./corpus.js";
 import * as evals from "./evals.js";
 import * as search from "./search.js";
 import * as gallery from "./gallery.js";
-import * as studio from "./studio.js";
 import * as sprite from "./sprite.js";
 import * as audio from "./audio.js";
 import * as video from "./video.js";
 
-const PAGES = { overview, chat, compare, bench, tools, gallery, studio, sprite, audio, video, jobs, research, corpus, evals, roadmap, keys, logs, docs, search };
+const PAGES = { overview, chat, compare, bench, tools, gallery, sprite, audio, video, jobs, research, corpus, evals, roadmap, keys, logs, docs, search };
 
 // section -> its pages, in tab order, with each page's tab label
 const SECTIONS = {
   chat: [["chat", "Chat"], ["compare", "Compare"]],
   tools: [["tools", "Tools"]],     // second row: tool types (toolTypes below)
   gallery: [["gallery", "Gallery"]],
-  studio: [["sprite", "Sprite editor"], ["audio", "Audio editor"], ["video", "Video editor"], ["studio", "Pixelorama"]],   // editors for tool outputs (roadmap 7)
+  studio: [["sprite", "Sprite editor"], ["audio", "Audio editor"], ["video", "Video editor"]],   // our own editors for tool outputs, agents edit the same documents (roadmap 7)
   jobs: [["jobs", "Jobs"]],        // second row: filters (jobs.FILTERS)
   tests: [["evals", "Evals"], ["bench", "Workbench"]],
   notes: [["overview", "Overview"], ["roadmap", "Roadmap"], ["research", "Research"], ["corpus", "Corpus"]],
@@ -71,7 +70,8 @@ const view = document.getElementById("view");
 let leave = null;
 
 async function route() {
-  const [name, ...rest] = (location.hash.slice(1) || HOME).split("/");
+  let [name, ...rest] = (location.hash.slice(1) || HOME).split("/");
+  if (name === "studio") name = "sprite";   // the old Pixelorama tab's address
   const page = PAGES[name] || PAGES[HOME];
   drawNav(PAGES[name] ? name : HOME, PAGES[name] ? rest : []);
   const input = document.getElementById("search-input");
@@ -79,7 +79,7 @@ async function route() {
   if (leave) leave();
   leave = null;
   view.replaceChildren();
-  view.classList.toggle("full", page === chat || page === studio || page === sprite || page === audio || page === video);
+  view.classList.toggle("full", page === chat || page === sprite || page === audio || page === video);
   try {
     leave = (await page.render(view, rest)) || null;
   } catch (e) {

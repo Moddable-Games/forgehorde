@@ -29,9 +29,6 @@ DEFAULTS = {
     "colibri_ram_gb": 8,                  # memory budget handed to coli serve --ram
     "colibri_keep_alive_s": 300,          # stop the colibri server after this many idle seconds
     "colibri_python": None,               # interpreter for the coli launcher (default: system python3)
-    # Pixelorama's web build (MIT; static files from its gh-pages branch, bin/get-pixelorama),
-    # served at /studio/pixelorama/ for the Studio section's pixel editor.
-    "pixelorama_dir": "~/.local/share/forge/pixelorama/web",
     # Python interpreters tools can ask for by name (tool.json "runtime").
     "runtimes": {
         "forge": str(ROOT / ".venv" / "bin" / "python"),

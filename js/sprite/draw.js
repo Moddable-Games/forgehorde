@@ -38,11 +38,11 @@ export function line(img, x0, y0, x1, y1, c, size = 1) {
   }
 }
 
-export function rect(img, x0, y0, x1, y1, c, filled = false) {
+export function rect(img, x0, y0, x1, y1, c, filled = false, set = setPixel) {
   const [l, r] = [Math.min(x0, x1), Math.max(x0, x1)], [t, b] = [Math.min(y0, y1), Math.max(y0, y1)];
   for (let y = t; y <= b; y++) {
     for (let x = l; x <= r; x++) {
-      if (filled || y === t || y === b || x === l || x === r) setPixel(img, x, y, c);
+      if (filled || y === t || y === b || x === l || x === r) set(img, x, y, c);
     }
   }
 }

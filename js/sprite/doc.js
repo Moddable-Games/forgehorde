@@ -22,6 +22,7 @@ export function blank(width = 32, height = 32, name = "Untitled sprite") {
     palette: ["#000000", "#ffffff", "#ff8a3d", "#8ab8d8", "#72d394", "#f2c14e", "#ff7468", "#6b5b95"],
     layers: [layer],
     frames: [{ cels: { [layer.id]: canvas(width, height) } }],
+    tags: [],   // named frame ranges: {name, from, to} (frame indexes, both included)
   };
 }
 
@@ -44,9 +45,9 @@ export async function fromJson(d) {
       if (f.cels?.[l.id]) ctx(c).drawImage(await loadImage(f.cels[l.id]), 0, 0);
       cels[l.id] = c;
     }
-    frames.push({ cels });
+    frames.push(f.ms ? { cels, ms: f.ms } : { cels });
   }
-  return { ...d, frames, sheet: undefined };
+  return { tags: [], ...d, frames, sheet: undefined };
 }
 
 // A cel is saved only when it has a solid pixel, so empty cels cost nothing.
@@ -60,10 +61,11 @@ function used(c) {
 export function toJson(doc) {
   const frames = doc.frames.map((f) => ({
     cels: Object.fromEntries(doc.layers.filter((l) => used(f.cels[l.id])).map((l) => [l.id, f.cels[l.id].toDataURL("image/png")])),
+    ...(f.ms ? { ms: f.ms } : {}),
   }));
   return {
     id: doc.id || undefined, name: doc.name, width: doc.width, height: doc.height, fps: doc.fps,
-    palette: doc.palette, layers: doc.layers, frames, sheet: sheet(doc).toDataURL("image/png"),
+    palette: doc.palette, layers: doc.layers, frames, tags: doc.tags || [], sheet: sheet(doc).toDataURL("image/png"),
   };
 }
 
@@ -186,7 +188,7 @@ export async function fromPicture(src, name, { factor = null, key = true, maxSid
 }
 
 // The most used colours of a picture, for a starting palette.
-function topColours(data, count) {
+export function topColours(data, count) {
   const n = new Map();
   for (let i = 0; i < data.length; i += 4) {
     if (data[i + 3] < 128) continue;
@@ -196,4 +198,51 @@ function topColours(data, count) {
   const hex = (v) => (v * 8 + 4).toString(16).padStart(2, "0");
   return [...n.entries()].sort((a, b) => b[1] - a[1]).slice(0, count)
     .map(([k]) => `#${hex(k >> 10)}${hex((k >> 5) & 31)}${hex(k & 31)}`);
+}
+
+// How long a frame shows: its own time, else the sprite's frame rate.
+export const frameMs = (doc, f) => f.ms || Math.round(1000 / (doc.fps || 8));
+
+// A copy of the whole document (canvases copied), for undoing changes to its structure.
+export function snapshot(doc) {
+  return {
+    width: doc.width, height: doc.height, fps: doc.fps, palette: [...doc.palette],
+    layers: doc.layers.map((l) => ({ ...l })), tags: (doc.tags || []).map((t) => ({ ...t })),
+    frames: doc.frames.map((f) => ({ ...(f.ms ? { ms: f.ms } : {}),
+      cels: Object.fromEntries(Object.entries(f.cels).map(([k, c]) => [k, copyCanvas(c)])) })),
+  };
+}
+
+export function restore(doc, snap) {
+  Object.assign(doc, snapshot(snap));
+}
+
+function copyCanvas(c) {
+  const out = canvas(c.width, c.height);
+  ctx(out).drawImage(c, 0, 0);
+  return out;
+}
+
+// A sprite sheet cut into frames: `cols` x `rows` cells, read left to right, top to
+// bottom; cells with nothing in them are left out.
+export async function fromSheet(src, name, cols, rows) {
+  const img = await loadImage(src);
+  const w = Math.floor(img.naturalWidth / cols), h = Math.floor(img.naturalHeight / rows);
+  if (w < 1 || h < 1 || w > 512 || h > 512) throw new Error(`a frame would be ${w} x ${h} px: frames are 1 to 512 px a side`);
+  const doc = blank(w, h, name);
+  const lid = doc.layers[0].id;
+  doc.frames = [];
+  const all = ctx(canvas(img.naturalWidth, img.naturalHeight));
+  all.drawImage(img, 0, 0);
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const cell = all.getImageData(c * w, r * h, w, h);
+    if (!cell.data.some((v, i) => i % 4 === 3 && v)) continue;
+    const cv = canvas(w, h);
+    ctx(cv).putImageData(cell, 0, 0);
+    doc.frames.push({ cels: { [lid]: cv } });
+    if (doc.frames.length === 128) break;
+  }
+  if (!doc.frames.length) throw new Error("every cell of the sheet is empty");
+  doc.palette = topColours(all.getImageData(0, 0, img.naturalWidth, img.naturalHeight).data, 16);
+  return doc;
 }

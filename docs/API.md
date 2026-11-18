@@ -48,10 +48,11 @@ No key: 401. Missing scope: 403 with the scope named. Every call, allowed or not
 | `GET /api/uploads/{id}` | read-outputs | an uploaded image |
 | `POST /api/tools/{id}/run` | run-tools | `{inputs: {...}, collection?, label?}` -> the queued job; image and audio inputs take an upload id or `job:<job id>/<file>`; `collection` (a trial, a batch) and `label` (this run's place in it) group runs on the Gallery page |
 | `GET /api/sprites` | read-outputs | Sprite editor documents, newest first: `{id, name, width, height, fps, frames, layers, rev, by, updated}` |
-| `GET /api/sprites/{id}` | read-outputs | one sprite: `layers` (bottom to top: `{id, name, visible, opacity}`), `frames` (`{cels: {<layer id>: PNG data URL}}`, a missing cel is empty), `palette`, `rev`, `sheet` (frames flattened in one row) |
+| `GET /api/sprites/{id}` | read-outputs | one sprite: `layers` (bottom to top: `{id, name, visible, opacity}`), `frames` (`{cels: {<layer id>: PNG data URL}, ms?}`, a missing cel is empty; `ms` 10-10000 overrides fps), `tags` (`[{name, from, to}]` frame indexes), `palette`, `rev`, `sheet` (frames flattened in one row) |
 | `GET /api/sprites/{id}/sheet.png` | read-outputs | that sheet as a PNG |
 | `PUT /api/sprites` | run-tools | `{sprite, base_rev?}`: create (no `id`) or replace; a `base_rev` older than the stored rev is refused with 409, so edits from the page and from agents never overwrite each other unseen. Open editors follow saves made elsewhere within a few seconds |
 | `DELETE /api/sprites/{id}` | run-tools | delete a sprite |
+| `POST /api/sprites/{id}/render` | run-tools | body: the sprite's animation as a GIF (or one frame as a PNG), made by the editor; kept as a finished Gallery job (tool `sprite-editor`, collection Sprites) with the stored sheet PNG beside it. Returns `{job, files}` |
 | `GET /api/songs` | read-outputs | Audio editor songs, newest first: `{id, name, bpm, bars, tracks, rev, by, updated}` |
 | `GET /api/songs/{id}` | read-outputs | one song: `bpm`, `bars`, `loop` (`[start beat, end beat]` or null), `tracks` (top to bottom: `{id, name, kind: audio|notes, gain 0-2, pan -1..1, mute, solo}`; audio tracks have `clips` `{id, src: "job:<job>/<file>"|"upload:<id>", at (beat), offset, length (seconds of the sound)}`, notes tracks have `synth` `{wave, attack, release, cutoff}` and `notes` `{t, d (beats), p (MIDI pitch), v 0-1}`) |
 | `PUT /api/songs` | run-tools | `{song, base_rev?}`: create (no `id`) or replace; a `base_rev` older than the stored rev is refused with 409, as for sprites |

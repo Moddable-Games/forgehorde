@@ -41,7 +41,8 @@ def _split(files, patterns):
     return results, [f for f in files if f not in results]
 # The Studio editors' renders (server/forge/renders.py): the everyday copy is the item,
 # the original a part. Not tools, so named here.
-EDITOR_RESULTS = {"video-editor": ("Video editor", ["*.mp4"]), "audio-editor": ("Audio editor", ["*.mp3"])}
+EDITOR_RESULTS = {"video-editor": ("Video editor", ["*.mp4"]), "audio-editor": ("Audio editor", ["*.mp3"]),
+                  "sprite-editor": ("Sprite editor", ["*.gif", "*-frame.png"])}
 SDXL_STYLES = {"pixel-lora": "pixel-art LoRA", "pixel-party": "Pixel Party model"}
 
 

@@ -5,7 +5,8 @@ save the same sprite.
 One JSON file per sprite in data/sprites/<id>.json:
     {"id", "name", "width", "height", "fps", "palette": ["#rrggbb", ...],
      "layers": [{"id", "name", "visible", "opacity"}],          bottom to top
-     "frames": [{"cels": {"<layer id>": "data:image/png;base64,..."}}],
+     "frames": [{"cels": {"<layer id>": "data:image/png;base64,..."}, "ms": 120}],   ms optional (else 1000/fps)
+     "tags": [{"name", "from", "to"}],      named frame ranges, frame indexes (both included)
      "sheet": "data:image/png;base64,...",   all frames in one row, flattened (optional)
      "updated": unix seconds, "by": who saved last, "rev": save count}
 A cel missing from a frame is an empty (transparent) cel. Saving passes the rev
@@ -65,6 +66,12 @@ def _check(doc):
             if not cel.startswith(PNG):
                 raise ValueError("cels are PNG data URLs")
             base64.b64decode(cel[len(PNG):], validate=True)
+    for f in frames:
+        if "ms" in f and not 10 <= int(f["ms"]) <= 10000:
+            raise ValueError("a frame's ms is 10 to 10000")
+    for t in doc.get("tags") or []:
+        if not str(t.get("name", "")).strip() or not 0 <= int(t["from"]) <= int(t["to"]) < len(frames):
+            raise ValueError("a tag is {name, from, to} with frame indexes in order")
     for c in doc.get("palette") or []:
         if not re.fullmatch(r"#[0-9a-fA-F]{6}", c):
             raise ValueError("palette colours are #rrggbb")
@@ -78,7 +85,7 @@ def save(doc, who, base_rev=None):
     stored = get(sid) if doc.get("id") else None
     if stored and base_rev is not None and int(base_rev) != stored.get("rev", 0):
         raise Conflict(stored)
-    keep = ("name", "width", "height", "fps", "palette", "layers", "frames", "sheet")
+    keep = ("name", "width", "height", "fps", "palette", "layers", "frames", "tags", "sheet")
     out = {k: doc[k] for k in keep if k in doc} | {
         "id": sid, "name": (doc.get("name") or "Untitled sprite")[:80], "fps": int(doc.get("fps") or 8),
         "updated": round(time.time(), 3), "by": who, "rev": (stored or {}).get("rev", 0) + 1}
@@ -108,3 +115,25 @@ class Conflict(Exception):
     def __init__(self, stored):
         super().__init__("changed since you opened it")
         self.stored = stored
+
+
+def publish(sid, data, who):
+    """A sprite into the Gallery as a finished job (renders.keep): its animation as a GIF
+    (or its one frame as a PNG) from the editor, plus the stored sheet PNG."""
+    from . import renders
+    doc = get(sid)
+    if not doc:
+        raise ValueError("no such sprite")
+    stem = renders.stem(doc["name"], "sprite")
+    if data[:6] in (b"GIF87a", b"GIF89a"):
+        original = f"{stem}.gif"
+    elif data.startswith(b"\x89PNG"):
+        original = f"{stem}-frame.png"
+    else:
+        raise ValueError("a sprite render is a GIF or a PNG")
+    sheet = sheet_png(sid)
+    return renders.keep("sprite-editor", doc["name"], original, data, None, None,
+                        {"sprite": sid, "rev": doc.get("rev")},
+                        {"sprite": sid, "rev": doc.get("rev"), "width": doc["width"], "height": doc["height"],
+                         "frames": len(doc["frames"]), "tags": doc.get("tags") or []},
+                        who, "Sprites", extra={f"{stem}-sheet.png": sheet} if sheet else None)

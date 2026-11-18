@@ -47,6 +47,12 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 ## Changelog
 
 #### 2026-11-18
+- Sprite editor grown to replace Pixelorama, which is removed: selections (rectangle, lasso, magic wand; Shift adds, Alt takes away) with copy, cut, paste (also pictures pasted from other programs), moving and clearing, and drawing kept inside the selection
+- Sprite editor transforms: flip and turn the selection or layer; resize the canvas from an anchor, scale by nearest pixel, crop to the selection, trim empty edges, turn the whole sprite; every change to layers, frames and size can be undone
+- Sprite editor drawing: ellipse, filled shapes, round brush, mirror drawing left-right and up-down, checkerboard dither, a shade tool that lightens or darkens
+- Sprite editor animation: each frame can have its own time, named tags (walk, idle) to play or export on their own; palette files in and out (.gpl, .hex) and replacing a colour across frames
+- Sprite editor exports: animated GIF (own encoder, also at 4x), sheet PNG, frame PNG, sheet import cut by columns and rows; Save to Gallery keeps the GIF and sheet as a finished job in the Sprites collection
+- Agents can list, read and save sprites, songs and films over MCP (with the same revision check as the page) and import LMMS projects
 - Video editor in Studio, our own (OpenFilm and OpenCut as references): media from the Gallery, a preview where a click picks a clip and a drag moves it, an inspector, and a timeline of visual and audio tracks with snapping, trims, split and undo. Pictures, videos and titles move, scale and fade over each clip; a parallax scene comes in as one track per depth layer, each panning at its own depth, so the camera move stays editable
 - Films saved on the server like sprites and songs, so agents build and change the same film through the API; "Render to Gallery" records the film and keeps it as MP4 and WebM with the sources it was cut from, ready for other tools
 - Audio editor "Render to Gallery": the mix kept as MP3 (with the WAV) in a Songs collection, with download links; film renders show in the Gallery as one MP4 item with the WebM beside it, and the Gallery offers "Show everything" when its remembered filters hide items
@@ -77,7 +83,6 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 - Parallax tool: one picture into a moving depth scene, as a looping MP4 (camera drift, orbit, push or rise) and a web page that follows the pointer or a phone's tilt; what each layer hides is painted in, and depth edges are sharpened so outlines move as one piece
 - Every picture in the Gallery can be made into a parallax scene
 - Studio section with our own Sprite editor: layers, frames, onion skin and playback, saved on the server so the page and agents (REST) edit the same sprite; Gallery pictures open in it at their own pixel size
-- Pixelorama (MIT) beside it for comparison, running from local files fetched once by `bin/get-pixelorama`
 - Sprite sheet tool takes videos too (frames taken evenly from a clip), splits figures drawn touching on a board, and drops cast shadows on the key colour; tools accept MP4 and WebM inputs. Trial record: docs/trials/sprite-animation.md (Klein boards hold a character far better than single views; Wan animates a medic's walk but not a long-robed knight)
 - Sprite sheet tool: a character picture or a board of frames into a sprite sheet, GIFs and a manifest, at the art's own pixel size on one palette; with no model it animates a front view (idle, walk, hop, hurt) as the baseline for comparing animation tools. "Make a sprite sheet" on Gallery pictures
 - Overview brought up to date: Neon Knights lists all its tools, its research and its repo question set; new cards for "One studio for every asset" and ForgeHorde itself, so every roadmap section belongs to a project; steps marked todo or parked are counted instead of disappearing

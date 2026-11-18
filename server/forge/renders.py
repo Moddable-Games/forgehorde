@@ -17,7 +17,7 @@ import uuid
 from .config import VERSION
 from .jobs import JOBS, OUTPUTS
 
-EDITORS = {"video-editor": "Video editor", "audio-editor": "Audio editor"}
+EDITORS = {"video-editor": "Video editor", "audio-editor": "Audio editor", "sprite-editor": "Sprite editor"}
 
 
 def ffmpeg():
@@ -28,16 +28,20 @@ def stem(name, fallback):
     return re.sub(r"[^A-Za-z0-9-]+", "-", name or "").strip("-").lower()[:40] or fallback
 
 
-def keep(tool, label, original, data, copy_args, copy_ext, inputs, result_data, who, collection):
+def keep(tool, label, original, data, copy_args, copy_ext, inputs, result_data, who, collection, extra=None):
     """A done job holding `original` (file name) with `data` (bytes), plus an ffmpeg copy
-    `<stem>.<copy_ext>` made with `copy_args` when ffmpeg can. Returns {job, files}."""
+    `<stem>.<copy_ext>` made with `copy_args` when ffmpeg can (copy_args None: no copy),
+    plus `extra` files ({name: bytes}). Returns {job, files}."""
     now = time.time()
     job_id = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
     outdir = OUTPUTS / job_id
     outdir.mkdir(parents=True)
     (outdir / original).write_bytes(data)
     files = [original]
-    exe = ffmpeg()
+    for name, blob in (extra or {}).items():
+        (outdir / name).write_bytes(blob)
+        files.append(name)
+    exe = ffmpeg() if copy_args is not None else None
     if exe:
         copy = outdir / (original.rsplit(".", 1)[0] + "." + copy_ext)
         done = subprocess.run([exe, "-y", "-loglevel", "error", "-i", str(outdir / original), *copy_args, str(copy)],

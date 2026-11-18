@@ -289,6 +289,16 @@ def sprite_save(body: SpriteIn, c: Caller = Depends(scoped("run-tools"))):
         raise HTTPException(400, f"bad sprite: {e}")
 
 
+@api.post("/sprites/{sid}/render")
+async def sprite_render(sid: str, request: Request, c: Caller = Depends(scoped("run-tools"))):
+    """The sprite kept in the Gallery: its animation as a GIF (or its one frame as a PNG) in
+    the body, plus the stored sheet. Returns {job, files}."""
+    try:
+        return sprites.publish(sid, await request.body(), c.name)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
 @api.delete("/sprites/{sid}")
 def sprite_delete(sid: str, c: Caller = Depends(scoped("run-tools"))):
     try:

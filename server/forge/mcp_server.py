@@ -12,7 +12,7 @@ import time
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-from . import audit, backends, bench, conversations, events, jobs, tools, uploads
+from . import audit, backends, bench, conversations, events, films, jobs, lmms, songs, sprites, tools, uploads
 from .auth import current, identify
 from .config import VERSION
 
@@ -22,7 +22,10 @@ server = MCPServer(
     instructions=("ForgeHorde runs local AI models on Mark's machine. Use list_models then chat to talk to a local "
                   "LLM; list_tools then run_tool to start a tool job (voices, image cut-outs, and more as they are added; "
                   "upload_image first for a tool that takes an image), "
-                  "then get_job until it is done and read_output for its files. Heavy jobs run one at a time."),
+                  "then get_job until it is done and read_output for its files. Heavy jobs run one at a time. "
+                  "Studio's editors keep documents a person edits in the browser at the same time: sprites (pixel art), "
+                  "songs (Audio editor) and films (Video editor). list_documents, get_document, then save_document with "
+                  "the rev you read; the editor open in the browser follows the save. Schemas: docs/API.md."),
 )
 
 
@@ -183,3 +186,59 @@ def app():
         await inner(scope, receive, send)
 
     return guarded, inner
+
+
+# ---- Studio documents: the same sprites, songs and films the editors open ----------
+
+STORES = {"sprite": sprites, "song": songs, "film": films}
+
+
+def _store(kind):
+    if kind not in STORES:
+        raise ValueError("kind is sprite, song or film")
+    return STORES[kind]
+
+
+@server.tool()
+@_logged("list_documents", "read-outputs")
+async def list_documents(kind: str) -> list[dict]:
+    """Studio documents of one kind ("sprite", "song" or "film"), newest first, without their contents."""
+    return _store(kind).listing()
+
+
+@server.tool()
+@_logged("get_document", "read-outputs")
+async def get_document(kind: str, doc_id: str) -> dict:
+    """One sprite, song or film with everything in it (schemas in docs/API.md). Sprite cels are PNG data URLs."""
+    d = _store(kind).get(doc_id)
+    if not d:
+        raise ValueError(f"no such {kind}")
+    return d
+
+
+@server.tool()
+@_logged("save_document", "run-tools")
+async def save_document(kind: str, document_json: str, base_rev: int = -1) -> dict:
+    """Create (no "id") or replace a sprite, song or film. base_rev is the rev you read (from get_document); a
+    save based on an older rev than stored is refused, so a person's edits in the open editor are never
+    overwritten unseen: read again and redo the change. -1 overwrites. Returns the saved document's id and rev."""
+    store = _store(kind)
+    try:
+        out = store.save(json.loads(document_json), current.get().name, None if base_rev < 0 else base_rev)
+    except store.Conflict as e:
+        raise ValueError(f"changed since you read it: now rev {e.stored.get('rev')} by {e.stored.get('by')}") from e
+    return {"id": out["id"], "rev": out["rev"], "name": out["name"]}
+
+
+@server.tool()
+@_logged("import_lmms", "run-tools")
+async def import_lmms(path: str, name: str = "") -> dict:
+    """An LMMS project on this machine (.mmp or .mmpz, under ~/Documents/lmms or /Applications/MAMP/htdocs) as
+    a new Audio editor song; soundfont and sample instruments become samplers. Returns {id, rev, warnings}."""
+    from pathlib import Path
+    p = Path(path).expanduser().resolve()
+    if p.suffix not in (".mmp", ".mmpz") or not any(p.is_relative_to(a.resolve()) for a in lmms.ALLOWED if a.exists()):
+        raise ValueError("an .mmp or .mmpz file under ~/Documents/lmms or /Applications/MAMP/htdocs")
+    song, warnings = lmms.convert(p.read_bytes(), name or p.stem)
+    out = songs.save(song, current.get().name)
+    return {"id": out["id"], "rev": out["rev"], "warnings": warnings}
