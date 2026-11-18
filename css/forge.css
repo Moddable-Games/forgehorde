@@ -534,7 +534,7 @@ details.reasoning { margin-top: 4px; }
 .gallery-bar .gallery-layout { flex: 0 0 auto; }
 .gallery-layout .checks { flex-wrap: nowrap; }
 .gallery-bar select { width: 100%; }
-.gallery-count { margin-left: auto; align-self: center; }
+.gallery-count { margin-left: auto; align-self: center; display: flex; align-items: center; gap: 8px; }
 .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--gap); }
 .gallery-tile { margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .gallery-tile figcaption { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-s); min-width: 0; }

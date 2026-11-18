@@ -360,6 +360,16 @@ async def song_import_lmms(request: Request, name: str = "", c: Caller = Depends
     return saved | {"warnings": warnings}
 
 
+@api.post("/songs/{sid}/render")
+async def song_render(sid: str, request: Request, c: Caller = Depends(scoped("run-tools"))):
+    """A mix of the song made in the Audio editor (WAV bytes as the body) into the Gallery:
+    returns {job, files} (an MP3 and the WAV)."""
+    try:
+        return songs.publish(sid, await request.body(), c.name)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
 @api.delete("/songs/{sid}")
 def song_delete(sid: str, c: Caller = Depends(scoped("run-tools"))):
     try:

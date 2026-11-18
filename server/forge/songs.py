@@ -147,3 +147,29 @@ def notes_for(src):
         return None
     return {"job": best["id"], "notes": [{k: n[k] for k in ("start", "end", "pitch", "velocity")}
                                          for n in json.loads(path.read_text())]}
+
+
+def sources(doc):
+    """Every sound a song uses: clips and sampler samples, in order."""
+    seen = []
+    for t in doc.get("tracks") or []:
+        sm = t.get("sampler") or {}
+        for src in [*(c.get("src") for c in t.get("clips") or []), sm.get("src"), *(sm.get("keys") or {}).values()]:
+            if src and src not in seen:
+                seen.append(src)
+    return seen
+
+
+def publish(sid, data, who):
+    """A song's mix (WAV bytes rendered in the editor) into the Gallery as a finished job
+    (renders.keep): the WAV plus an MP3 copy (192 kbps)."""
+    from . import renders
+    doc = get(sid)
+    if not doc:
+        raise ValueError("no such song")
+    if not (data[:4] == b"RIFF" and data[8:12] == b"WAVE"):
+        raise ValueError("a mix is a WAV file")
+    name = renders.stem(doc["name"], "song")
+    return renders.keep("audio-editor", doc["name"], f"{name}.wav", data, ["-b:a", "192k"], "mp3",
+                        {"song": sid, "rev": doc.get("rev")},
+                        {"song": sid, "rev": doc.get("rev"), "sources": sources(doc)}, who, "Songs")

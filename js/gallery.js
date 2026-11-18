@@ -38,6 +38,8 @@ export async function render(view, [arg, jobId]) {
   if (linked) zoom(linked, dialog);
 }
 
+const filtered = () => !!(state.q || state.collection || state.model || state.tool || state.kind);
+
 function filter(items) {
   const words = state.q.toLowerCase().split(/\s+/).filter(Boolean);
   return items.filter((i) => (state.checks || !i.checker || (state.tool && state.tool === i.tool_name))
@@ -89,7 +91,10 @@ function controls(items, shown, draw) {
       title: "Reports and repaired copies from check tools such as the art check" },
       el("input", { type: "checkbox", checked: state.checks, onchange: (e) => { state.checks = e.target.checked; draw(); } }),
       "Show check outputs"))),
-    el("p.muted.small.gallery-count", {}, `${total} ${total === 1 ? "item" : "items"}`),
+    el("p.muted.small.gallery-count", {}, `${total} ${total === 1 ? "item" : "items"}`,
+      filtered() ? el("button.small", { type: "button", title: "Clear the collection, model, tool, kind and search filters",
+        onclick: () => { Object.assign(state, { q: "", collection: ALL, model: ALL, tool: ALL, kind: ALL }); draw(); } },
+      `Show everything (${items.filter((i) => state.checks || !i.checker).length})`) : null),
   ];
 }
 

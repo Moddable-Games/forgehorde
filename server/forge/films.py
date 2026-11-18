@@ -152,47 +152,18 @@ def sources(doc):
 
 
 def publish(fid, data, who):
-    """A render of a film (WebM bytes from the editor) into the Gallery as a finished job
-    of its own: film.webm, plus film.mp4 (H.264, through ffmpeg when it is installed) so
-    tools that take an MP4 can use it. The provenance names the film, its revision and
-    every source it was cut from, so the chain back to each tool run stays readable."""
-    import shutil
-    import subprocess
-    from .config import VERSION
-    from .jobs import JOBS, OUTPUTS
+    """A recording of a film (WebM bytes from the editor) into the Gallery as a finished
+    job (renders.keep): the WebM, plus an H.264 MP4 copy so tools that take an MP4 can
+    use it. The provenance names the film, its revision and every source it was cut from."""
+    from . import renders
     doc = get(fid)
     if not doc:
         raise ValueError("no such film")
     if data[:4] != b"\x1a\x45\xdf\xa3":
         raise ValueError("a render is a WebM file")
-    now = time.time()
-    job_id = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
-    outdir = OUTPUTS / job_id
-    outdir.mkdir(parents=True)
-    stem = re.sub(r"[^A-Za-z0-9-]+", "-", doc["name"]).strip("-").lower()[:40] or "film"
-    files = [f"{stem}.webm"]
-    (outdir / files[0]).write_bytes(data)
-    ffmpeg = shutil.which("ffmpeg") or next((p for p in ("/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg")
-                                             if __import__("os").path.exists(p)), None)
-    if ffmpeg:
-        mp4 = outdir / f"{stem}.mp4"
-        done = subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", str(outdir / files[0]),
-                               "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-r", str(doc.get("fps", 30)),
-                               "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(mp4)],
-                              capture_output=True, timeout=600)
-        if done.returncode == 0:
-            files.insert(0, mp4.name)
-    inputs = {"film": fid, "rev": doc.get("rev")}
-    job = {"id": job_id, "kind": "tool", "lane": "light",
-           "params": {"tool": "video-editor", "inputs": inputs, "collection": "Films", "label": doc["name"]},
-           "who": who, "status": "done", "queued": now, "started": now, "finished": time.time(),
-           "result": {"files": files, "data": {"film": fid, "rev": doc.get("rev"), "sources": sources(doc)}},
-           "error": None, "log": [f"rendered in the Video editor from film {fid} rev {doc.get('rev')}"]}
-    (JOBS / f"{job_id}.json").write_text(json.dumps(job, indent=1))
-    base = {"made_by": f"ForgeHorde {VERSION}", "job": job_id, "who": who,
-            "made_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "tool": "video-editor", "tool_name": "Video editor",
-            "inputs": inputs, "result": job["result"]["data"], "collection": "Films", "label": doc["name"],
-            "licence": "Cut from the sources listed in result.sources; each carries its own provenance."}
-    for name in files:
-        (outdir / f"{name}.provenance.json").write_text(json.dumps(base | {"file": name}, indent=1))
-    return {"job": job_id, "files": files}
+    name = renders.stem(doc["name"], "film")
+    return renders.keep("video-editor", doc["name"], f"{name}.webm", data,
+                        ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-r", str(doc.get("fps", 30)),
+                         "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"], "mp4",
+                        {"film": fid, "rev": doc.get("rev")},
+                        {"film": fid, "rev": doc.get("rev"), "sources": sources(doc)}, who, "Films")

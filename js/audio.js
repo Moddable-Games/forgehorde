@@ -195,7 +195,8 @@ function layout() {
       el("button.small", { type: "button", onclick: () => u.file.click(), title: "Open an LMMS project (.mmp, .mmpz) as a new song, or add a sound file (WAV, MP3, FLAC, Ogg)" }, "Import file"), u.file,
       el("button.small", { type: "button", onclick: openPicker }, "Add sound"),
       el("button.small", { type: "button", onclick: () => change(() => { s.track = D.addNotesTrack(s.doc, "Notes").id; }) }, "Add notes track"),
-      el("button.small", { type: "button", onclick: exportMix }, "Export mix WAV"),
+      el("button.small", { type: "button", onclick: renderToGallery, title: "Mix the song and keep it in the Gallery as MP3 and WAV, with download links" }, "Render to Gallery"),
+      el("button.small", { type: "button", onclick: exportMix, title: "Mix the song and download it as a WAV now" }, "Download WAV"),
       el("button.small.primary", { type: "button", onclick: () => save() }, "Save"), u.status),
     el("div.audio-main", {},
       el("div.audio-heads-col", {}, el("div.audio-ruler-gap"), u.heads),
@@ -738,6 +739,29 @@ async function exportMix() {
   } catch (e) {
     note(e.message, true);
   }
+}
+
+// The mix kept in the Gallery (collection Songs): the server adds an MP3 beside the WAV.
+async function renderToGallery() {
+  if ((s.dirty || !s.doc.id) && !(await saveFirst())) return;
+  note("Rendering the mix...");
+  try {
+    const blob = await engine.render(s.doc);
+    note("Saving to the Gallery...");
+    const r = await fetch(`/api/songs/${s.doc.id}/render`, { method: "POST", credentials: "same-origin", body: blob });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `render not saved (${r.status})`);
+    const done = await r.json();
+    const fileLink = (f) => el("a", { href: `/api/outputs/${done.job}/${f}`, download: f }, `Download ${f.split(".").pop().toUpperCase()}`);
+    note(`In the Gallery (collection Songs), ${fmt(D.sec(D.endBeat(s.doc), s.doc.bpm))}.`, false,
+      ...done.files.map(fileLink), el("a", { href: `#gallery/Songs/${done.job}` }, "Open in Gallery"));
+  } catch (e) {
+    note(e.message, true);
+  }
+}
+
+async function saveFirst() {
+  await save();
+  return !s.dirty && !!s.doc.id;
 }
 
 // The Gallery's "Open in Audio editor": a new song holding that sound.

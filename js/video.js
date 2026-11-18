@@ -880,7 +880,8 @@ async function renderToGallery() {
     const done = await r.json();
     note(`In the Gallery (collection Films): ${done.files.join(" and ")}.`, false,
       el("a", { href: `/api/outputs/${done.job}/${done.files[0]}`, target: "_blank", rel: "noopener" }, "Watch"),
-      el("a", { href: "#gallery" }, "Gallery"));
+      ...done.files.map((f) => el("a", { href: `/api/outputs/${done.job}/${f}`, download: f }, `Download ${f.split(".").pop().toUpperCase()}`)),
+      el("a", { href: `#gallery/Films/${done.job}` }, "Open in Gallery"));
   } catch (e) {
     note(e.message, true);
   } finally {

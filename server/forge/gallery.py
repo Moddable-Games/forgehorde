@@ -39,6 +39,9 @@ def _split(files, patterns):
     if not results:
         return files, []
     return results, [f for f in files if f not in results]
+# The Studio editors' renders (server/forge/renders.py): the everyday copy is the item,
+# the original a part. Not tools, so named here.
+EDITOR_RESULTS = {"video-editor": ("Video editor", ["*.mp4"]), "audio-editor": ("Audio editor", ["*.mp3"])}
 SDXL_STYLES = {"pixel-lora": "pixel-art LoRA", "pixel-party": "Pixel Party model"}
 
 
@@ -78,6 +81,9 @@ def listing():
         per_file = {i["file"]: i for i in data.get("images", []) if isinstance(i, dict) and "file" in i}
         tool = names.get(job["params"]["tool"])
         took = round(job["finished"] - job["started"], 1) if job.get("finished") and job.get("started") else None
+        editor = EDITOR_RESULTS.get(job["params"]["tool"])
+        if editor and not tool:
+            tool = {"id": job["params"]["tool"], "name": editor[0], "results": editor[1]}
         shown, extra = _split(result.get("files", []), (tool or {}).get("results"))
         parts = [{"file": f, "kind": PART_KINDS.get(Path(f).suffix.lower(), "file"), "url": f"/api/outputs/{job['id']}/{f}",
                   "thumb": f"/api/thumbs/{job['id']}/{f}" if KINDS.get(Path(f).suffix.lower()) == "image" else None}
