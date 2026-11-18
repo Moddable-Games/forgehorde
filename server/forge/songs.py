@@ -1,0 +1,141 @@
+"""Songs: the Audio editor's documents (Studio section), shared by the page and agents
+through the REST API, like sprites: a person and an agent open, change and save the
+same song, and a save based on an older revision is refused (409).
+
+One JSON file per song in data/songs/<id>.json:
+    {"id", "name", "bpm", "bars", "loop": [start beat, end beat] or null,
+     "tracks": [track, ...],                    top to bottom
+     "updated": unix seconds, "by": who saved last, "rev": save count}
+A track:
+    {"id", "name", "kind": "audio" | "notes", "gain": 0..2, "pan": -1..1, "mute", "solo",
+     "clips": [{"id", "src", "at", "offset", "length"}],          audio tracks
+     "synth": {"wave", "attack", "release", "cutoff"},             notes tracks
+     "notes": [{"t", "d", "p", "v"}]}                             notes tracks
+Audio clip: src is "job:<job id>/<file>" (a tool's output) or "upload:<id>"; at is the
+beat it starts on; offset and length are seconds into the sound and of it.
+Note: t and d in beats, p a MIDI pitch (60 = C4), v 0..1.
+"""
+import json
+import re
+import time
+import uuid
+
+from .config import DATA
+
+STORE = DATA / "songs"
+STORE.mkdir(parents=True, exist_ok=True)
+ID = re.compile(r"^[a-z0-9-]{4,40}$")
+SRC = re.compile(r"^(job:[0-9]{8}-[0-9]{6}-[0-9a-f]{6}/(?!.*\.\.)[A-Za-z0-9._/-]+|upload:[0-9a-f]{32}\.(wav|mp3|flac|ogg))$")
+WAVES = ("sine", "triangle", "square", "sawtooth")
+MAX_TRACKS = 32
+MAX_NOTES = 20000
+
+
+def _path(sid):
+    if not ID.match(sid or ""):
+        raise ValueError("bad song id")
+    return STORE / f"{sid}.json"
+
+
+def listing():
+    """Every song, newest first, without its tracks."""
+    out = []
+    for p in STORE.glob("*.json"):
+        d = json.loads(p.read_text())
+        out.append({k: d.get(k) for k in ("id", "name", "bpm", "bars", "updated", "by", "rev")}
+                   | {"tracks": len(d.get("tracks", []))})
+    return sorted(out, key=lambda d: -(d["updated"] or 0))
+
+
+def get(sid):
+    p = _path(sid)
+    return json.loads(p.read_text()) if p.exists() else None
+
+
+def _num(v, lo, hi, what):
+    v = float(v)
+    if not lo <= v <= hi:
+        raise ValueError(f"{what} is {lo} to {hi}")
+    return v
+
+
+def _check(doc):
+    _num(doc.get("bpm", 120), 20, 300, "bpm")
+    _num(doc.get("bars", 16), 1, 1024, "bars")
+    tracks = doc.get("tracks") or []
+    if len(tracks) > MAX_TRACKS:
+        raise ValueError(f"at most {MAX_TRACKS} tracks")
+    notes = 0
+    for t in tracks:
+        if t.get("kind") not in ("audio", "notes"):
+            raise ValueError("a track's kind is audio or notes")
+        _num(t.get("gain", 1), 0, 2, "gain")
+        _num(t.get("pan", 0), -1, 1, "pan")
+        for c in t.get("clips") or []:
+            if not SRC.match(str(c.get("src", ""))):
+                raise ValueError(f"a clip's src is job:<job>/<file> or upload:<id>, not {c.get('src')!r}")
+            _num(c.get("at", 0), 0, 1e5, "a clip's start beat")
+            _num(c.get("offset", 0), 0, 1e5, "a clip's offset")
+            _num(c.get("length", 1), 0.01, 1e5, "a clip's length")
+        if t.get("synth") and t["synth"].get("wave", "sawtooth") not in WAVES:
+            raise ValueError(f"a synth wave is one of {', '.join(WAVES)}")
+        for n in t.get("notes") or []:
+            _num(n["t"], 0, 1e5, "a note's beat")
+            _num(n["d"], 1 / 64, 1e4, "a note's length")
+            _num(n["p"], 0, 127, "a note's pitch")
+            _num(n.get("v", 0.8), 0, 1, "a note's velocity")
+        notes += len(t.get("notes") or [])
+    if notes > MAX_NOTES:
+        raise ValueError(f"at most {MAX_NOTES} notes")
+
+
+def save(doc, who, base_rev=None):
+    """Create (no id) or replace a song. base_rev: the rev the change was made on; an
+    older one than stored raises Conflict with the stored song."""
+    _check(doc)
+    sid = doc.get("id") or uuid.uuid4().hex[:12]
+    stored = get(sid) if doc.get("id") else None
+    if stored and base_rev is not None and int(base_rev) != stored.get("rev", 0):
+        raise Conflict(stored)
+    out = {k: doc[k] for k in ("bpm", "bars", "loop", "tracks") if k in doc} | {
+        "id": sid, "name": (doc.get("name") or "Untitled song")[:80],
+        "updated": round(time.time(), 3), "by": who, "rev": (stored or {}).get("rev", 0) + 1}
+    tmp = _path(sid).with_suffix(".tmp")
+    tmp.write_text(json.dumps(out))
+    tmp.replace(_path(sid))
+    return out
+
+
+def delete(sid):
+    p = _path(sid)
+    if p.exists():
+        p.unlink()
+        return True
+    return False
+
+
+class Conflict(Exception):
+    def __init__(self, stored):
+        super().__init__("changed since you opened it")
+        self.stored = stored
+
+
+def notes_for(src):
+    """The notes found in a sound by the audio notes tool (its newest finished run on
+    exactly this sound), as {"job", "notes": [{"start", "end", "pitch", "velocity"}]} in
+    seconds, or None when the sound has not been turned into notes yet."""
+    from .jobs import JOBS, output_path
+    if not SRC.match(src or ""):
+        raise ValueError("bad sound reference")
+    best = None
+    for p in JOBS.glob("*.json"):
+        job = json.loads(p.read_text())
+        params = job.get("params") or {}
+        if params.get("tool") == "audio-notes" and job.get("status") == "done" and (params.get("inputs") or {}).get("audio") == src:
+            if not best or (job.get("finished") or 0) > (best.get("finished") or 0):
+                best = job
+    path = best and output_path(best["id"], "notes.json")
+    if not path:
+        return None
+    return {"job": best["id"], "notes": [{k: n[k] for k in ("start", "end", "pitch", "velocity")}
+                                         for n in json.loads(path.read_text())]}

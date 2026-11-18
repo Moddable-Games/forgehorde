@@ -647,3 +647,59 @@ button.sprite-swatch.on { outline: 2px solid var(--accent); outline-offset: 1px;
   .sprite-tools { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line); }
   .sprite-side { border-left: 0; border-top: 1px solid var(--line); }
 }
+
+/* ---- Audio editor (#audio): bar / track headers + arrangement / piano roll ---- */
+.audio { flex: 1; min-height: 0; display: grid; grid-template-rows: auto auto minmax(220px, 1fr); }
+.audio-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 16px;
+  border-bottom: 1px solid var(--line); background: var(--panel); }
+.audio-bar select { max-width: 240px; }
+.audio-name { width: 190px; }
+.audio-field { display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--muted); }
+.audio-bar .audio-field input { width: 64px; }
+.audio-check { display: flex; align-items: center; gap: 5px; font-size: var(--fs-s); }
+.audio-time { min-width: 92px; font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--cool);
+  font-variant-numeric: tabular-nums; }
+.audio-status { flex: 1 1 220px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  font-size: var(--fs-xs); color: var(--muted); }
+.audio-status.bad { color: var(--warn); }
+.audio-main { min-height: 160px; max-height: 55vh; overflow-y: auto; display: grid; grid-template-columns: 220px minmax(0, 1fr);
+  align-items: start; border-bottom: 1px solid var(--line-strong); }
+.audio-heads-col { position: sticky; left: 0; border-right: 1px solid var(--line); background: var(--panel); }
+.audio-ruler-gap { height: 24px; border-bottom: 1px solid var(--line); }
+.audio-head { box-sizing: border-box; height: 80px; display: grid; align-content: center; gap: 3px; padding: 3px 8px;
+  border-bottom: 1px solid var(--line); cursor: pointer; }
+.audio-head.on { background: var(--accent-soft); }
+.audio-head-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.audio-head-row input[type="range"] { flex: 1; min-width: 0; height: 14px; }
+.audio-head-row button.small { padding: 1px 6px; font-size: var(--fs-xs); }
+.audio-swatch { flex: none; width: 8px; height: 16px; border-radius: 2px; background: var(--series-1); }
+.audio-head[data-colour="1"] .audio-swatch { background: var(--series-2); }
+.audio-head[data-colour="2"] .audio-swatch { background: var(--series-3); }
+.audio-head[data-colour="3"] .audio-swatch { background: var(--series-4); }
+.audio-head[data-colour="4"] .audio-swatch { background: var(--series-5); }
+.audio-head[data-colour="5"] .audio-swatch { background: var(--series-6); }
+.audio-track-name { flex: 1; min-width: 0; padding: 1px 4px; font-size: var(--fs-s); }
+button.audio-toggle[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.audio-kind { flex: 1; font-size: var(--fs-xs); color: var(--muted); }
+.audio-arrange-box { min-width: 0; line-height: 0; }
+.audio-arrange, .audio-piano { display: block; touch-action: none; }
+.audio-roll { min-height: 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); }
+.audio-side { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 10px 12px;
+  border-right: 1px solid var(--line); background: var(--panel); }
+.audio-side h3 { margin: 0; font-size: var(--fs-s); font-weight: 650; }
+.audio-side .audio-field { justify-content: space-between; }
+.audio-side .audio-field input, .audio-side .audio-field select { width: 120px; }
+.audio-hint { margin: 0; font-size: var(--fs-xs); color: var(--muted); text-wrap: pretty; }
+.audio-roll-box { min-width: 0; min-height: 0; overflow: hidden; }
+.audio-picker { width: min(560px, calc(100vw - 32px)); max-height: 70vh; padding: 14px 16px; border: 1px solid var(--line-strong);
+  border-radius: var(--radius); background: var(--panel); color: var(--text); }
+.audio-picker::backdrop { background: rgba(0, 0, 0, 0.5); }
+.audio-picker-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.audio-picker-head h3 { margin: 0; font-size: var(--fs-m); }
+.audio-picker input[type="search"] { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+.audio-picks { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+button.audio-pick { width: 100%; display: grid; gap: 2px; padding: 6px 10px; text-align: left; }
+button.audio-pick span { font-size: var(--fs-xs); color: var(--muted); }
+@media (max-width: 900px) {
+  .audio-main, .audio-roll { grid-template-columns: 150px minmax(0, 1fr); }
+}

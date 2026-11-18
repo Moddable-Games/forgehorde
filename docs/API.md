@@ -52,6 +52,11 @@ No key: 401. Missing scope: 403 with the scope named. Every call, allowed or not
 | `GET /api/sprites/{id}/sheet.png` | read-outputs | that sheet as a PNG |
 | `PUT /api/sprites` | run-tools | `{sprite, base_rev?}`: create (no `id`) or replace; a `base_rev` older than the stored rev is refused with 409, so edits from the page and from agents never overwrite each other unseen. Open editors follow saves made elsewhere within a few seconds |
 | `DELETE /api/sprites/{id}` | run-tools | delete a sprite |
+| `GET /api/songs` | read-outputs | Audio editor songs, newest first: `{id, name, bpm, bars, tracks, rev, by, updated}` |
+| `GET /api/songs/{id}` | read-outputs | one song: `bpm`, `bars`, `loop` (`[start beat, end beat]` or null), `tracks` (top to bottom: `{id, name, kind: audio|notes, gain 0-2, pan -1..1, mute, solo}`; audio tracks have `clips` `{id, src: "job:<job>/<file>"|"upload:<id>", at (beat), offset, length (seconds of the sound)}`, notes tracks have `synth` `{wave, attack, release, cutoff}` and `notes` `{t, d (beats), p (MIDI pitch), v 0-1}`) |
+| `PUT /api/songs` | run-tools | `{song, base_rev?}`: create (no `id`) or replace; a `base_rev` older than the stored rev is refused with 409, as for sprites |
+| `DELETE /api/songs/{id}` | run-tools | delete a song |
+| `GET /api/song-notes?src=job:<job>/<file>` | read-outputs | the notes the audio notes tool found in that sound (its newest run on it): `{job, notes: [{start, end, pitch, velocity}]}` in seconds; 404 when it has not been run |
 | `GET /api/jobs` | read-outputs | latest jobs |
 | `GET /api/jobs/{id}` | read-outputs | status (`queued`, `running`, `done`, `failed`, `cancelled`), log, result, `memory` (peaks while it ran) |
 | `GET /api/outputs/{job}/{file}` | read-outputs | a job's file |

@@ -46,6 +46,11 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 
 ## Changelog
 
+#### 2026-11-18
+- Audio editor in Studio, our own small DAW beside the Sprite editor: audio tracks with waveforms (Gallery sounds, moved and trimmed on a bar grid), notes tracks with a piano roll and a simple synth, mute, solo, volume and pan, loop, undo, a WAV mix; songs saved on the server so the page and agents edit the same song
+- Audio editor finds the notes in an audio track's sound (the audio notes tool runs if it has not yet) and lays them under it as a notes track; Gallery sounds open in it
+- Video models: Wan 2.1 FLF2V 14B (start and end picture) tried and removed: about 3 hours for 33 frames, and neither a city loop nor a walking figure came out usable. LingBot-Video removed (never used)
+
 #### 2026-11-17
 - Parallax tool, "ground at the bottom" cut for rooftop, ledge and street scenes: ground, middle and sky split by a flat skyline, so far towers stay whole
 - Parallax tool can have FLUX.2 Klein paint what the foreground hides (sharp city under a moving rooftop instead of a soft smear); such runs wait for the heavy lane
@@ -56,7 +61,6 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 - Weather: fog lies thickest where the ground starts instead of behind the foreground; snow, ash, leaves, petals and sand easier to see; mixes of presets in videos and on the web page
 - Parallax ledge cut keeps the clouds round a big moon with the sky, so they no longer slide across its face
 - City lights on the parallax middle layer, from the picture's own pixels: most neon signs breathe, a few stutter, buzz or die out for a moment, some windows switch off, every rhythm looping with the video (Parallax weather, City life: Lights)
-- Video models: Wan 2.1 FLF2V 14B (start and end picture) tried and removed: about 3 hours for 33 frames, and neither a city loop nor a walking figure came out usable. LingBot-Video removed (never used)
 
 #### 2026-11-16
 - WFC district layouts tool: new layouts learnt from a District 42 char-grid map, each checked for walkability (ground joined up, pockets cut off, map edges reached) and ranked

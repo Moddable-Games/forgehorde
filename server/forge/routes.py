@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import audit, backends, bench, gallery, conversations, corpus, evals, events, history, jobs, keys, memory, overview, retrieve, reviews, search, sprites, tools, uploads
+from . import audit, backends, bench, gallery, conversations, corpus, evals, events, history, jobs, keys, memory, overview, retrieve, reviews, search, songs, sprites, tools, uploads
 from .auth import Caller, caller, scoped
 from .config import CATALOG, DATA, VERSION
 
@@ -293,6 +293,63 @@ def sprite_save(body: SpriteIn, c: Caller = Depends(scoped("run-tools"))):
 def sprite_delete(sid: str, c: Caller = Depends(scoped("run-tools"))):
     try:
         return {"deleted": sprites.delete(sid)}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+# ---- songs (Studio: the Audio editor) ---------------------------------------
+
+@api.get("/songs")
+def song_list(c: Caller = Depends(scoped("read-outputs"))):
+    """Every song, newest first, without its tracks."""
+    return songs.listing()
+
+
+@api.get("/songs/{sid}")
+def song_get(sid: str, c: Caller = Depends(scoped("read-outputs"))):
+    """One song with its tracks, clips and notes; see server/forge/songs.py."""
+    try:
+        d = songs.get(sid)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if not d:
+        raise HTTPException(404, "no such song")
+    return d
+
+
+@api.get("/song-notes")
+def song_notes(src: str, c: Caller = Depends(scoped("read-outputs"))):
+    """The notes the audio notes tool found in one sound (src as in a clip), or 404."""
+    try:
+        d = songs.notes_for(src)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if not d:
+        raise HTTPException(404, "this sound has not been turned into notes")
+    return d
+
+
+class SongIn(BaseModel):
+    song: dict
+    base_rev: int | None = None   # the rev your change started from; omit to overwrite
+
+
+@api.put("/songs")
+def song_save(body: SongIn, c: Caller = Depends(scoped("run-tools"))):
+    """Create (no id) or replace a song. A base_rev older than the stored one is refused
+    with 409, as for sprites."""
+    try:
+        return songs.save(body.song, c.name, body.base_rev)
+    except songs.Conflict as e:
+        raise HTTPException(409, {"message": str(e), "rev": e.stored.get("rev"), "by": e.stored.get("by")})
+    except (ValueError, KeyError, TypeError) as e:
+        raise HTTPException(400, f"bad song: {e}")
+
+
+@api.delete("/songs/{sid}")
+def song_delete(sid: str, c: Caller = Depends(scoped("run-tools"))):
+    try:
+        return {"deleted": songs.delete(sid)}
     except ValueError as e:
         raise HTTPException(400, str(e))
 

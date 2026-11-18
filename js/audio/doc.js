@@ -1,0 +1,91 @@
+// The Audio editor's song: what server/forge/songs.py stores, plus helpers for beats,
+// seconds and sound references. Times on the grid are beats (4 to a bar); clip offsets
+// and lengths are seconds of the sound, so a clip keeps its sound when the tempo moves.
+
+export const BEATS_PER_BAR = 4;
+export const SYNTH = { wave: "sawtooth", attack: 0.01, release: 0.25, cutoff: 3200 };
+
+export function uid() {
+  return Math.random().toString(36).slice(2, 10);
+}
+
+export function blank() {
+  return { id: null, name: "Untitled song", bpm: 120, bars: 16, loop: null, tracks: [], rev: 0 };
+}
+
+export function fromJson(d) {
+  return {
+    ...blank(), ...d,
+    tracks: (d.tracks || []).map((t) => ({
+      gain: 1, pan: 0, mute: false, solo: false, clips: [], notes: [], ...t,
+      synth: t.kind === "notes" ? { ...SYNTH, ...(t.synth || {}) } : undefined,
+    })),
+  };
+}
+
+export function toJson(doc) {
+  const { id, name, bpm, bars, loop, tracks } = doc;
+  return { id, name, bpm, bars, loop, tracks: JSON.parse(JSON.stringify(tracks)) };
+}
+
+// "job:<job>/<file>" -> /api/outputs/<job>/<file>; "upload:<id>" -> /api/uploads/<id>
+export function url(src) {
+  if (src.startsWith("job:")) return "/api/outputs/" + src.slice(4).split("/").map(encodeURIComponent).join("/");
+  if (src.startsWith("upload:")) return "/api/uploads/" + encodeURIComponent(src.slice(7));
+  throw new Error(`not a sound: ${src}`);
+}
+
+export function srcOf(item) {
+  return `job:${item.job}/${item.file}`;
+}
+
+export const sec = (beats, bpm) => (beats * 60) / bpm;
+export const beats = (seconds, bpm) => (seconds * bpm) / 60;
+
+// The last beat anything plays on (at least the song's bars).
+export function endBeat(doc) {
+  let end = doc.bars * BEATS_PER_BAR;
+  for (const t of doc.tracks) {
+    for (const c of t.clips || []) end = Math.max(end, c.at + beats(c.length, doc.bpm));
+    for (const n of t.notes || []) end = Math.max(end, n.t + n.d);
+  }
+  return end;
+}
+
+// Which tracks sound: with any track soloed, only soloed ones; never muted ones.
+export function audible(doc) {
+  const solo = doc.tracks.some((t) => t.solo);
+  return doc.tracks.filter((t) => !t.mute && (!solo || t.solo));
+}
+
+export function addAudioTrack(doc, name, src, seconds, at = 0) {
+  const t = { id: uid(), name, kind: "audio", gain: 1, pan: 0, mute: false, solo: false,
+    clips: [{ id: uid(), src, at, offset: 0, length: seconds }] };
+  doc.tracks.push(t);
+  return t;
+}
+
+export function addNotesTrack(doc, name, notes = [], index = doc.tracks.length) {
+  const t = { id: uid(), name, kind: "notes", gain: 0.6, pan: 0, mute: false, solo: false,
+    synth: { ...SYNTH }, notes };
+  doc.tracks.splice(index, 0, t);
+  return t;
+}
+
+// The audio notes tool's notes (seconds into the sound) on the grid, for a clip that
+// plays that sound from `clip.offset` starting at beat `clip.at`.
+export function notesFromSound(found, clip, bpm) {
+  const out = [];
+  for (const n of found) {
+    if (n.end <= clip.offset || n.start >= clip.offset + clip.length) continue;
+    const t = clip.at + beats(Math.max(0, n.start - clip.offset), bpm);
+    const d = beats(Math.min(n.end, clip.offset + clip.length) - Math.max(n.start, clip.offset), bpm);
+    out.push({ t: round(t), d: Math.max(1 / 16, round(d)), p: n.pitch, v: Math.round(n.velocity * 100) / 100 });
+  }
+  return out;
+}
+
+const round = (x) => Math.round(x * 1000) / 1000;
+
+export const NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+export const pitchName = (p) => NAMES[p % 12] + (Math.floor(p / 12) - 1);

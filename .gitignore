@@ -17,3 +17,8 @@ __pycache__/
 # weather trial renders (about 280 MB; the originals are in data/outputs)
 docs/trials/weather/*/
 docs/trials/walk/*.webm
+docs/trials/walk/*.webp
+docs/trials/walk/*.png
+docs/trials/walk/*.jpg
+docs/trials/music/*.wav
+docs/trials/music/*.mmp
