@@ -51,6 +51,10 @@ No key: 401. Missing scope: 403 with the scope named. Every call, allowed or not
 | `GET /api/sprites/{id}` | read-outputs | one sprite: `layers` (bottom to top: `{id, name, visible, opacity}`), `frames` (`{cels: {<layer id>: PNG data URL}, ms?}`, a missing cel is empty; `ms` 10-10000 overrides fps), `tags` (`[{name, from, to}]` frame indexes), `palette`, `rev`, `sheet` (frames flattened in one row) |
 | `GET /api/sprites/{id}/sheet.png` | read-outputs | that sheet as a PNG |
 | `PUT /api/sprites` | run-tools | `{sprite, base_rev?}`: create (no `id`) or replace; a `base_rev` older than the stored rev is refused with 409, so edits from the page and from agents never overwrite each other unseen. Open editors follow saves made elsewhere within a few seconds |
+| `GET /api/jobs/{id}/files.zip` | read-outputs | every file of a run (results, parts, provenance sidecars) in one zip |
+| `GET /api/places` | admin | folders the Gallery can save into: `[{name, root}]` (settings `save_places`; default Web projects, Desktop, Downloads, Documents) |
+| `GET /api/places/{place}/folders?path=` | admin | `{place, path, folders, files}`: the folders inside one (hidden and build folders left out) |
+| `POST /api/places/save` | admin | `{job, files, place, path, new_folder?, replace?}`: copy a run's files into that folder (and a new folder there), each with `<file>.provenance.json` beside it; same names get `-2`, `-3` unless `replace`. Returns `{folder, files}` |
 | `DELETE /api/sprites/{id}` | run-tools | delete a sprite |
 | `POST /api/sprites/{id}/render` | run-tools | body: the sprite's animation as a GIF (or one frame as a PNG), made by the editor; kept as a finished Gallery job (tool `sprite-editor`, collection Sprites) with the stored sheet PNG beside it. Returns `{job, files}` |
 | `GET /api/songs` | read-outputs | Audio editor songs, newest first: `{id, name, bpm, bars, tracks, rev, by, updated}` |

@@ -557,6 +557,17 @@ dialog.gallery-zoom::backdrop { background: rgba(0, 0, 0, 0.7); }
 .gallery-zoom-media img, .gallery-zoom-media video { max-width: 100%; max-height: calc(100vh - 60px); object-fit: contain; display: block; }
 .gallery-zoom-media audio { width: 100%; }
 .gallery-zoom-about { padding: 18px; overflow-y: auto; }
+.gallery-keep { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.gallery-keep h3 { margin: 0; font-size: var(--fs-s); font-weight: 650; }
+.gallery-save { display: grid; gap: 8px; }
+.gallery-save-field { display: grid; gap: 4px; font-size: var(--fs-xs); color: var(--muted); }
+.gallery-save-where { margin: 0; font-size: var(--fs-xs); color: var(--muted); overflow-wrap: anywhere; }
+.gallery-save-dirs { list-style: none; margin: 0; padding: 4px; max-height: 220px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--field); }
+.gallery-save-dirs button { width: 100%; justify-content: flex-start; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gallery-save-dirs .muted { padding: 6px; font-size: var(--fs-xs); color: var(--muted); }
+.gallery-save-status { margin: 0; font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.gallery-save-status ul { margin: 4px 0 0; padding-left: 16px; }
+
 .gallery-facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: var(--fs-s); }
 .gallery-facts dt { color: var(--muted); }
 .gallery-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }

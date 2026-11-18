@@ -169,7 +169,7 @@ function zoom(i, dialog) {
         el("dt", {}, "Job"), el("dd", {}, el("code", {}, i.job)),
         parts(i.parts)),
       el("div.row", {},
-        el("button.primary", { type: "button", onclick: () => rerun(i.tool, i.inputs) }, "Run again"),
+        /-editor$/.test(i.tool) ? null : el("button.primary", { type: "button", onclick: () => rerun(i.tool, i.inputs) }, "Run again"),   // editor renders have no tool to rerun
         i.kind === "image" ? el("button", { type: "button", onclick: asReference }, "Use as reference") : null,
         // a picture becomes a moving depth scene (video and web page)
         i.kind === "image" ? el("button", { type: "button", onclick: () => rerun("parallax", { image: `job:${i.job}/${i.file}` }) }, "Make a parallax scene") : null,
@@ -182,8 +182,103 @@ function zoom(i, dialog) {
         i.kind === "audio" ? el("button", { type: "button", onclick: () => rerun("stem-split", { audio: `job:${i.job}/${i.file}` }) }, "Split into stems") : null,
         i.kind === "audio" ? el("button", { type: "button", onclick: () => rerun("audio-notes", { audio: `job:${i.job}/${i.file}` }) }, "Turn into notes") : null,
         i.parts?.some((p) => p.kind === "page") ? link(i.parts.find((p) => p.kind === "page").url, "Open the web page") : null,
-        link(i.url, "Open the file")))));
+        link(i.url, "Open the file")),
+      keepIt(i))));
   dialog.showModal();
+}
+
+// ---- getting a file out: download it, or save it into a folder on this machine ----
+
+const PLACE_KEY = "forge-save-place";
+const baseName = (f) => f.split("/").pop();
+
+function keepIt(i) {
+  const panel = el("div.gallery-save", { hidden: true });
+  const n = i.parts?.length || 0;
+  return el("section.gallery-keep.stack", {},
+    el("h3", {}, "Keep it"),
+    el("div.row", {},
+      el("a.button", { href: i.url, download: baseName(i.file) }, "Download"),
+      n ? el("a.button", { href: `/api/jobs/${i.job}/files.zip`, download: `${i.job}.zip`,
+        title: "This file, its parts and their provenance in one zip" }, `Download with parts (${n})`) : null,
+      el("button", { type: "button", "aria-expanded": "false", onclick: (e) => {
+        panel.hidden = !panel.hidden;
+        e.currentTarget.setAttribute("aria-expanded", String(!panel.hidden));
+        if (!panel.hidden && !panel.childElementCount) savePanel(i, panel);
+      } }, "Save to a folder")),
+    panel);
+}
+
+// Pick a place (Web projects, Desktop ...) and a folder inside it by clicking through;
+// the file (and its parts, if asked) is copied there with provenance beside each one.
+async function savePanel(i, panel) {
+  let remembered = {};
+  try { remembered = JSON.parse(localStorage.getItem(PLACE_KEY) || "{}"); } catch { /* private window */ }
+  let list;
+  try { list = await get("/api/places"); } catch (e) { panel.replaceChildren(el("p.bad", {}, e.message)); return; }
+  if (!list.length) { panel.replaceChildren(el("p", {}, "No save places are set up (settings: save_places).")); return; }
+  const st = { place: list.some((p) => p.name === remembered.place) ? remembered.place : list[0].name, path: remembered.path || "" };
+  const place = el("select", { "aria-label": "Place", onchange: () => { st.place = place.value; st.path = ""; browse(); } },
+    list.map((p) => el("option", { value: p.name, title: p.root }, p.name)));
+  place.value = st.place;
+  const where = el("p.gallery-save-where");
+  const dirs = el("ul.gallery-save-dirs", { "aria-label": "Folders" });
+  const filter = el("input", { type: "search", placeholder: "Filter folders", "aria-label": "Filter folders", oninput: () => drawDirs() });
+  const fresh = el("input", { placeholder: "New folder (optional)", "aria-label": "New folder", maxlength: 120 });
+  const withParts = i.parts?.length ? el("input", { type: "checkbox" }) : null;
+  const replace = el("input", { type: "checkbox" });
+  const status = el("p.gallery-save-status", { role: "status" });
+  let found = { folders: [] };
+
+  function drawDirs() {
+    const q = filter.value.trim().toLowerCase();
+    const shown = found.folders.filter((d) => !q || d.toLowerCase().includes(q));
+    dirs.replaceChildren(
+      st.path ? el("li", {}, el("button.small.ghost", { type: "button", onclick: () => { st.path = st.path.split("/").slice(0, -1).join("/"); browse(); } }, "Up one folder")) : null,
+      ...shown.slice(0, 200).map((d) => el("li", {}, el("button.small.ghost", { type: "button", onclick: () => { st.path = st.path ? `${st.path}/${d}` : d; browse(); } }, d))),
+      shown.length ? null : el("li.muted", {}, found.folders.length ? "No folder matches." : "No folders inside."));
+  }
+
+  async function browse() {
+    filter.value = "";
+    try {
+      found = await get(`/api/places/${encodeURIComponent(st.place)}/folders?path=${encodeURIComponent(st.path)}`);
+      st.path = found.path;
+    } catch (e) {
+      st.path = "";
+      found = { folders: [], files: 0 };
+      status.textContent = e.message;
+    }
+    const root = list.find((p) => p.name === st.place).root;
+    where.replaceChildren("Into ", el("code", {}, st.path ? `${root}/${st.path}` : root), ` (${found.files ?? 0} files there)`);
+    drawDirs();
+  }
+
+  async function save() {
+    const files = [i.file, ...(withParts?.checked ? i.parts.map((p) => p.file) : [])];
+    status.textContent = "Saving...";
+    try {
+      const r = await fetch("/api/places/save", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ job: i.job, files, place: st.place, path: st.path, new_folder: fresh.value.trim(), replace: replace.checked }) });
+      const done = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(done.detail || `not saved (${r.status})`);
+      try { localStorage.setItem(PLACE_KEY, JSON.stringify({ place: st.place, path: st.path })); } catch { /* ignore */ }
+      status.replaceChildren(`Saved ${done.files.length} file${done.files.length > 1 ? "s" : ""}, each with its provenance:`,
+        el("ul", {}, done.files.map((f) => el("li", {}, el("code", {}, f)))));
+      if (fresh.value.trim()) { fresh.value = ""; browse(); }
+    } catch (e) {
+      status.textContent = e.message;
+    }
+  }
+
+  panel.replaceChildren(
+    el("label.gallery-save-field", {}, "Place", place),
+    where, filter, dirs, fresh,
+    withParts ? el("label.sprite-check", {}, withParts, `With its parts (${i.parts.length})`) : null,
+    el("label.sprite-check", { title: "Otherwise a file with the same name is kept and the new one is numbered" }, replace, "Replace files with the same name"),
+    el("button.primary", { type: "button", onclick: save }, "Save here"),
+    status);
+  browse();
 }
 
 // The run's other files (depth layers, maps, a web page): small, in the details only.

@@ -1,6 +1,7 @@
 """The REST API (/api/...). Documented in docs/API.md and live at /api/docs."""
 import asyncio
 import json
+import os
 import re
 import shutil
 import time
@@ -9,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import audit, backends, bench, gallery, conversations, corpus, evals, films, events, history, jobs, keys, lmms, memory, overview, retrieve, reviews, search, songs, sprites, tools, uploads
+from . import audit, backends, bench, gallery, conversations, corpus, evals, films, events, history, jobs, keys, lmms, memory, overview, places, retrieve, reviews, search, songs, sprites, tools, uploads
 from .auth import Caller, caller, scoped
 from .config import CATALOG, DATA, VERSION
 
@@ -475,6 +476,60 @@ def output_file(job_id: str, name: str, c: Caller = Depends(scoped("read-outputs
     if not path:
         raise HTTPException(404, "no such file")
     return FileResponse(path)
+
+
+@api.get("/jobs/{job_id}/files.zip")
+def job_zip(job_id: str, c: Caller = Depends(scoped("read-outputs"))):
+    """Every file of a run (results, parts, provenance) in one zip, folders kept."""
+    import tempfile
+    import zipfile
+    from starlette.background import BackgroundTask
+    job = jobs.get(job_id) if re.fullmatch(r"[0-9a-z-]+", job_id) else None
+    folder = jobs.OUTPUTS / job_id
+    if not job or not folder.is_dir():
+        raise HTTPException(404, "no such job")
+    tmp = tempfile.NamedTemporaryFile(suffix=".zip", delete=False)
+    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(folder.rglob("*")):
+            if f.is_file() and not any(p.startswith(".") for p in f.relative_to(folder).parts):
+                z.write(f, f.relative_to(folder).as_posix())
+    tmp.close()
+    return FileResponse(tmp.name, media_type="application/zip", filename=f"{job_id}.zip",
+                        background=BackgroundTask(os.unlink, tmp.name))
+
+
+@api.get("/places")
+def places_list(c: Caller = Depends(scoped("admin"))):
+    """Folders the Gallery can save into: [{name, root}]."""
+    return [{"name": n, "root": str(p)} for n, p in places.places().items()]
+
+
+@api.get("/places/{place}/folders")
+def places_folders(place: str, path: str = "", c: Caller = Depends(scoped("admin"))):
+    """The folders inside place/path, to pick where a file goes."""
+    try:
+        return places.folders(place, path)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+class SaveTo(BaseModel):
+    job: str
+    files: list[str]
+    place: str
+    path: str = ""
+    new_folder: str = ""
+    replace: bool = False
+
+
+@api.post("/places/save")
+def places_save(body: SaveTo, c: Caller = Depends(scoped("admin"))):
+    """A run's files copied into place/path (and a new folder there), each with its
+    provenance beside it. Same names get -2, -3 ... unless replace. Returns {folder, files}."""
+    try:
+        return places.save(body.job, body.files, body.place, body.path, body.new_folder, body.replace, c.name)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
 
 @api.post("/jobs/{job_id}/cancel")

@@ -47,6 +47,7 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 ## Changelog
 
 #### 2026-11-18
+- Gallery details can keep a file: Download it, download the whole run with its parts and provenance as a zip, or save it into a folder on this machine (Web projects, Desktop, Downloads, Documents; pick the folder by clicking through, or make a new one), with its provenance beside it and existing files never overwritten unless asked
 - Sprite editor grown to replace Pixelorama, which is removed: selections (rectangle, lasso, magic wand; Shift adds, Alt takes away) with copy, cut, paste (also pictures pasted from other programs), moving and clearing, and drawing kept inside the selection
 - Sprite editor transforms: flip and turn the selection or layer; resize the canvas from an anchor, scale by nearest pixel, crop to the selection, trim empty edges, turn the whole sprite; every change to layers, frames and size can be undone
 - Sprite editor drawing: ellipse, filled shapes, round brush, mirror drawing left-right and up-down, checkerboard dither, a shade tool that lightens or darkens
