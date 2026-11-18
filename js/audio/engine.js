@@ -36,7 +36,7 @@ export class Engine {
 
   async loadAll(doc, onEach) {
     this.loaded = this.loaded || new Map();
-    const srcs = new Set(doc.tracks.flatMap((t) => (t.clips || []).map((c) => c.src)));
+    const srcs = new Set(doc.tracks.flatMap((t) => [...(t.clips || []).map((c) => c.src), ...D.samplerSrcs(t)]));
     await Promise.all([...srcs].map((src) => this.load(src).then((s) => { this.loaded.set(src, s); onEach?.(); })
       .catch((e) => onEach?.(e))));
   }
@@ -130,11 +130,51 @@ function schedule(ctx, out, doc, loaded, from, to, when) {
       for (const n of t.notes) {
         if (n.t < from || n.t >= to) continue;
         const d = Math.min(n.d, to - n.t);
-        nodes.push(...voice(ctx, gain, t.synth, n.p, n.v ?? 0.8, when + D.sec(n.t - from, doc.bpm), D.sec(d, doc.bpm)));
+        const at = when + D.sec(n.t - from, doc.bpm), dur = D.sec(d, doc.bpm);
+        const smp = t.sampler && !t.sampler.off && sampled(loaded, t.sampler, n.p);
+        nodes.push(...(smp ? sampleVoice(ctx, gain, t, smp, n.v ?? 0.8, at, dur)
+          : voice(ctx, gain, t.synth, n.p, n.v ?? 0.8, at, dur)));
       }
     }
   }
   return nodes;
+}
+
+// The sample a sampler plays for a pitch: that key's own sample, else the nearest key's
+// (or the single sample) pitched by the distance; null while it is still loading.
+function sampled(loaded, sm, pitch) {
+  let src = null, base = sm.base ?? 69;
+  const keys = Object.keys(sm.keys || {}).map(Number);
+  if (keys.length) {
+    base = keys.reduce((a, b) => (Math.abs(b - pitch) < Math.abs(a - pitch) ? b : a));
+    src = sm.keys[base];
+  } else src = sm.src;
+  const s = src && loaded?.get(src);
+  return s ? { buffer: s.buffer, rate: 2 ** ((pitch - base) / 12) } : null;
+}
+
+// A sampled note: the sample from its start, held for the note (or to its end, one-shot,
+// as drum hits ring on), then released.
+function sampleVoice(ctx, out, t, smp, vel, at, dur) {
+  const sm = t.sampler, release = t.synth?.release ?? 0.2;
+  const src = ctx.createBufferSource();
+  src.buffer = smp.buffer;
+  src.playbackRate.value = smp.rate;
+  src.loop = !!sm.loop;
+  const env = ctx.createGain();
+  const peak = vel * (sm.amp ?? 1);
+  const natural = smp.buffer.duration / smp.rate;
+  const stop = sm.oneshot ? at + natural : at + Math.max(0.01, dur) + release;
+  env.gain.setValueAtTime(peak, at);
+  if (!sm.oneshot) {
+    env.gain.setValueAtTime(peak, at + Math.max(0.01, dur));
+    env.gain.linearRampToValueAtTime(0, stop);
+  }
+  src.connect(env).connect(out);
+  src.start(at);
+  src.stop(stop + 0.02);
+  src.endsAt = stop;
+  return [src, env];
 }
 
 // A synth note: oscillator, low-pass filter, attack and release.

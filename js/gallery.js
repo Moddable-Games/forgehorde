@@ -4,6 +4,7 @@
 // inputs, or used as the reference image for a new picture.
 import { openPicture } from "./sprite.js";
 import { openSound } from "./audio.js";
+import { openMedia } from "./video.js";
 import { el, get, link, pageHead } from "./api.js";
 
 const ALL = "";
@@ -171,6 +172,7 @@ function zoom(i, dialog) {
         i.kind === "image" ? el("button", { type: "button", onclick: () => openPicture(i.url, i.label || i.file.replace(/\.[^.]+$/, "")) }, "Open in Sprite editor") : null,
         i.kind === "video" ? el("button", { type: "button", onclick: () => rerun("sprite-sheet", { video: `job:${i.job}/${i.file}`, mode: "video" }) }, "Make a sprite sheet") : null,
         // a sound feeds the audio tools: its parts, or its notes
+        el("button", { type: "button", onclick: () => openMedia(`job:${i.job}/${i.file}`, i.kind, i.label || i.file.replace(/\.[^.]+$/, "")) }, "Open in Video editor"),
         i.kind === "audio" ? el("button", { type: "button", onclick: () => openSound(`job:${i.job}/${i.file}`, i.label || i.file.replace(/\.[^.]+$/, "")) }, "Open in Audio editor") : null,
         i.kind === "audio" ? el("button", { type: "button", onclick: () => rerun("stem-split", { audio: `job:${i.job}/${i.file}` }) }, "Split into stems") : null,
         i.kind === "audio" ? el("button", { type: "button", onclick: () => rerun("audio-notes", { audio: `job:${i.job}/${i.file}` }) }, "Turn into notes") : null,

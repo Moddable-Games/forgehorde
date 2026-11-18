@@ -21,15 +21,16 @@ import * as gallery from "./gallery.js";
 import * as studio from "./studio.js";
 import * as sprite from "./sprite.js";
 import * as audio from "./audio.js";
+import * as video from "./video.js";
 
-const PAGES = { overview, chat, compare, bench, tools, gallery, studio, sprite, audio, jobs, research, corpus, evals, roadmap, keys, logs, docs, search };
+const PAGES = { overview, chat, compare, bench, tools, gallery, studio, sprite, audio, video, jobs, research, corpus, evals, roadmap, keys, logs, docs, search };
 
 // section -> its pages, in tab order, with each page's tab label
 const SECTIONS = {
   chat: [["chat", "Chat"], ["compare", "Compare"]],
   tools: [["tools", "Tools"]],     // second row: tool types (toolTypes below)
   gallery: [["gallery", "Gallery"]],
-  studio: [["sprite", "Sprite editor"], ["audio", "Audio editor"], ["studio", "Pixelorama"]],   // editors for tool outputs (roadmap 7)
+  studio: [["sprite", "Sprite editor"], ["audio", "Audio editor"], ["video", "Video editor"], ["studio", "Pixelorama"]],   // editors for tool outputs (roadmap 7)
   jobs: [["jobs", "Jobs"]],        // second row: filters (jobs.FILTERS)
   tests: [["evals", "Evals"], ["bench", "Workbench"]],
   notes: [["overview", "Overview"], ["roadmap", "Roadmap"], ["research", "Research"], ["corpus", "Corpus"]],
@@ -78,7 +79,7 @@ async function route() {
   if (leave) leave();
   leave = null;
   view.replaceChildren();
-  view.classList.toggle("full", page === chat || page === studio || page === sprite || page === audio);
+  view.classList.toggle("full", page === chat || page === studio || page === sprite || page === audio || page === video);
   try {
     leave = (await page.render(view, rest)) || null;
   } catch (e) {

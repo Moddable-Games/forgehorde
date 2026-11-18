@@ -1,0 +1,274 @@
+// The Video editor's picture and sound: draws a film at any second onto a canvas
+// (pictures, videos and text, back track first, each clip moved, scaled and faded by
+// its movement), plays it with its sounds through Web Audio, and records it in real
+// time to a WebM (the canvas's stream plus the mix).
+import * as D from "./doc.js";
+
+export class Engine {
+  constructor() {
+    this.images = new Map();   // src -> HTMLImageElement (decoded)
+    this.videos = new Map();   // clip id -> HTMLVideoElement (each clip its own, so two cuts of one video play apart)
+    this.sounds = new Map();   // src -> Promise<{buffer, peaks}>
+    this.loaded = new Map();   // src -> {buffer, peaks}
+    this.ctx = null;
+    this.play = null;          // {t0, from, nodes, out} while playing
+    this.onChange = null;      // called when media arrives (redraw)
+  }
+
+  audio() {
+    if (!this.ctx) this.ctx = new AudioContext();
+    return this.ctx;
+  }
+
+  // ---- media ---------------------------------------------------------------------
+  image(src) {
+    let img = this.images.get(src);
+    if (!img) {
+      img = new Image();
+      img.decoding = "async";
+      img.onload = () => this.onChange?.();
+      img.onerror = () => { img.failed = true; this.onChange?.(); };
+      img.src = D.url(src);
+      this.images.set(src, img);
+    }
+    return img.complete && img.naturalWidth ? img : null;
+  }
+
+  video(clip) {
+    let v = this.videos.get(clip.id);
+    if (!v || v.dataset.src !== clip.src) {
+      v = document.createElement("video");
+      v.muted = true;            // a video's own sound is not used; sounds go on audio tracks
+      v.playsInline = true;
+      v.preload = "auto";
+      v.crossOrigin = "use-credentials";
+      v.dataset.src = clip.src;
+      v.src = D.url(clip.src);
+      v.addEventListener("loadeddata", () => this.onChange?.());
+      v.addEventListener("seeked", () => { if (!this.play) this.onChange?.(); });
+      this.videos.set(clip.id, v);
+    }
+    return v;
+  }
+
+  sound(src) {
+    if (!this.sounds.has(src)) {
+      const ctx = this.audio();
+      this.sounds.set(src, fetch(D.url(src), { credentials: "same-origin" })
+        .then((r) => { if (!r.ok) throw new Error(`could not fetch ${src} (${r.status})`); return r.arrayBuffer(); })
+        .then((b) => ctx.decodeAudioData(b))
+        .then((buffer) => { const s = { buffer, peaks: peaks(buffer) }; this.loaded.set(src, s); this.onChange?.(); return s; })
+        .catch((e) => { this.sounds.delete(src); throw e; }));
+    }
+    return this.sounds.get(src);
+  }
+
+  loadAll(doc, onError) {
+    for (const t of doc.tracks) for (const c of t.clips) {
+      if (c.type === "image") this.image(c.src);
+      else if (c.type === "video") this.video(c);
+      else if (c.type === "audio") this.sound(c.src).catch((e) => onError?.(e));
+    }
+  }
+
+  // Seconds into a video clip's file at film time t.
+  static videoTime(c, v, t) {
+    let at = c.offset + (t - c.at) * (c.rate || 1);
+    const dur = v.duration;
+    if (c.loop && dur > 0 && isFinite(dur)) at = c.offset + ((at - c.offset) % Math.max(0.05, dur - c.offset));
+    return Math.max(0, isFinite(dur) && dur > 0 ? Math.min(at, dur - 0.01) : at);
+  }
+
+  // ---- drawing ---------------------------------------------------------------------
+  // The frame at second t. `boxes` (optional array) gets each drawn clip's corners in
+  // frame pixels, front clip last, so the preview can pick and drag what is under the pointer.
+  draw(g, doc, t, boxes) {
+    const W = doc.width, H = doc.height;
+    g.save();
+    g.fillStyle = doc.background || "#000";
+    g.fillRect(0, 0, W, H);
+    const visual = doc.tracks.filter((tr) => tr.kind === "visual" && !tr.hidden);
+    for (let i = visual.length - 1; i >= 0; i--) {
+      for (const c of visual[i].clips) if (D.covers(c, t)) this.drawClip(g, doc, c, t, boxes);
+    }
+    g.restore();
+  }
+
+  drawClip(g, doc, c, t, boxes) {
+    const W = doc.width, H = doc.height, m = D.stateAt(c, t);
+    if (m.opacity <= 0.001) return;
+    let w, h, paint;
+    if (c.type === "image" || c.type === "video") {
+      const media = c.type === "image" ? this.image(c.src) : this.video(c);
+      if (!media) return;
+      const iw = media.naturalWidth || media.videoWidth, ih = media.naturalHeight || media.videoHeight;
+      if (!iw || !ih) return;
+      if (c.type === "video" && !this.play) {
+        const want = Engine.videoTime(c, media, t);
+        if (Math.abs(media.currentTime - want) > 0.02 && !media.seeking) media.currentTime = want;
+      }
+      const fit = c.fit === "contain" ? Math.min(W / iw, H / ih) : c.fit === "none" ? 1 : Math.max(W / iw, H / ih);
+      w = iw * fit; h = ih * fit;
+      paint = () => g.drawImage(media, -w / 2, -h / 2, w, h);
+    } else if (c.type === "text") {
+      g.font = `${c.weight} ${c.size}px ${c.font}`;
+      if ("letterSpacing" in g) g.letterSpacing = `${c.spacing || 0}px`;
+      const lines = String(c.text).split("\n");
+      const lh = c.size * 1.12;
+      w = Math.max(1, ...lines.map((l) => g.measureText(l).width));
+      h = lh * lines.length;
+      paint = () => {
+        g.fillStyle = c.colour;
+        g.textBaseline = "middle";
+        g.textAlign = c.align;
+        if (c.shadow) { g.shadowColor = "rgba(0,0,0,0.55)"; g.shadowBlur = c.size * 0.25; g.shadowOffsetY = c.size * 0.04; }
+        const x = c.align === "left" ? -w / 2 : c.align === "right" ? w / 2 : 0;
+        lines.forEach((l, i) => g.fillText(l, x, -h / 2 + lh * (i + 0.5)));
+      };
+    } else return;
+    g.save();
+    g.globalAlpha = Math.min(1, m.opacity);
+    g.translate(W / 2 + m.x, H / 2 + m.y);
+    g.rotate((m.rotate * Math.PI) / 180);
+    g.scale(m.scale, m.scale);
+    paint();
+    g.restore();
+    if (boxes) {
+      const half = [w / 2 * m.scale, h / 2 * m.scale];
+      boxes.push({ clip: c, x: W / 2 + m.x - half[0], y: H / 2 + m.y - half[1], w: half[0] * 2, h: half[1] * 2 });
+    }
+  }
+
+  // ---- playback ----------------------------------------------------------------------
+  // Plays from second `from`; `out` is where sound goes (the speakers, or a recorder too).
+  start(doc, from, extraOut = null) {
+    this.stop();
+    const ctx = this.audio();
+    ctx.resume();
+    const t0 = ctx.currentTime + 0.08;
+    const nodes = schedule(ctx, [ctx.destination, extraOut].filter(Boolean), doc, this.loaded, from, t0);
+    this.play = { t0, from, nodes, doc };
+    for (const tr of doc.tracks) {
+      if (tr.kind !== "visual") continue;
+      for (const c of tr.clips) if (c.type === "video") {
+        const v = this.video(c);
+        v.playbackRate = c.rate || 1;
+      }
+    }
+    return this.play;
+  }
+
+  stop() {
+    const p = this.play;
+    if (!p) return;
+    for (const n of p.nodes) { try { n.stop?.(); n.disconnect(); } catch { /* done */ } }
+    for (const v of this.videos.values()) v.pause();
+    this.play = null;
+  }
+
+  // Film second now, while playing; keeps playing videos in step with the clock.
+  now() {
+    const p = this.play;
+    if (!p) return null;
+    const t = p.from + Math.max(0, this.ctx.currentTime - p.t0);
+    for (const tr of p.doc.tracks) {
+      if (tr.kind !== "visual" || tr.hidden) continue;
+      for (const c of tr.clips) {
+        if (c.type !== "video") continue;
+        const v = this.video(c);
+        if (D.covers(c, t)) {
+          const want = Engine.videoTime(c, v, t);
+          if (Math.abs(v.currentTime - want) > 0.15) v.currentTime = want;
+          if (v.paused) v.play().catch(() => {});
+        } else if (!v.paused) v.pause();
+      }
+    }
+    return t;
+  }
+
+  // Real-time recording of the whole film to a WebM Blob; onTick(second) while it runs.
+  async record(doc, canvas, onTick) {
+    const ctx = this.audio();
+    await ctx.resume();
+    const out = ctx.createMediaStreamDestination();
+    const stream = new MediaStream([...canvas.captureStream(doc.fps).getVideoTracks(), ...out.stream.getAudioTracks()]);
+    const type = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((x) => MediaRecorder.isTypeSupported(x));
+    const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 12_000_000 });
+    const chunks = [];
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    const done = new Promise((ok) => { rec.onstop = ok; });
+    const g = canvas.getContext("2d");
+    // first frames ready before the clock starts
+    for (const tr of doc.tracks) for (const c of tr.clips) if (c.type === "video" && D.covers(c, 0)) {
+      const v = this.video(c); v.currentTime = Engine.videoTime(c, v, 0);
+    }
+    await new Promise((ok) => setTimeout(ok, 300));
+    rec.start(250);
+    this.start(doc, 0, out);
+    await new Promise((ok) => {
+      const tick = () => {
+        const t = this.now();
+        if (t === null || t >= doc.length) { ok(); return; }
+        this.draw(g, doc, t);
+        onTick?.(t);
+        requestAnimationFrame(tick);
+      };
+      tick();
+    });
+    this.stop();
+    rec.stop();
+    await done;
+    return new Blob(chunks, { type: "video/webm" });
+  }
+}
+
+// Every audible sound clip from second `from`, starting at context time `when`.
+function schedule(ctx, outs, doc, loaded, from, when) {
+  const nodes = [];
+  for (const tr of doc.tracks) {
+    if (tr.kind !== "audio" || tr.mute) continue;
+    for (const c of tr.clips) {
+      const s = loaded.get(c.src);
+      const end = c.at + c.length;
+      if (!s || end <= from) continue;
+      const a = Math.max(c.at, from);
+      const src = ctx.createBufferSource();
+      src.buffer = s.buffer;
+      const gain = ctx.createGain();
+      const start = when + (a - from), stop = when + (end - from);
+      const level = c.gain ?? 1;
+      gain.gain.setValueAtTime(level, start);
+      if (c.fade_in > 0) {
+        const into = a - c.at;
+        gain.gain.setValueAtTime(level * Math.min(1, into / c.fade_in), start);
+        if (into < c.fade_in) gain.gain.linearRampToValueAtTime(level, start + (c.fade_in - into));
+      }
+      if (c.fade_out > 0) {
+        const fadeAt = Math.max(start, stop - c.fade_out);
+        gain.gain.setValueAtTime(level, fadeAt);
+        gain.gain.linearRampToValueAtTime(0, stop);
+      }
+      src.connect(gain);
+      for (const o of outs) gain.connect(o);
+      src.start(start, c.offset + (a - c.at), end - a);
+      nodes.push(src, gain);
+    }
+  }
+  return nodes;
+}
+
+function peaks(buffer, perSecond = 50) {
+  const step = Math.max(1, Math.floor(buffer.sampleRate / perSecond));
+  const n = Math.ceil(buffer.length / step);
+  const out = new Float32Array(n);
+  for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
+    const d = buffer.getChannelData(ch);
+    for (let i = 0; i < n; i++) {
+      let m = 0;
+      for (let j = i * step, e = Math.min(d.length, j + step); j < e; j += 4) m = Math.max(m, Math.abs(d[j]));
+      out[i] = Math.max(out[i], m);
+    }
+  }
+  out.rate = buffer.sampleRate / step;
+  return out;
+}

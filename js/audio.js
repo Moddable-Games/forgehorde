@@ -135,7 +135,7 @@ async function checkServer() {
 async function refreshList() {
   const list = await get("/api/songs").catch(() => []);
   const u = s.ui;
-  u.list.replaceChildren(el("option", { value: "" }, list.length ? "Open a song..." : "No saved songs yet"),
+  u.list.replaceChildren(el("option", { value: "" }, list.length ? "Saved songs..." : "No saved songs yet"),
     ...list.map((x) => el("option", { value: x.id, selected: x.id === s.doc.id }, `${x.name} (${x.tracks} tracks)`)));
 }
 
@@ -181,6 +181,7 @@ function layout() {
   u.piano = el("canvas.audio-piano");
   u.rollBox = el("div.audio-roll-box", {}, u.piano);
   u.picker = el("dialog.audio-picker");
+  u.file = el("input", { type: "file", hidden: true, accept: ".mmp,.mmpz,.wav,.mp3,.flac,.ogg", onchange: importFile });
   bindArrange();
   bindPiano();
   return el("div.audio", {},
@@ -191,6 +192,7 @@ function layout() {
       el("label.audio-check", { title: "Shift-drag on the ruler to set the loop" }, u.loop, "Loop"),
       u.time,
       el("button.small", { type: "button", onclick: newSong }, "New"),
+      el("button.small", { type: "button", onclick: () => u.file.click(), title: "Open an LMMS project (.mmp, .mmpz) as a new song, or add a sound file (WAV, MP3, FLAC, Ogg)" }, "Import file"), u.file,
       el("button.small", { type: "button", onclick: openPicker }, "Add sound"),
       el("button.small", { type: "button", onclick: () => change(() => { s.track = D.addNotesTrack(s.doc, "Notes").id; }) }, "Add notes track"),
       el("button.small", { type: "button", onclick: exportMix }, "Export mix WAV"),
@@ -316,7 +318,12 @@ function drawSide() {
   }
   u.side.replaceChildren(
     el("h3", {}, t.name),
-    el("label.audio-field", {}, "Sound",
+    t.sampler ? el("p.audio-hint", {}, t.sampler.keys && Object.keys(t.sampler.keys).length
+      ? `Played by samples of its LMMS soundfont: ${Object.keys(t.sampler.keys).length} keys${t.sampler.oneshot ? ", each hit rings out" : ""}.`
+      : "Played by its LMMS sample, pitched by the note.") : null,
+    t.sampler ? el("label.audio-check", {}, el("input", { type: "checkbox", checked: !!t.sampler.off,
+      onchange: (e) => change(() => { t.sampler.off = e.target.checked; }, false) }), "Play with the synth instead") : null,
+    el("label.audio-field", {}, "Synth sound",
       el("select", { onchange: (e) => change(() => { t.synth.wave = e.target.value; }, false) },
         WAVES.map((w) => el("option", { value: w, selected: t.synth.wave === w }, w)))),
     el("label.audio-field", {}, "Brightness",
@@ -633,6 +640,35 @@ async function openPicker() {
 function soundName(i) {
   const file = i.file.replace(/\.[^.]+$/, "");
   return i.label && !/^(song|notes)-?\d*$/.test(file) ? `${file} (${i.label})` : i.label || file;
+}
+
+// A file from this computer: an LMMS project becomes a new song (its instruments as
+// samplers, made on the server); a sound is uploaded and added as an audio track.
+async function importFile(e) {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  const name = file.name.replace(/\.[^.]+$/, "");
+  try {
+    if (/\.mmpz?$/i.test(file.name)) {
+      if (s.dirty) { note("Save or drop your changes before opening another song.", true); return; }
+      note(`Importing ${file.name}: LMMS plays each soundfont note once (a few seconds per new instrument)...`);
+      const r = await fetch(`/api/songs/import-lmms?name=${encodeURIComponent(name)}`, { method: "POST", credentials: "same-origin", body: file });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `import failed (${r.status})`);
+      const song = await r.json();
+      await open(song.id);
+      history.replaceState(null, "", `#audio/${song.id}`);
+      const w = song.warnings || [];
+      note(`Imported ${file.name}: ${song.tracks.length} tracks.${w.length ? " Not brought over: " + w.join("; ") : ""}`, w.length > 0);
+    } else {
+      note(`Uploading ${file.name}...`);
+      const r = await fetch("/api/uploads", { method: "POST", credentials: "same-origin", body: file });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `upload failed (${r.status})`);
+      await addSound(`upload:${(await r.json()).id}`, name);
+    }
+  } catch (err) {
+    note(err.message, true);
+  }
 }
 
 async function addSound(src, name) {

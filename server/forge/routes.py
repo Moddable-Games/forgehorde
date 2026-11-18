@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import audit, backends, bench, gallery, conversations, corpus, evals, events, history, jobs, keys, memory, overview, retrieve, reviews, search, songs, sprites, tools, uploads
+from . import audit, backends, bench, gallery, conversations, corpus, evals, films, events, history, jobs, keys, lmms, memory, overview, retrieve, reviews, search, songs, sprites, tools, uploads
 from .auth import Caller, caller, scoped
 from .config import CATALOG, DATA, VERSION
 
@@ -346,10 +346,79 @@ def song_save(body: SongIn, c: Caller = Depends(scoped("run-tools"))):
         raise HTTPException(400, f"bad song: {e}")
 
 
+@api.post("/songs/import-lmms")
+async def song_import_lmms(request: Request, name: str = "", c: Caller = Depends(scoped("run-tools"))):
+    """An LMMS project (.mmp or .mmpz bytes as the body) saved as a new song: instrument
+    tracks become notes tracks played by samplers made from their own soundfont or sample,
+    sample tracks become audio tracks (server/forge/lmms.py). Returns the song and
+    {warnings} for anything not brought over."""
+    try:
+        song, warnings = lmms.convert(await request.body(), name)
+        saved = songs.save(song, c.name)
+    except Exception as e:   # bad XML, missing files, LMMS failures: all the caller's to see
+        raise HTTPException(400, f"could not import: {e}")
+    return saved | {"warnings": warnings}
+
+
 @api.delete("/songs/{sid}")
 def song_delete(sid: str, c: Caller = Depends(scoped("run-tools"))):
     try:
         return {"deleted": songs.delete(sid)}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+# ---- films (Studio: the Video editor) ----------------------------------------
+
+@api.get("/films")
+def film_list(c: Caller = Depends(scoped("read-outputs"))):
+    """Every film, newest first, without its tracks."""
+    return films.listing()
+
+
+@api.get("/films/{fid}")
+def film_get(fid: str, c: Caller = Depends(scoped("read-outputs"))):
+    """One film with its tracks and clips; see server/forge/films.py."""
+    try:
+        d = films.get(fid)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if not d:
+        raise HTTPException(404, "no such film")
+    return d
+
+
+class FilmIn(BaseModel):
+    film: dict
+    base_rev: int | None = None   # the rev your change started from; omit to overwrite
+
+
+@api.put("/films")
+def film_save(body: FilmIn, c: Caller = Depends(scoped("run-tools"))):
+    """Create (no id) or replace a film. A base_rev older than the stored one is refused
+    with 409, as for sprites and songs."""
+    try:
+        return films.save(body.film, c.name, body.base_rev)
+    except films.Conflict as e:
+        raise HTTPException(409, {"message": str(e), "rev": e.stored.get("rev"), "by": e.stored.get("by")})
+    except (ValueError, KeyError, TypeError) as e:
+        raise HTTPException(400, f"bad film: {e}")
+
+
+@api.post("/films/{fid}/render")
+async def film_render(fid: str, request: Request, c: Caller = Depends(scoped("run-tools"))):
+    """A render of the film made in the Video editor (WebM bytes as the body) into the
+    Gallery: returns {job, files} (the WebM and an MP4 copy)."""
+    try:
+        return films.publish(fid, await request.body(), c.name)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@api.delete("/films/{fid}")
+def film_delete(fid: str, c: Caller = Depends(scoped("run-tools"))):
+    try:
+        return {"deleted": films.delete(fid)}
     except ValueError as e:
         raise HTTPException(400, str(e))
 

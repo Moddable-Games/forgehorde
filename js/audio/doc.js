@@ -58,6 +58,12 @@ export function audible(doc) {
   return doc.tracks.filter((t) => !t.mute && (!solo || t.solo));
 }
 
+// The sounds a notes track's sampler plays (none for a synth track).
+export function samplerSrcs(t) {
+  const sm = t.sampler;
+  return sm ? [sm.src, ...Object.values(sm.keys || {})].filter(Boolean) : [];
+}
+
 export function addAudioTrack(doc, name, src, seconds, at = 0) {
   const t = { id: uid(), name, kind: "audio", gain: 1, pan: 0, mute: false, solo: false,
     clips: [{ id: uid(), src, at, offset: 0, length: seconds }] };

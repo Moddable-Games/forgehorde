@@ -10,6 +10,8 @@ A track:
     {"id", "name", "kind": "audio" | "notes", "gain": 0..2, "pan": -1..1, "mute", "solo",
      "clips": [{"id", "src", "at", "offset", "length"}],          audio tracks
      "synth": {"wave", "attack", "release", "cutoff"},             notes tracks
+     "sampler": {"keys": {"<midi pitch>": src}, "src", "base", "amp",  notes tracks played
+                 "loop", "oneshot"}                                 by samples (optional)
      "notes": [{"t", "d", "p", "v"}]}                             notes tracks
 Audio clip: src is "job:<job id>/<file>" (a tool's output) or "upload:<id>"; at is the
 beat it starts on; offset and length are seconds into the sound and of it.
@@ -79,6 +81,12 @@ def _check(doc):
             _num(c.get("length", 1), 0.01, 1e5, "a clip's length")
         if t.get("synth") and t["synth"].get("wave", "sawtooth") not in WAVES:
             raise ValueError(f"a synth wave is one of {', '.join(WAVES)}")
+        sampler = t.get("sampler") or {}
+        for src in [sampler.get("src"), *(sampler.get("keys") or {}).values()]:
+            if src is not None and not SRC.match(str(src)):
+                raise ValueError(f"a sampler's sound is job:<job>/<file> or upload:<id>, not {src!r}")
+        for k in sampler.get("keys") or {}:
+            _num(k, 0, 127, "a sampler key")
         for n in t.get("notes") or []:
             _num(n["t"], 0, 1e5, "a note's beat")
             _num(n["d"], 1 / 64, 1e4, "a note's length")
