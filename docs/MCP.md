@@ -58,6 +58,7 @@ claude mcp add-json forge '{"type": "http", "url": "http://127.0.0.1:8765/mcp",
 | `export_design(design_id, format?, page?, scale?, dpi?, all_pages?)` | run-tools | a design exported into the Gallery (collection Designs): png, jpeg, webp, pdf, print (PDF/X-4 CMYK with bleed and crop marks), svg or psd. Returns `{job, files, notes}` |
 | `check_design(design_id)` | read-outputs | what may go wrong in print or online: low-resolution or stretched pictures, missing or restricted fonts, effects drawn as pictures |
 | `import_psd(path, name?)` | run-tools | a Photoshop file on this machine as a new design (layers, groups, blends; text editable when its font is installed). Returns `{id, rev, warnings}` |
+| `design_from_layers(job_id)` | run-tools | a finished `design-layers` job (run_tool on a picture) as a new design with editable text, subject and background layers. Returns `{id, rev, notes}` |
 
 A call without the scope fails with the reason ("this key lacks the 'run-tools' scope"); a connection without a valid key is refused with 401 before MCP starts.
 

@@ -13,7 +13,7 @@ import time
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-from . import audit, backends, bench, conversations, design_out, design_psd, design_render, designs, events, films, fonts, jobs, lmms, songs, sprites, tools, uploads
+from . import audit, backends, bench, conversations, design_layers, design_out, design_psd, design_render, designs, events, films, fonts, jobs, lmms, songs, sprites, tools, uploads
 from .auth import current, identify
 from .config import VERSION
 
@@ -264,6 +264,16 @@ async def check_design(design_id: str) -> list[dict]:
     if not doc:
         raise ValueError("no such design")
     return await asyncio.to_thread(design_render.check, doc)
+
+
+@server.tool()
+@_logged("design_from_layers", "run-tools")
+async def design_from_layers(job_id: str) -> dict:
+    """A finished "Picture to layers" job (run_tool design-layers on a picture) as a new design: background
+    and subject as picture layers, each paragraph as editable text with its font, size, colour and glow
+    matched. Returns {id, rev, notes} (notes: the font chosen per paragraph and how well its letters match)."""
+    doc, notes = await asyncio.to_thread(design_layers.from_job, job_id, current.get().name)
+    return {"id": doc["id"], "rev": doc["rev"], "notes": notes}
 
 
 @server.tool()

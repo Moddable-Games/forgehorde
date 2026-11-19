@@ -6,7 +6,7 @@ import { openPicture } from "./sprite.js";
 import { openSound } from "./audio.js";
 import { openMedia } from "./video.js";
 import { openInDesign } from "./design.js";
-import { el, get, link, pageHead } from "./api.js";
+import { el, get, link, pageHead, send } from "./api.js";
 
 const ALL = "";
 let state = { q: "", collection: ALL, model: ALL, tool: ALL, kind: ALL, layout: "grid", checks: false };
@@ -176,6 +176,14 @@ function zoom(i, dialog) {
         i.kind === "image" ? el("button", { type: "button", onclick: () => rerun("parallax", { image: `job:${i.job}/${i.file}` }) }, "Make a parallax scene") : null,
         i.kind === "image" ? el("button", { type: "button", onclick: () => rerun("sprite-sheet", { image: `job:${i.job}/${i.file}` }) }, "Make a sprite sheet") : null,
         i.kind === "image" ? el("button", { type: "button", onclick: () => openPicture(i.url, i.label || i.file.replace(/\.[^.]+$/, "")) }, "Open in Sprite editor") : null,
+        // a "Picture to layers" result opens as a design: text, subject and background as layers
+        i.tool === "design-layers" ? el("button.primary", { type: "button", onclick: async (e) => {
+          e.target.disabled = true;
+          try {
+            const out = await send("POST", `/api/designs/from-job/${i.job}`, {});
+            location.hash = `#design/${out.id}`;
+          } catch (err) { e.target.disabled = false; e.target.textContent = err.message; }
+        } }, "Open as a design") : null,
         i.kind === "image" ? el("button", { type: "button", onclick: () => openInDesign(`job:${i.job}/${i.file}`, i.label || i.file.replace(/\.[^.]+$/, "")) }, "Open in Design editor") : null,
         i.kind === "video" ? el("button", { type: "button", onclick: () => rerun("sprite-sheet", { video: `job:${i.job}/${i.file}`, mode: "video" }) }, "Make a sprite sheet") : null,
         // a sound feeds the audio tools: its parts, or its notes

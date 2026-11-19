@@ -15,7 +15,7 @@ bin/forge
 
 Open http://127.0.0.1:8765. The browser on the same machine is signed in as the owner; agents use keys (`bin/forge-key new <name> chat,read-outputs`).
 
-The Design editor's print PDF needs Ghostscript (`brew install ghostscript`); everything else in it runs without.
+The Design editor's print PDF needs Ghostscript (`brew install ghostscript`); everything else in it runs without. The Picture to layers tool reads text with macOS's Vision framework, which its Python needs as `pyobjc-framework-Vision`.
 
 ## What is in it
 
@@ -55,6 +55,7 @@ The Design editor's print PDF needs Ghostscript (`brew install ghostscript`); ev
 - Photoshop files open as designs: layers, groups, blends and visibility kept, text layers editable when their font is installed; when the file's own saved picture differs from what can be redrawn, it is added as a hidden layer to compare
 - Print check lists pictures too small for 300 dpi, stretched pictures, missing fonts and fonts whose licence forbids embedding; Print colours shows the page as CMYK printing will show it
 - Pictures in the Gallery open in the Design editor; agents create, export and check designs through the API and MCP, and an open editor follows their saves
+- Picture to layers tool: a flat poster, card or generated picture taken apart into a design. Text is read by the Mac's own text recognition and lifted off as real, editable text, its font picked by drawing about 30 installed families and comparing the letters, with size, colour, line spacing, alignment and glow matched; the main subject is cut out as its own layer; the background is filled where they were (a smooth colour surface on flat backgrounds, Klein where there is detail). On a test card the fonts, sizes and positions came back exactly
 
 #### 2026-11-18
 - Audio editor tracks show what plays them: a notes track that plays a sample draws the sample's waveform inside each note, LMMS instruments and the synth show as note bars, and each track is labelled Sample, LMMS synth, Synth, Audio or Missing

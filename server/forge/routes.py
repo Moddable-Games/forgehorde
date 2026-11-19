@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import audit, backends, bench, design_out, design_psd, design_render, designs, fonts, gallery, conversations, corpus, evals, films, events, history, jobs, keys, lmms, lmms_export, lmms_import, memory, overview, places, retrieve, reviews, search, songs, sprites, tools, uploads
+from . import audit, backends, bench, design_layers, design_out, design_psd, design_render, designs, fonts, gallery, conversations, corpus, evals, films, events, history, jobs, keys, lmms, lmms_export, lmms_import, memory, overview, places, retrieve, reviews, search, songs, sprites, tools, uploads
 from .auth import Caller, caller, scoped
 from .config import CATALOG, DATA, VERSION
 
@@ -692,6 +692,16 @@ def design_proof(did: str, page: str = "", scale: float = 1.0, c: Caller = Depen
 def design_check(did: str, c: Caller = Depends(scoped("read-outputs"))):
     """What may go wrong in print or on screen, per layer: [{page, layer, name, level, message}]."""
     return design_render.check(_design(did))
+
+
+@api.post("/designs/from-job/{job}")
+async def design_from_job(job: str, c: Caller = Depends(scoped("run-tools"))):
+    """A finished "Picture to layers" job as a new design: returns {id, rev, notes}."""
+    try:
+        doc, notes = await asyncio.to_thread(design_layers.from_job, job, c.name)
+    except (ValueError, FileNotFoundError) as e:
+        raise HTTPException(400, f"not a finished Picture to layers job: {e}")
+    return {"id": doc["id"], "rev": doc["rev"], "notes": notes}
 
 
 @api.post("/designs/import")

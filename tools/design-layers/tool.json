@@ -1,0 +1,80 @@
+{
+ "id": "design-layers",
+ "name": "Picture to layers",
+ "model_name": "Apple Vision + BiRefNet",
+ "summary": "A flat picture (a poster, a social card, a generated image) taken apart for the Design editor: every line of text read and lifted off as real text (its font, size, colour and glow matched), the main subject cut out as its own layer, and the background painted in where they were. Open the result as a design from its Gallery details. Light: a few seconds; with the Klein fill it waits for the heavy lane (about 2 minutes more).",
+ "category": "image",
+ "runtime": "audio",
+ "entry": "run.py",
+ "heavy": false,
+ "inputs": {
+  "image": {
+   "type": "image",
+   "label": "Picture",
+   "required": true,
+   "help": "PNG, JPEG or WebP up to 25 MB. Transparent areas are treated as white."
+  },
+  "lettering": {
+   "type": "choice",
+   "label": "Text",
+   "default": "lift",
+   "choices": [
+    {
+     "value": "lift",
+     "label": "Lift it off as editable text"
+    },
+    {
+     "value": "keep",
+     "label": "Leave it in the picture"
+    }
+   ],
+   "help": "Text is read by Apple's Vision framework on this Mac. Fonts are matched from about 30 common families that are installed; letters that cannot be told from what is behind them stay in the picture."
+  },
+  "subject": {
+   "type": "choice",
+   "label": "Main subject",
+   "default": "cut",
+   "choices": [
+    {
+     "value": "cut",
+     "label": "Cut it out as its own layer (BiRefNet)"
+    },
+    {
+     "value": "none",
+     "label": "No subject layer"
+    }
+   ]
+  },
+  "fill": {
+   "type": "choice",
+   "label": "What the layers hide",
+   "default": "telea",
+   "choices": [
+    {
+     "value": "telea",
+     "label": "Painted quickly (Telea: fine behind text, soft behind a big subject)"
+    },
+    {
+     "value": "klein",
+     "label": "Drawn by FLUX.2 Klein 4B (sharp, about 2 minutes, heavy lane)"
+    }
+   ]
+  },
+  "fill_prompt": {
+   "type": "text",
+   "label": "Klein's instruction (optional)",
+   "required": false,
+   "help": "Only with Klein. Empty: remove the marked areas and continue the background behind them."
+  }
+ },
+ "outputs": "check.png (the picture with its paragraphs boxed, the background, the subject), background.png, subject.png, text-mask.png, layers.json",
+ "licence": "Apple Vision (system framework, through pyobjc: MIT). BiRefNet: MIT. OpenCV: Apache 2.0. FLUX.2 Klein 4B: Apache 2.0. Font matching drawn with Skia (BSD-3).",
+ "heavy_when": {
+  "fill": [
+   "klein"
+  ]
+ },
+ "results": [
+  "check.png"
+ ]
+}
