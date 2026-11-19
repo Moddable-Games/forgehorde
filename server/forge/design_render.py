@@ -671,9 +671,9 @@ def check(doc):
                 if pr:
                     dpi = ppp * 72
                     if dpi < 150:
-                        say("bad", f"{dpi:.0f} dpi at this size: it will print soft. Make it smaller, or enlarge the picture for print.")
+                        say("bad", f"{dpi:.0f} dpi at this size: it will print soft. Make it smaller, or use Upscale for print (or Trace for flat art) in its panel.")
                     elif dpi < 300:
-                        say("warn", f"{dpi:.0f} dpi at this size; print wants 300.")
+                        say("warn", f"{dpi:.0f} dpi at this size; print wants 300. Upscale for print in its panel fixes it.")
                 elif ppp < 1:
                     say("warn", f"stretched to {1 / ppp:.1f} times its pixels: it will look soft.")
             elif t == "text":

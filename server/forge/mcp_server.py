@@ -13,7 +13,7 @@ import time
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-from . import audit, backends, bench, conversations, design_layers, design_out, design_psd, design_render, designs, events, films, fonts, jobs, lmms, songs, sprites, tools, uploads
+from . import audit, backends, bench, brands, conversations, design_layers, design_trace, design_out, design_psd, design_render, designs, events, films, fonts, jobs, lmms, songs, sprites, tools, uploads
 from .auth import current, identify
 from .config import VERSION
 
@@ -274,6 +274,77 @@ async def design_from_layers(job_id: str) -> dict:
     matched. Returns {id, rev, notes} (notes: the font chosen per paragraph and how well its letters match)."""
     doc, notes = await asyncio.to_thread(design_layers.from_job, job_id, current.get().name)
     return {"id": doc["id"], "rev": doc["rev"], "notes": notes}
+
+
+@server.tool()
+@_logged("trace_design_layer", "run-tools")
+async def trace_design_layer(design_id: str, layer: str, page: str = "", detail: str = "medium") -> dict:
+    """A picture layer of a design traced into a vector layer (sharp at any size, real paths in SVG and print),
+    put just above it; the picture is hidden, not removed. layer: its name or index (0 = bottom); page: id or
+    index, default the first; detail: low, medium or high. Best for flat-colour art (logos, icons, flat
+    illustration); photos make thousands of shapes. Returns {id, rev, shapes}."""
+    doc = designs.get(design_id)
+    if not doc:
+        raise ValueError("no such design")
+    pg = designs.page_of(doc, page or 0)
+    layers = pg["layers"]
+    idx = int(layer) if layer.isdigit() else next((k for k, l in enumerate(layers) if l.get("name") == layer), None)
+    if idx is None or not 0 <= idx < len(layers):
+        raise ValueError(f"no layer {layer!r} on that page")
+    vector, shapes = await asyncio.to_thread(design_trace.trace, layers[idx], detail)
+    layers[idx]["hidden"] = True
+    layers.insert(idx + 1, vector)
+    out = designs.save(doc, current.get().name, doc.get("rev"))
+    return {"id": out["id"], "rev": out["rev"], "shapes": shapes}
+
+
+@server.tool()
+@_logged("list_design_templates", "read-outputs")
+async def list_design_templates() -> list[dict]:
+    """Templates for new designs: starters (social card, square post, story, A3 poster, A5 flyer) and designs
+    saved as templates. Their layers carry roles, so a brand kit restyles them. Returns [{id, name, about, pages}]."""
+    return brands.templates()
+
+
+@server.tool()
+@_logged("design_from_template", "run-tools")
+async def design_from_template(template: str, brand: str = "", name: str = "") -> dict:
+    """A new design from a template id (list_design_templates), in a brand kit's fonts, colours and logo when
+    `brand` (a kit id, list_brand_kits) is given. Edit its words after with get/save on the design. Returns
+    {id, rev, notes}."""
+    doc, notes = await asyncio.to_thread(brands.from_template, template, current.get().name, brand or None, name or None)
+    return {"id": doc["id"], "rev": doc["rev"], "notes": notes}
+
+
+@server.tool()
+@_logged("list_brand_kits", "read-outputs")
+async def list_brand_kits() -> list[dict]:
+    """Brand kits: {id, name, colours {primary, secondary, accent, background, text}, extra, heading_font,
+    body_font, logos (picture refs)}."""
+    return brands.listing()
+
+
+@server.tool()
+@_logged("save_brand_kit", "run-tools")
+async def save_brand_kit(kit: dict) -> dict:
+    """Create (no id) or replace a brand kit. kit: {name, colours: {primary, secondary, accent, background,
+    text} as #rrggbb, extra: [#rrggbb], heading_font, body_font (PostScript names, see design_presets),
+    logos: [job:<job>/<file> or upload:<id>]}. Returns the saved kit."""
+    return brands.save(kit, current.get().name)
+
+
+@server.tool()
+@_logged("apply_brand_kit", "run-tools")
+async def apply_brand_kit(design_id: str, brand: str) -> dict:
+    """A saved design restyled with a brand kit: fonts (heading/body by role, or the largest text as heading),
+    role colours, the logo slot. Saved over the design (undo by saving its old copy). Returns {id, rev, notes}."""
+    doc = designs.get(design_id)
+    kit = brands.get(brand)
+    if not doc or not kit:
+        raise ValueError("no such design or brand kit")
+    new, notes = await asyncio.to_thread(brands.apply, doc, kit)
+    out = designs.save(new, current.get().name, doc.get("rev"))
+    return {"id": out["id"], "rev": out["rev"], "notes": notes}
 
 
 @server.tool()

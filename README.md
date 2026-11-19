@@ -56,6 +56,11 @@ The Design editor's print PDF needs Ghostscript (`brew install ghostscript`); ev
 - Print check lists pictures too small for 300 dpi, stretched pictures, missing fonts and fonts whose licence forbids embedding; Print colours shows the page as CMYK printing will show it
 - Pictures in the Gallery open in the Design editor; agents create, export and check designs through the API and MCP, and an open editor follows their saves
 - Picture to layers tool: a flat poster, card or generated picture taken apart into a design. Text is read by the Mac's own text recognition and lifted off as real, editable text, its font picked by drawing about 30 installed families and comparing the letters, with size, colour, line spacing, alignment and glow matched; the main subject is cut out as its own layer; the background is filled where they were (a smooth colour surface on flat backgrounds, Klein where there is detail). On a test card the fonts, sizes and positions came back exactly
+- Trace to vector: any picture layer becomes real paths in one click, sharp at any size in SVG and print (best for logos, icons and flat illustration; the picture stays hidden underneath to compare)
+- Print upscale tool: a picture enlarged 2 to 4 times with new fine detail from SDXL and ControlNet Tile, its colours and shapes held to the original; from the editor it swaps into the layer when done, and the print check now points to it for pictures under 300 dpi
+- Brand kits and templates: a kit holds five role colours, a heading and a body font, and logos; five starter templates (social card, square post, story, A3 poster, A5 flyer) come out in the chosen kit, any design can be restyled by one or saved as a template, and a kit can be drafted from an existing design's colours and fonts
+- Design editor fixes: selecting a layer no longer freezes the canvas (hidden layers and new pictures now show at once), and every row in the layers list has its own delete button
+- Video editor: a title's words show in its Words box again
 
 #### 2026-11-18
 - Audio editor tracks show what plays them: a notes track that plays a sample draws the sample's waveform inside each note, LMMS instruments and the synth show as note bars, and each track is labelled Sample, LMMS synth, Synth, Audio or Missing

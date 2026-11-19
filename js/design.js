@@ -26,7 +26,7 @@ let gen = 0;
 export async function render(view, [did]) {
   const mine = ++gen;
   s = {
-    doc: null, page: null, sel: null, presets: null, fonts: [], gallery: [], checks: [],
+    doc: null, page: null, sel: null, presets: null, fonts: [], gallery: [], checks: [], templates: [], brands: [],
     zoom: null, ox: 0, oy: 0, undo: [], redo: [], dirty: false, warned: false, drag: null,
     surface: null, raf: 0, proof: null, proofOn: false, guides: [], clip: null, ui: {},
   };
@@ -34,9 +34,10 @@ export async function render(view, [did]) {
   K.whenLoaded(() => { fixTextHeights(); schedule(); });
   try {
     await K.canvasKit();
-    const [presets, fonts] = await Promise.all([get("/api/design-presets"), get("/api/fonts")]);
+    const [presets, fonts, templates, brands] = await Promise.all([get("/api/design-presets"), get("/api/fonts"),
+      get("/api/designs/templates").catch(() => []), get("/api/brands").catch(() => [])]);
     if (mine !== gen) return;
-    Object.assign(s, { presets, fonts });
+    Object.assign(s, { presets, fonts, templates, brands });
     fillMenus();
     makeSurface();
     if (did === "import") await fromPicture(mine);
@@ -180,6 +181,7 @@ async function pickDesign(id) {
 }
 
 function newDesign(presetId) {
+  if (presetId.startsWith("tpl:")) { fromTemplate(presetId.slice(4)); return; }
   const preset = s.presets.presets.find((p) => p.id === presetId);
   if (!preset) return;
   setDoc(D.blank(preset, s.presets));
@@ -250,7 +252,9 @@ function fillMenus() {
   const menu = (first) => [el("option", { value: "" }, first),
     ...Object.entries(groups).map(([g, ps]) => el("optgroup", { label: g },
       ps.map((p) => el("option", { value: p.id }, `${p.name} (${D.sizeLabel(p)})`))))];
-  s.ui.newMenu.replaceChildren(...menu("New design..."));
+  const tpl = s.templates.length ? [el("optgroup", { label: "From a template (in the chosen brand kit)" },
+    s.templates.map((t) => el("option", { value: `tpl:${t.id}` }, `${t.name}${t.about ? ` (${t.about})` : ""}`)))] : [];
+  s.ui.newMenu.replaceChildren(...menu("New design..."), ...tpl);
   s.ui.addPage.replaceChildren(...menu("Add a page..."));
   s.ui.format.replaceChildren(...Object.entries(s.presets.formats).map(([k, label]) => el("option", { value: k }, label)));
 }
@@ -417,9 +421,8 @@ function frame() {
   const l = selected();
   if (l && !l.hidden) {
     const pts = corners(l).map(([x, y]) => [s.ox + x * s.zoom, s.oy + y * s.zoom]);
-    const path = new CK.Path(); trash.push(path);
-    path.moveTo(...pts[0]); pts.slice(1).forEach((p) => path.lineTo(...p)); path.close();
-    c.drawPath(path, paint("#ff7a1a", 1.5));
+    // the outline as a closed polyline: this CanvasKit build has no mutable Path (PathBuilder instead)
+    c.drawPoints(CK.PointMode.Polygon, [...pts, pts[0]].flat(), paint("#ff7a1a", 1.5));
     if (!l.locked) {
       for (const [i, [x, y]] of handles(l).entries()) {
         if (i === 8) c.drawLine(...mid(pts[0], pts[1]), x, y, paint("#ff7a1a", 1));
@@ -702,6 +705,50 @@ function duplicate(l) {
   change(() => { list.splice(i + 1, 0, copy); s.sel = copy.id; });
 }
 
+// A picture layer traced into a vector layer just above it; the picture is hidden, not removed,
+// so it can be compared or brought back.
+async function traceLayer(l, button) {
+  button.disabled = true;
+  note("Tracing the picture...");
+  try {
+    const got = await send("POST", "/api/designs/trace", { layer: l, detail: s.traceDetail || "medium" });
+    const v = renumber(got.layer);
+    const [list, i] = D.locate(page().layers, l.id);
+    change(() => { l.hidden = true; list.splice(i + 1, 0, v); s.sel = v.id; });
+    note(`Traced into ${got.shapes} shapes. The picture is hidden underneath; show it again in the layers list to compare.`);
+  } catch (e) {
+    note(`Could not trace it: ${e.message}`, true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+// A picture layer swapped for a print upscale of its picture (tool print-upscale), once the
+// job is done; the layer's place, size and look stay. The job is followed while the page is open.
+async function upscaleLayer(l, button) {
+  button.disabled = true;
+  const id = l.id, from = l.src;
+  try {
+    const job = await send("POST", "/api/tools/print-upscale/run",
+      { inputs: { image: from, scale: s.upscaleBy || "2" }, collection: "Designs", label: `${(l.name || "Picture").slice(0, 60)} for print` });
+    note("Upscaling for print: it is in the Jobs queue and swaps in here when done.");
+    for (;;) {
+      await new Promise((r) => setTimeout(r, 5000));
+      const j = await send("GET", `/api/jobs/${job.id}`);
+      if (j.status === "done") break;
+      if (["failed", "error", "cancelled"].includes(j.status)) throw new Error((j.log || []).slice(-1)[0] || j.status);
+    }
+    const now = D.find(page(), id);
+    if (!now || now.src !== from) { note("Upscale done (kept in the Gallery); the layer had changed, so it was not swapped in."); return; }
+    change(() => { now.src = `job:${job.id}/upscaled.png`; });
+    note("Upscaled picture swapped in. Save to keep it.");
+  } catch (e) {
+    note(`Could not upscale it: ${e.message}`, true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function removeLayer(l) {
   const [list, i] = D.locate(page().layers, l.id);
   change(() => { list.splice(i, 1); s.sel = null; });
@@ -812,7 +859,9 @@ function drawLayers() {
       el("button.small.design-toggle", { type: "button", "aria-pressed": String(!!l.hidden), title: l.hidden ? "Show" : "Hide",
         onclick: () => change(() => { l.hidden = !l.hidden; }) }, l.hidden ? "Show" : "Hide"),
       el("button.small.design-toggle", { type: "button", "aria-pressed": String(!!l.locked), title: l.locked ? "Unlock" : "Lock (cannot be picked on the page)",
-        onclick: () => change(() => { l.locked = !l.locked; }) }, l.locked ? "Unlock" : "Lock"));
+        onclick: () => change(() => { l.locked = !l.locked; }) }, l.locked ? "Unlock" : "Lock"),
+      el("button.small.danger.design-toggle", { type: "button", title: "Delete this layer (undo brings it back)", "aria-label": `Delete ${label}`,
+        onclick: () => removeLayer(l) }, "\u00d7"));
     const kids = l.type === "group" ? [...(l.layers || [])].reverse().map((c) => row(c, depth + 1)) : [];
     return [item, ...kids];
   };
@@ -897,6 +946,87 @@ function drawInspector() {
   s.ui.inspector.replaceChildren(...parts.filter(Boolean));
 }
 
+// ---- templates and brand kits (server/forge/brands.py does the work) ----------------------------
+
+const kit = () => s.brands.find((b) => b.id === (s.doc?.brand || s.brandPick)) || null;
+
+async function fromTemplate(id) {
+  if (s.dirty) { note("Save or drop your changes before starting another design.", true); return; }
+  note("Making a design from the template...");
+  try {
+    const made = await send("POST", "/api/designs/from-template", { template: id, brand: kit()?.id || null });
+    await open(made.id);
+    history.replaceState(null, "", `#design/${made.id}`);
+    refreshList();
+    note(made.notes.length ? made.notes.join(" ") : "New design from the template. Change the words, then save.");
+  } catch (e) { note(`Could not make it: ${e.message}`, true); }
+}
+
+async function applyKit(k) {
+  try {
+    const got = await send("POST", `/api/brands/${k.id}/apply`, { design: D.toJson(s.doc) });
+    change(() => { s.doc.pages = got.design.pages; s.doc.colours = got.design.colours; s.doc.brand = k.id; });
+    fixTextHeights();
+    note(got.notes.length ? got.notes.join(" ") : `${k.name} applied: fonts, role colours and logo. Undo to go back.`);
+  } catch (e) { note(`Could not apply it: ${e.message}`, true); }
+}
+
+async function saveKit(k) {
+  try {
+    const saved = await send("PUT", "/api/brands", { kit: k, base_rev: k.id ? k.rev : null });
+    s.brands = [...s.brands.filter((b) => b.id !== saved.id), saved].sort((a, b) => a.name.localeCompare(b.name));
+    s.brandPick = saved.id;
+    note(`Brand kit "${saved.name}" saved.`);
+    drawInspector();
+    return saved;
+  } catch (e) { note(`Could not save the kit: ${e.message}`, true); return null; }
+}
+
+async function kitFromDesign() {
+  const draft = await send("POST", "/api/brands/suggest", { design: D.toJson(s.doc) });
+  const saved = await saveKit(draft);
+  if (saved) note(`Brand kit "${saved.name}" made from this design's colours and fonts. Adjust it below.`);
+}
+
+function fontPick(label, value, onSet) {
+  const families = [...new Set(s.fonts.map((f) => f.family))];
+  const fam = s.fonts.find((f) => f.ps === value)?.family;
+  return field(label, el("select", { onchange: (e) => {
+    const first = s.fonts.filter((f) => f.family === e.target.value);
+    onSet((first.find((f) => !f.italic && f.weight === (label.startsWith("Heading") ? 700 : 400)) || first.find((f) => !f.italic) || first[0]).ps); } },
+  families.map((f) => el("option", { value: f, selected: f === fam }, f))));
+}
+
+function brandPanel() {
+  const k = kit();
+  const out = [el("h3.design-head", {}, "Brand kit"),
+    el("select", { "aria-label": "Brand kit", onchange: (e) => {
+      if (e.target.value === "+") { kitFromDesign(); return; }
+      s.brandPick = e.target.value;
+      if (s.doc.brand && s.doc.brand !== e.target.value) change(() => { delete s.doc.brand; });
+      drawInspector(); } },
+    el("option", { value: "" }, "No kit"),
+    s.brands.map((b) => el("option", { value: b.id, selected: b.id === k?.id }, b.name)),
+    el("option", { value: "+" }, "New kit from this design..."))];
+  if (!k) {
+    out.push(el("p.design-hint", {}, "A kit holds colours, a heading and a body font, and logos. Templates from New design use it, and Apply restyles any design."));
+    return out;
+  }
+  const edit = structuredClone(k);
+  const later = (fn) => (v) => { fn(v); saveKit(edit); };
+  out.push(
+    el("div.design-swatches", {}, ...["primary", "secondary", "accent", "background", "text"].map((r) =>
+      el("label.design-swatch", { title: r },
+        el("input", { type: "color", value: edit.colours[r], onchange: (e) => later((v) => { edit.colours[r] = v; })(e.target.value) }),
+        el("span", {}, r)))),
+    fontPick("Heading font", edit.heading_font, later((v) => { edit.heading_font = v; })),
+    fontPick("Body font", edit.body_font, later((v) => { edit.body_font = v; })),
+    el("p.design-hint", {}, `${edit.logos.length ? `${edit.logos.length} logo${edit.logos.length > 1 ? "s" : ""}` : "No logo yet"}: select a picture layer and use "Use as the kit's logo".`),
+    el("div.design-row", {},
+      el("button.small", { type: "button", onclick: () => applyKit(k), title: "Fonts by role (or the largest text as heading), role colours, the logo slot" }, "Apply to this design")));
+  return out;
+}
+
 function pagePanel(pg) {
   const unit = pg.print ? "mm" : "px";
   const toUnit = (v) => (pg.print ? D.pt2mm(v) : v), fromUnit = (v) => (pg.print ? v * 72 / 25.4 : v);
@@ -914,6 +1044,9 @@ function pagePanel(pg) {
       el("button.small", { type: "button", onclick: () => fit(true) }, "Fit in view"),
       el("button.small.danger", { type: "button", onclick: removePage, disabled: s.doc.pages.length < 2 }, "Delete page")),
     el("p.design-hint", {}, "Click a layer to change it. Drag to move, corners to resize, the top dot to turn. Alt turns snapping off; space and drag moves the view."),
+    ...brandPanel(),
+    el("label.design-check", {}, el("input", { type: "checkbox", checked: !!s.doc.template,
+      onchange: (e) => change(() => { s.doc.template = e.target.checked; }) }), "Offer this design as a template"),
   ];
 }
 
@@ -963,7 +1096,24 @@ function layerPanel(l) {
     out.push(field("Fit", pick([["fill", "Stretch to the box"], ["cover", "Fill the box (crop)"], ["contain", "Fit inside the box"]], l.fit || "fill", (v) => { l.fit = v; })),
       el("label.design-check", {}, el("input", { type: "checkbox", checked: !!l.flip, onchange: (e) => change(() => { l.flip = e.target.checked; }) }), "Mirror"),
       el("div.design-row", {}, el("button.small", { type: "button", title: "Back to the picture's own proportions",
-        onclick: async () => { const [iw, ih] = await sizeOf(l.src); change(() => { l.h = l.w * ih / iw; }); } }, "Own proportions")));
+        onclick: async () => { const [iw, ih] = await sizeOf(l.src); change(() => { l.h = l.w * ih / iw; }); } }, "Own proportions")),
+      el("h3.design-head", {}, "Trace to vector"),
+      el("p.design-hint", {}, "Paths instead of pixels: sharp at any size, in SVG and in print. Best for flat colour (logos, icons, flat illustration); a photo makes thousands of shapes."),
+      el("div.design-row", {},
+        el("select", { "aria-label": "Detail", onchange: (e) => { s.traceDetail = e.target.value; } },   // a setting, not an edit: no undo step
+          [["low", "Fewer shapes"], ["medium", "Balanced"], ["high", "More detail"]].map(([v, label]) =>
+            el("option", { value: v, selected: v === (s.traceDetail || "medium") }, label))),
+        el("button.small", { type: "button", onclick: (e) => traceLayer(l, e.currentTarget) }, "Trace")),
+      el("h3.design-head", {}, "Upscale for print"),
+      el("p.design-hint", {}, "A larger copy with new fine detail (SDXL, on this machine: a few minutes, and it uses most of the memory). Colours and shapes stay as they are."),
+      el("div.design-row", {},
+        el("select", { "aria-label": "Enlarge", onchange: (e) => { s.upscaleBy = e.target.value; } },
+          [["2", "2 x"], ["3", "3 x"], ["4", "4 x"]].map(([v, label]) => el("option", { value: v, selected: v === (s.upscaleBy || "2") }, label))),
+        el("button.small", { type: "button", onclick: (e) => upscaleLayer(l, e.currentTarget) }, "Upscale")),
+      kit() ? el("div.design-row", {}, el("button.small", { type: "button", onclick: () => {
+        const k = structuredClone(kit());
+        k.logos = [l.src, ...k.logos.filter((x) => x !== l.src)].slice(0, 12);
+        saveKit(k); } }, "Use as the kit's logo")) : null);
   }
   if (!group) {
     out.push(el("h3.design-head", {}, "Position"),

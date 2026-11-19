@@ -780,7 +780,7 @@ function drawInspector() {
       field("Length (s)", num(c.length, (v) => { c.length = Math.max(0.05, v); s.doc.length = Math.max(s.doc.length, c.at + c.length); }, { min: 0.05 })))];
   if (c.type === "text") {
     parts.push(
-      field("Words", el("textarea.video-text", { rows: 3, value: c.text, onchange: (e) => change(() => { c.text = e.target.value.slice(0, 2000); }, false) })),
+      field("Words", el("textarea.video-text", { rows: 3, onchange: (e) => change(() => { c.text = e.target.value.slice(0, 2000); }, false) }, c.text || "")),   // a textarea's words are its content, not a value attribute
       el("div.video-grid2", {},
         field("Size", num(c.size, (v) => { c.size = Math.max(4, v); }, { step: 2, min: 4 })),
         field("Weight", choice(String(c.weight), [["400", "Regular"], ["600", "Semibold"], ["800", "Bold"], ["900", "Black"]], (v) => { c.weight = +v; })),

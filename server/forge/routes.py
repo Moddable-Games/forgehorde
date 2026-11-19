@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import audit, backends, bench, design_layers, design_out, design_psd, design_render, designs, fonts, gallery, conversations, corpus, evals, films, events, history, jobs, keys, lmms, lmms_export, lmms_import, memory, overview, places, retrieve, reviews, search, songs, sprites, tools, uploads
+from . import audit, backends, brands, bench, design_layers, design_out, design_trace, design_psd, design_render, designs, fonts, gallery, conversations, corpus, evals, films, events, history, jobs, keys, lmms, lmms_export, lmms_import, memory, overview, places, retrieve, reviews, search, songs, sprites, tools, uploads
 from .auth import Caller, caller, scoped
 from .config import CATALOG, DATA, VERSION
 
@@ -599,6 +599,82 @@ def design_presets(c: Caller = Depends(scoped("read-outputs"))):
     return designs.presets() | {"formats": {k: v[0] for k, v in design_out.FORMATS.items()}}
 
 
+@api.get("/designs/templates")
+def design_templates(c: Caller = Depends(scoped("read-outputs"))):
+    """Starter templates and designs saved as templates: [{id, name, starter, about, pages}]."""
+    return brands.templates()
+
+
+class FromTemplateIn(BaseModel):
+    template: str
+    brand: str | None = None
+    name: str | None = None
+
+
+@api.post("/designs/from-template")
+def design_from_template(body: FromTemplateIn, c: Caller = Depends(scoped("run-tools"))):
+    """A new design from a template, a brand kit applied when given: {id, rev, notes}."""
+    try:
+        doc, notes = brands.from_template(body.template, c.name, body.brand, body.name)
+    except (ValueError, KeyError, TypeError) as e:
+        raise HTTPException(400, str(e))
+    return {"id": doc["id"], "rev": doc["rev"], "notes": notes}
+
+
+# ---- brand kits (colours, fonts and logos applied to designs; server/forge/brands.py) ----
+
+@api.get("/brands")
+def brand_list(c: Caller = Depends(scoped("read-outputs"))):
+    return brands.listing()
+
+
+class BrandIn(BaseModel):
+    kit: dict
+    base_rev: int | None = None
+
+
+@api.put("/brands")
+def brand_save(body: BrandIn, c: Caller = Depends(scoped("run-tools"))):
+    """Create (no id) or replace a brand kit; a stale base_rev is refused with 409."""
+    try:
+        return brands.save(body.kit, c.name, body.base_rev)
+    except designs.Conflict as e:
+        raise HTTPException(409, {"message": str(e), "rev": e.stored.get("rev"), "by": e.stored.get("by")})
+    except (ValueError, KeyError, TypeError) as e:
+        raise HTTPException(400, f"bad brand kit: {e}")
+
+
+@api.delete("/brands/{bid}")
+def brand_delete(bid: str, c: Caller = Depends(scoped("run-tools"))):
+    try:
+        return {"deleted": brands.delete(bid)}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+class DesignBody(BaseModel):
+    design: dict
+
+
+@api.post("/brands/suggest")
+def brand_suggest(body: DesignBody, c: Caller = Depends(scoped("read-outputs"))):
+    """A brand kit draft drawn from a design's colours and fonts (not saved)."""
+    return brands.suggest(body.design)
+
+
+@api.post("/brands/{bid}/apply")
+def brand_apply(bid: str, body: DesignBody, c: Caller = Depends(scoped("read-outputs"))):
+    """The design (as sent, not saved) in the kit's fonts, colours and logo: {design, notes}."""
+    kit = brands.get(bid)
+    if not kit:
+        raise HTTPException(404, "no such brand kit")
+    try:
+        doc, notes = brands.apply(body.design, kit)
+    except (ValueError, KeyError, TypeError) as e:
+        raise HTTPException(400, str(e))
+    return {"design": doc, "notes": notes}
+
+
 @api.get("/designs/{did}")
 def design_get(did: str, c: Caller = Depends(scoped("read-outputs"))):
     """One design with its pages and layers; see server/forge/designs.py."""
@@ -702,6 +778,22 @@ async def design_from_job(job: str, c: Caller = Depends(scoped("run-tools"))):
     except (ValueError, FileNotFoundError) as e:
         raise HTTPException(400, f"not a finished Picture to layers job: {e}")
     return {"id": doc["id"], "rev": doc["rev"], "notes": notes}
+
+
+class TraceIn(BaseModel):
+    layer: dict                 # a picture layer as it is in the design
+    detail: str = "medium"      # low, medium or high
+
+
+@api.post("/designs/trace")
+async def design_trace_layer(body: TraceIn, c: Caller = Depends(scoped("run-tools"))):
+    """A picture layer traced into a vector layer (VTracer) in the same place: returns
+    {layer, shapes}. Nothing is saved; the editor or agent puts the layer in its design."""
+    try:
+        layer, shapes = await asyncio.to_thread(design_trace.trace, body.layer, body.detail)
+    except (ValueError, KeyError, TypeError) as e:
+        raise HTTPException(400, str(e))
+    return {"layer": layer, "shapes": shapes}
 
 
 @api.post("/designs/import")

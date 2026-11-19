@@ -1,0 +1,55 @@
+{
+ "id": "print-upscale",
+ "name": "Print upscale",
+ "summary": "A picture enlarged 2 x or 4 x with new fine detail, for print (300 dpi). SDXL with ControlNet Tile repaints it in overlapping tiles at low strength, then the original's colours are put back so only fine grain is added: nothing moves or changes colour. Cut-outs keep their transparency. Heavy: about 8-10 GB, roughly a minute per 1024 px tile.",
+ "category": "image",
+ "runtime": "audio",
+ "entry": "run.py",
+ "heavy": true,
+ "inputs": {
+  "image": {
+   "type": "image",
+   "label": "Picture",
+   "required": true
+  },
+  "scale": {
+   "type": "choice",
+   "label": "Enlarge",
+   "default": "2",
+   "choices": [
+    {"value": "2", "label": "2 x"},
+    {"value": "3", "label": "3 x"},
+    {"value": "4", "label": "4 x"}
+   ]
+  },
+  "detail": {
+   "type": "number",
+   "label": "How much new detail",
+   "default": 0.35,
+   "min": 0.15,
+   "max": 0.6,
+   "step": 0.05,
+   "help": "Low keeps it closest to the original; high invents more texture."
+  },
+  "prompt": {
+   "type": "text",
+   "label": "What it is (optional)",
+   "max_length": 600,
+   "help": "A few words help the model add the right kind of detail (\"watercolour street scene\", \"product photo\")."
+  },
+  "seed": {
+   "type": "number",
+   "label": "Seed",
+   "default": 1,
+   "min": 0,
+   "max": 2147483647,
+   "step": 1
+  }
+ },
+ "outputs": ["image"],
+ "results": ["upscaled.png"],
+ "model": "stabilityai/stable-diffusion-xl-base-1.0 + xinsir/controlnet-tile-sdxl-1.0 (+ madebyollin/sdxl-vae-fp16-fix)",
+ "model_name": "SDXL Tile upscale",
+ "licence": "SDXL base: CreativeML OpenRAIL++-M; ControlNet Tile: Apache 2.0; VAE fix: MIT (read from each model card, 2026-11-12). OpenRAIL allows commercial use of outputs with use restrictions.",
+ "source": "https://huggingface.co/xinsir/controlnet-tile-sdxl-1.0"
+}

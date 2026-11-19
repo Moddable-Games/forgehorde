@@ -7,7 +7,10 @@ from it by design_render / design_svg / design_psd, and nothing in it is ever fl
 
 One JSON file per design in data/designs/<id>.json:
     {"id", "name", "pages": [page, ...], "colours": ["#rrggbb", ...],
+     "brand": brand kit id (brands.py), "template": bool (offered as a template),
      "updated", "by", "rev"}
+Layers and pages may also carry "role" and "colour_role" (brands.py: what a brand kit
+replaces when it is applied); the renderers ignore them.
 A page (one design can hold a poster and its social card):
     {"id", "name", "width", "height",       points (1/72 inch); on screen pages 1 pt = 1 px
      "print": bool, "bleed": pt,            print pages extend the background into the bleed
@@ -75,7 +78,7 @@ def listing():
     for p in STORE.glob("*.json"):
         d = json.loads(p.read_text())
         pages = d.get("pages") or []
-        out.append({k: d.get(k) for k in ("id", "name", "updated", "by", "rev")}
+        out.append({k: d.get(k) for k in ("id", "name", "updated", "by", "rev", "brand", "template")}
                    | {"pages": [{k: pg.get(k) for k in ("id", "name", "width", "height", "print")} for pg in pages]})
     return sorted(out, key=lambda d: -(d["updated"] or 0))
 
@@ -206,7 +209,7 @@ def save(doc, who, base_rev=None):
         pg.setdefault("id", uuid.uuid4().hex[:8])
         for layer in walk(pg.get("layers")):
             layer.setdefault("id", uuid.uuid4().hex[:8])
-    out = {k: doc[k] for k in ("pages", "colours") if k in doc} | {
+    out = {k: doc[k] for k in ("pages", "colours", "brand", "template") if k in doc} | {
         "id": did, "name": (doc.get("name") or "Untitled design")[:80],
         "updated": round(time.time(), 3), "by": who, "rev": (stored or {}).get("rev", 0) + 1}
     tmp = _path(did).with_suffix(".tmp")

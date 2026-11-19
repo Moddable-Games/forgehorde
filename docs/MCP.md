@@ -59,6 +59,11 @@ claude mcp add-json forge '{"type": "http", "url": "http://127.0.0.1:8765/mcp",
 | `check_design(design_id)` | read-outputs | what may go wrong in print or online: low-resolution or stretched pictures, missing or restricted fonts, effects drawn as pictures |
 | `import_psd(path, name?)` | run-tools | a Photoshop file on this machine as a new design (layers, groups, blends; text editable when its font is installed). Returns `{id, rev, warnings}` |
 | `design_from_layers(job_id)` | run-tools | a finished `design-layers` job (run_tool on a picture) as a new design with editable text, subject and background layers. Returns `{id, rev, notes}` |
+| `trace_design_layer(design_id, layer, page?, detail?)` | run-tools | a picture layer (name or index) traced into a vector layer just above it; the picture is hidden. Returns `{id, rev, shapes}` |
+| `list_design_templates()` | read-outputs | starter templates and designs saved as templates |
+| `design_from_template(template, brand?, name?)` | run-tools | a new design from a template, in a brand kit's fonts, colours and logo. Returns `{id, rev, notes}` |
+| `list_brand_kits()` / `save_brand_kit(kit)` | read-outputs / run-tools | brand kits: five role colours, extra colours, heading and body fonts, logos |
+| `apply_brand_kit(design_id, brand)` | run-tools | a saved design restyled by a kit and saved. Returns `{id, rev, notes}` |
 
 A call without the scope fails with the reason ("this key lacks the 'run-tools' scope"); a connection without a valid key is refused with 401 before MCP starts.
 

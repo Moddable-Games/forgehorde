@@ -1,0 +1,503 @@
+[
+ {
+  "key": "social-card",
+  "name": "Social card",
+  "about": "Link preview (Open Graph, X, LinkedIn): 1200 x 630",
+  "pages": [
+   {
+    "name": "Social card",
+    "width": 1200,
+    "height": 630,
+    "print": false,
+    "bleed": 0,
+    "background": "#ffffff",
+    "colour_role": "background",
+    "layers": [
+     {
+      "type": "shape",
+      "shape": "rect",
+      "name": "Side band",
+      "x": 0,
+      "y": 0,
+      "w": 36,
+      "h": 630,
+      "fill": "#2255aa",
+      "radius": 0,
+      "colour_role": "primary"
+     },
+     {
+      "type": "text",
+      "name": "Headline",
+      "text": "Your headline goes here",
+      "x": 96,
+      "y": 150,
+      "w": 900,
+      "h": 82.08000000000001,
+      "font": "AvenirNext-Bold",
+      "size": 76,
+      "line": 1.08,
+      "spacing": 0,
+      "align": "left",
+      "fill": "#111111",
+      "role": "heading",
+      "colour_role": "text"
+     },
+     {
+      "type": "text",
+      "name": "Summary",
+      "text": "One or two lines saying what the page is about and why someone should open it.",
+      "x": 96,
+      "y": 360,
+      "w": 820,
+      "h": 43.2,
+      "font": "AvenirNext-Regular",
+      "size": 32,
+      "line": 1.35,
+      "spacing": 0,
+      "align": "left",
+      "fill": "#111111",
+      "role": "body",
+      "colour_role": "text"
+     },
+     {
+      "type": "shape",
+      "shape": "rect",
+      "name": "Underline",
+      "x": 96,
+      "y": 318,
+      "w": 140,
+      "h": 8,
+      "fill": "#2255aa",
+      "radius": 4,
+      "colour_role": "accent"
+     },
+     {
+      "type": "shape",
+      "shape": "rect",
+      "name": "Logo",
+      "x": 1000,
+      "y": 500,
+      "w": 140,
+      "h": 80,
+      "fill": "#00000000",
+      "stroke": "#888888",
+      "stroke_width": 2,
+      "radius": 8,
+      "role": "logo"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "key": "square-post",
+  "name": "Square post",
+  "about": "Instagram, Mastodon, LinkedIn feed: 1080 x 1080",
+  "pages": [
+   {
+    "name": "Square post",
+    "width": 1080,
+    "height": 1080,
+    "print": false,
+    "bleed": 0,
+    "background": "#ffffff",
+    "colour_role": "background",
+    "layers": [
+     {
+      "type": "shape",
+      "shape": "rect",
+      "name": "Panel",
+      "x": 72,
+      "y": 72,
+      "w": 936,
+      "h": 936,
+      "fill": "#2255aa",
+      "radius": 32,
+      "colour_role": "primary"
+     },
+     {
+      "type": "text",
+      "name": "Headline",
+      "text": "Big news, short and bold",
+      "x": 140,
+      "y": 300,
+      "w": 800,
+      "h": 100.80000000000001,
+      "font": "AvenirNext-Bold",
+      "size": 96,
+      "line": 1.05,
+      "spacing": 0,
+      "align": "left",
+      "fill": "#111111",
+      "role": "heading",
+      "colour_role": "on-primary"
+     },
+     {
+      "type": "text",
+      "name": "Details",
+      "text": "Add the when, the where and one reason to care.",
+      "x": 140,
+      "y": 640,
+      "w": 760,
+      "h": 51.300000000000004,
+      "font": "AvenirNext-Regular",
+      "size": 38,
+      "line": 1.35,
+      "spacing": 0,
+      "align": "left",
+      "fill": "#111111",
+      "role": "body",
+      "colour_role": "on-primary"
+     },
+     {
+      "type": "shape",
+      "shape": "rect",
+      "name": "Button",
+      "x": 140,
+      "y": 820,
+      "w": 320,
+      "h": 88,
+      "fill": "#2255aa",
+      "radius": 44,
+      "colour_role": "accent"
+     },
+     {
+      "type": "text",
+      "name": "Button label",
+      "text": "Find out more",
+      "x": 140,
+      "y": 846,
+      "w": 320,
+      "h": 36.8,
+      "font": "AvenirNext-Regular",
+      "size": 32,
+      "line": 1.15,
+      "spacing": 0,
+      "align": "centre",
+      "fill": "#111111",
+      "role": "body",
+      "colour_role": "on-accent"
+     },
+     {
+      "type": "shape",
+      "shape": "rect",
+      "name": "Logo",
+      "x": 820,
+      "y": 840,
+      "w": 140,
+      "h": 60,
+      "fill": "#00000000",
+      "stroke": "#888888",
+      "stroke_width": 2,
+      "radius": 8,
+      "role": "logo"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "key": "story",
+  "name": "Story",
+  "about": "Instagram and TikTok stories, phone wallpaper: 1080 x 1920",
+  "pages": [
+   {
+    "name": "Story",
+    "width": 1080,
+    "height": 1920,
+    "print": false,
+    "bleed": 0,
+    "background": "#ffffff",
+    "colour_role": "background",
+    "layers": [
+     {
+      "type": "shape",
+      "shape": "rect",
+      "name": "Top band",
+      "x": 0,
+      "y": 0,
+      "w": 1080,
+      "h": 760,
+      "fill": "#2255aa",
+      "radius": 0,
+      "colour_role": "primary"
+     },
+     {
+      "type": "text",
+      "name": "Headline",
+      "text": "Tonight only",
+      "x": 90,
+      "y": 420,
+      "w": 900,
+      "h": 120.0,
+      "font": "AvenirNext-Bold",
+      "size": 120,
+      "line": 1.0,
+      "spacing": 0,
+      "align": "left",
+      "fill": "#111111",
+      "role": "heading",
+      "colour_role": "on-primary"
+     },
+     {
+      "type": "text",
+      "name": "Details",
+      "text": "Doors at 8. Bring a friend.\nTickets at the link.",
+      "x": 90,
+      "y": 880,
+      "w": 900,
+      "h": 70.2,
+      "font": "AvenirNext-Regular",
+      "size": 52,
+      "line": 1.35,
+      "spacing": 0,
+      "align": "left",
+      "fill": "#111111",
+      "role": "body",
+      "colour_role": "text"
+     },
+     {
+      "type": "shape",
+      "shape": "rect",
+      "name": "Swipe hint",
+      "x": 390,
+      "y": 1700,
+      "w": 300,
+      "h": 12,
+      "fill": "#2255aa",
+      "radius": 6,
+      "colour_role": "accent"
+     },
+     {
+      "type": "shape",
+      "shape": "rect",
+      "name": "Logo",
+      "x": 90,
+      "y": 1520,
+      "w": 220,
+      "h": 100,
+      "fill": "#00000000",
+      "stroke": "#888888",
+      "stroke_width": 2,
+      "radius": 8,
+      "role": "logo"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "key": "poster-a3",
+  "name": "Poster A3",
+  "about": "Print: A3 (297 x 420 mm) with 3 mm bleed",
+  "pages": [
+   {
+    "name": "Poster A3",
+    "width": 842,
+    "height": 1191,
+    "print": true,
+    "bleed": 8.5,
+    "background": "#ffffff",
+    "colour_role": "background",
+    "layers": [
+     {
+      "type": "shape",
+      "shape": "rect",
+      "name": "Colour field",
+      "x": 0,
+      "y": 0,
+      "w": 842,
+      "h": 640,
+      "fill": "#2255aa",
+      "radius": 0,
+      "colour_role": "primary"
+     },
+     {
+      "type": "text",
+      "name": "Headline",
+      "text": "EVENT\nTITLE",
+      "x": 60,
+      "y": 260,
+      "w": 722,
+      "h": 142.5,
+      "font": "AvenirNext-Bold",
+      "size": 150,
+      "line": 0.95,
+      "spacing": 0,
+      "align": "left",
+      "fill": "#111111",
+      "role": "heading",
+      "colour_role": "on-primary"
+     },
+     {
+      "type": "text",
+      "name": "Date and place",
+      "text": "Friday 12 December, 8pm\nThe Old Market Hall",
+      "x": 60,
+      "y": 700,
+      "w": 722,
+      "h": 50.0,
+      "font": "AvenirNext-Bold",
+      "size": 40,
+      "line": 1.25,
+      "spacing": 0,
+      "align": "left",
+      "fill": "#111111",
+      "role": "heading",
+      "colour_role": "text"
+     },
+     {
+      "type": "text",
+      "name": "Details",
+      "text": "A paragraph about the event: who is playing, what to bring and how to get tickets. Keep it to three or four lines on a poster.",
+      "x": 60,
+      "y": 820,
+      "w": 600,
+      "h": 31.9,
+      "font": "AvenirNext-Regular",
+      "size": 22,
+      "line": 1.45,
+      "spacing": 0,
+      "align": "left",
+      "fill": "#111111",
+      "role": "body",
+      "colour_role": "text"
+     },
+     {
+      "type": "shape",
+      "shape": "rect",
+      "name": "Accent bar",
+      "x": 60,
+      "y": 670,
+      "w": 120,
+      "h": 10,
+      "fill": "#2255aa",
+      "radius": 0,
+      "colour_role": "accent"
+     },
+     {
+      "type": "shape",
+      "shape": "rect",
+      "name": "Logo",
+      "x": 642,
+      "y": 1060,
+      "w": 140,
+      "h": 80,
+      "fill": "#00000000",
+      "stroke": "#888888",
+      "stroke_width": 2,
+      "radius": 8,
+      "role": "logo"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "key": "flyer-a5",
+  "name": "Flyer A5",
+  "about": "Print: A5 (148 x 210 mm) with 3 mm bleed",
+  "pages": [
+   {
+    "name": "Flyer A5",
+    "width": 420,
+    "height": 595,
+    "print": true,
+    "bleed": 8.5,
+    "background": "#ffffff",
+    "colour_role": "background",
+    "layers": [
+     {
+      "type": "shape",
+      "shape": "rect",
+      "name": "Header",
+      "x": 0,
+      "y": 0,
+      "w": 420,
+      "h": 200,
+      "fill": "#2255aa",
+      "radius": 0,
+      "colour_role": "primary"
+     },
+     {
+      "type": "text",
+      "name": "Headline",
+      "text": "Headline",
+      "x": 32,
+      "y": 110,
+      "w": 356,
+      "h": 52.0,
+      "font": "AvenirNext-Bold",
+      "size": 52,
+      "line": 1.0,
+      "spacing": 0,
+      "align": "left",
+      "fill": "#111111",
+      "role": "heading",
+      "colour_role": "on-primary"
+     },
+     {
+      "type": "text",
+      "name": "Body",
+      "text": "Say what it is, who it is for and what to do next. Flyers are read in a few seconds, so keep it short.",
+      "x": 32,
+      "y": 232,
+      "w": 356,
+      "h": 19.5,
+      "font": "AvenirNext-Regular",
+      "size": 13,
+      "line": 1.5,
+      "spacing": 0,
+      "align": "left",
+      "fill": "#111111",
+      "role": "body",
+      "colour_role": "text"
+     },
+     {
+      "type": "shape",
+      "shape": "rect",
+      "name": "Call to action",
+      "x": 32,
+      "y": 470,
+      "w": 200,
+      "h": 44,
+      "fill": "#2255aa",
+      "radius": 22,
+      "colour_role": "accent"
+     },
+     {
+      "type": "text",
+      "name": "Call to action label",
+      "text": "Book now",
+      "x": 32,
+      "y": 482,
+      "w": 200,
+      "h": 18.4,
+      "font": "AvenirNext-Bold",
+      "size": 16,
+      "line": 1.15,
+      "spacing": 0,
+      "align": "centre",
+      "fill": "#111111",
+      "role": "heading",
+      "colour_role": "on-accent"
+     },
+     {
+      "type": "shape",
+      "shape": "rect",
+      "name": "Logo",
+      "x": 300,
+      "y": 520,
+      "w": 88,
+      "h": 48,
+      "fill": "#00000000",
+      "stroke": "#888888",
+      "stroke_width": 2,
+      "radius": 8,
+      "role": "logo"
+     }
+    ]
+   }
+  ]
+ }
+]
