@@ -40,6 +40,9 @@ export function playing(t, change) {
       field("Amplify", slider(sm.amp ?? 1, 0, 5, 0.01, (v) => change(() => { sm.amp = v; }, false)), "LMMS's Amplify, 100 % = as recorded"),
       check(sm.reverse, "Reversed", (v) => change(() => { sm.reverse = v; }, false)),
       sm.env ? el("p.audio-hint", {}, "Shaped by its LMMS volume envelope.") : null);
+  } else if (sm?.baked && t.wam && Object.keys(sm.keys || {}).length) {
+    out.push(el("p.audio-hint", {}, `Played by ${Object.keys(sm.keys).length} keys recorded from ${t.wam.label || t.wam.plugin} (WAM instrument below). `
+      + "Notes on other keys are pitched from the nearest."));
   } else if (sm?.baked && Object.keys(sm.keys || {}).length) {
     out.push(el("p.audio-hint", {}, `Played by samples LMMS made of its ${t.lmms?.instrument || "instrument"}: `
       + `${Object.keys(sm.keys).length} keys${sm.oneshot ? ", each hit rings out" : ""}. Notes on other keys are pitched from the nearest.`));
@@ -115,6 +118,12 @@ export function stem(t, change) {
   if (!t.stem?.src) return [];
   if (t.stem.basis == null) t.stem.basis = D.soundOf(t);   // made from the song as saved
   const stale = t.stem.basis !== D.soundOf(t);
+  if (t.stem.from === "wam") {
+    return [el("h4", {}, "Instrument render"),
+      check(t.stem.on, "Play the WAM instrument's render of this track", (v) => change(() => { t.stem.on = v; }, false),
+        "The whole part as the instrument played it, in place of the notes"),
+      stale ? el("p.audio-hint.bad", {}, "Made before the last changes to this track: render the track again to hear them.") : null];
+  }
   return [el("h4", {}, "LMMS render"),
     check(t.stem.on, "Play LMMS's render of this track", (v) => change(() => { t.stem.on = v; }, false),
       "Exactly what LMMS plays, in place of the notes and effects here"),

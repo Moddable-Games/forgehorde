@@ -53,3 +53,33 @@ here, because their licences do not allow it or are unknown:
 
 A local install is a folder under `isf/` like any other; keep its `pack.json` licence
 honest, and keep such folders out of the repository.
+
+## WAM instruments (`wam/`)
+
+Web Audio Modules: synths compiled for the browser, played on notes tracks in the Audio
+editor. None is bundled. `wam/catalogue.json` lists each one with its author, licence and
+where it is published; `wam/install.py` downloads them into `wam/installed/` (not
+committed, about 14 MB):
+
+    .venv/bin/python plugins/wam/install.py            all of them
+    .venv/bin/python plugins/wam/install.py obxd dexed  some
+
+| Instrument | API | Licence | Notes |
+|---|---|---|---|
+| OB-Xd | WAM 1 | GPL-3.0 | 15 preset banks |
+| Dexed | WAM 1 | GPL-3.0 | DX7 cartridges |
+| webDX7 | WAM 1 | MIT (engine Apache-2.0) | DX7 cartridges |
+| TAL-NoiseMaker | WAM 1 | GPL-2.0 | 4 preset banks |
+| Yoshimi | WAM 1 | GPL-2.0 | about 700 instruments in 23 banks (one missing upstream) |
+| Synth-101 | WAM 2 | MIT | settings instead of presets |
+| Spectrum: Modal | WAM 2 | MIT | quiet with its default settings |
+
+Each instrument runs in a frame the editor opens with `sandbox="allow-scripts"` and no
+same-origin, served from `/wam/` (`server/forge/wam.py`) with a Content-Security-Policy
+that only allows `/wam/`: the plug-in's code gets no cookie and cannot reach `/api`. The
+frame (`wam/host/`) shows the presets or settings and a keyboard, and renders notes on
+request in an OfflineAudioContext (stopping at every note, since WAM 1 synths take no
+times and both kinds start only with the render). The editor keeps what comes back as
+uploaded sounds: recorded keys for the track's sampler, or a render of the whole track as
+its stem. The WAM 1 adapters (bank and patch handling) are in `wam/host/host.js`; a WAM 2
+plug-in needs only an entry in the catalogue.

@@ -128,7 +128,7 @@ function drawNotesLane(g, st, t, top, colour, cw, c) {
   else if (src.kind === "missing") drawMissingNotes(g, st, t, top, cw, c);
   else drawNoteBars(g, st, t, top, colour, cw);
   const label = src.kind === "sample" ? `sample: ${name}` : src.kind === "missing"
-    ? `missing sample: ${name} (LMMS button: find it)` : src.kind === "lmms" ? `notes played by LMMS's ${t.lmms?.instrument || "instrument"}`
+    ? `missing sample: ${name} (LMMS button: find it)` : src.kind === "lmms" ? (t.wam ? `notes played by ${src.label}` : `notes played by LMMS's ${t.lmms?.instrument || "instrument"}`)
     : "notes played by the synth";
   g.font = "11px " + getComputedStyle(g.canvas).fontFamily;
   g.textBaseline = "top";

@@ -1,0 +1,174 @@
+{
+ "about": "WAM (Web Audio Modules) instruments for the Audio editor. Nothing here is bundled: plugins/wam/install.py downloads each plug-in from where its authors publish it into plugins/wam/installed/ (not committed), and the editor runs each one in a sandboxed frame. Licences are the authors'; GPL plug-ins are used as published, unchanged.",
+ "shared": {
+  "legacy": {
+   "base": "https://www.webaudiomodules.org/wamsynths/",
+   "files": [
+    "assets/lib/wam-controller.js",
+    "assets/lib/wam-processor.js",
+    "assets/lib/gunzip.js"
+   ]
+  },
+  "sdk": {
+   "url": "https://cdn.jsdelivr.net/npm/@webaudiomodules/sdk@0.0.12/dist/index.js",
+   "to": "sdk/index.js",
+   "licence": "MIT"
+  }
+ },
+ "plugins": [
+  {
+   "id": "obxd",
+   "name": "OB-Xd",
+   "api": "wam1",
+   "about": "Virtual analogue polysynth after the Oberheim OB-X.",
+   "author": "2DaT (web port: Jari Kleimola)",
+   "licence": "GPL-3.0",
+   "source": "https://github.com/2DaT/Obxd",
+   "base": "https://www.webaudiomodules.org/wamsynths/obxd/",
+   "files": [
+    "obxd.js",
+    "worklet/obxd.wasm.js",
+    "worklet/obxd.emsc.js",
+    "worklet/obxd-awp.js"
+   ],
+   "banks": [
+    "presets/ABS-OBXD-Custom Shop v1.fxb",
+    "presets/Breeze_Meat-n-Potatoes.fxb",
+    "presets/Breeze_Meat-n-Potatoes_rev1.fxb",
+    "presets/Breeze_Meat-n-Potatoes_rev3b.fxb",
+    "presets/factory.fxb",
+    "presets/FMR - OB-Xa Patch Book.fxb",
+    "presets/IW_OBXD Bank 1_Rev 1.11.fxb",
+    "presets/Joel.fxb",
+    "presets/Kujashi-OBXD-Bank.fxb",
+    "presets/OBXD Init Bank.fxb",
+    "presets/KVR Community Bank - Part 1.fxb",
+    "presets/KVR Community Bank - Part 2.fxb",
+    "presets/OBXd Bank by Rin_Elyran.fxb",
+    "presets/OBXD_AZurStudio.fxb",
+    "presets/Xenos Soundworks.fxb"
+   ]
+  },
+  {
+   "id": "dexed",
+   "name": "Dexed",
+   "api": "wam1",
+   "about": "FM synth modelled on the Yamaha DX7, reads DX7 cartridges.",
+   "author": "Pascal Gauthier (web port: Jari Kleimola)",
+   "licence": "GPL-3.0",
+   "source": "https://github.com/asb2m10/dexed",
+   "base": "https://www.webaudiomodules.org/wamsynths/dexed/",
+   "files": [
+    "dexed.js",
+    "wasm/dexed-base64.js",
+    "wasm/dexed-loader.js",
+    "dexed-awp.js"
+   ],
+   "banks": [
+    "presets/rom1A.syx",
+    "presets/steinber.syx",
+    "presets/SynprezFM_03.syx",
+    "presets/weird1.syx",
+    "presets/solange2.syx",
+    "presets/analog1.syx",
+    "presets/Dexed_01.syx"
+   ]
+  },
+  {
+   "id": "dx7",
+   "name": "webDX7",
+   "api": "wam1",
+   "about": "The DX7 engine from Google's music-synthesizer-for-android.",
+   "author": "Jari Kleimola (engine: Raph Levien, Google)",
+   "licence": "MIT (engine Apache-2.0)",
+   "source": "https://github.com/webaudiomodules/webdx7",
+   "base": "https://www.webaudiomodules.org/wamsynths/dx7/",
+   "files": [
+    "dx7-lib.js",
+    "dx7-awn.js",
+    "wasm/dx7.wasm.js",
+    "wasm/dx7.js",
+    "dx7-awp.js"
+   ],
+   "banks": [
+    "presets/rom1A.syx",
+    "presets/steinber.syx",
+    "presets/SynprezFM_03.syx",
+    "presets/weird1.syx",
+    "presets/solange2.syx",
+    "presets/analog1.syx",
+    "presets/Dexed_01.syx"
+   ]
+  },
+  {
+   "id": "noisemaker",
+   "name": "TAL-NoiseMaker",
+   "api": "wam1",
+   "about": "Three-oscillator virtual analogue synth.",
+   "author": "Patrick Kunz, TAL Software (web port: Jari Kleimola)",
+   "licence": "GPL-2.0",
+   "source": "https://tal-software.com/products/tal-noisemaker",
+   "base": "https://www.webaudiomodules.org/wamsynths/noisemaker/",
+   "files": [
+    "noisemaker.js",
+    "wasm/noisemaker-wasm.js",
+    "wasm/noisemaker-loader.js",
+    "noisemaker-awp.js"
+   ],
+   "banks": [
+    "presets/Factory.xml",
+    "presets/AzurStudio.xml",
+    "presets/EmergeAudio.xml",
+    "presets/RSemper.xml"
+   ]
+  },
+  {
+   "id": "yoshimi",
+   "name": "Yoshimi",
+   "api": "wam1",
+   "about": "Additive, subtractive and pad synthesis (ZynAddSubFX family), 700 instruments.",
+   "author": "Yoshimi team (web port: Jari Kleimola)",
+   "licence": "GPL-2.0",
+   "source": "https://github.com/Yoshimi/yoshimi",
+   "base": "https://www.webaudiomodules.org/wamsynths/yoshimi/",
+   "files": [
+    "yoshimi.js",
+    "worklet/yoshimi.wasm",
+    "worklet/yoshimi.js",
+    "worklet/yoshimi-awp.js"
+   ],
+   "bank_index": "banks/root.json"
+  },
+  {
+   "id": "synth101",
+   "name": "Synth-101",
+   "api": "wam2",
+   "about": "Monophonic analogue synth in the style of a classic one-oscillator mono.",
+   "author": "Tom Burns (Sequencer Party)",
+   "licence": "MIT",
+   "source": "https://github.com/boourns/burns-audio-wam",
+   "base": "https://www.webaudiomodules.com/community/plugins/burns-audio/synth101/",
+   "files": [
+    "index.js",
+    "descriptor.json",
+    "EnvelopeGeneratorProcessor.js",
+    "SlewProcessor.js"
+   ]
+  },
+  {
+   "id": "modal",
+   "name": "Spectrum: Modal",
+   "api": "wam2",
+   "about": "Modal resonator voice: struck and bowed physical-model tones.",
+   "author": "Tom Burns (Sequencer Party)",
+   "licence": "MIT",
+   "source": "https://github.com/boourns/burns-audio-wam",
+   "base": "https://www.webaudiomodules.com/community/plugins/burns-audio/modal/",
+   "files": [
+    "index.js",
+    "descriptor.json",
+    "SpectrumModalCore.js"
+   ]
+  }
+ ]
+}

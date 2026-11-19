@@ -23,3 +23,6 @@ docs/trials/walk/*.jpg
 docs/trials/music/*.wav
 docs/trials/music/*.mmp
 docs/trials/film/*.mp4
+
+# WAM plug-ins: downloaded by plugins/wam/install.py, under their authors' licences
+plugins/wam/installed/

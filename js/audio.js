@@ -11,6 +11,7 @@ import * as P from "./audio/draw.js";
 import { Engine } from "./audio/engine.js";
 import * as Panels from "./audio/panels.js";
 import { openLmms } from "./audio/lmms-panel.js";
+import * as Wam from "./audio/wam.js";
 
 const IMPORT_KEY = "forge-audio-import";   // the Gallery leaves {src, name} here
 const POLL_MS = 4000;
@@ -179,7 +180,10 @@ function layout() {
   u.heads = el("div.audio-heads");
   u.arrange = el("canvas.audio-arrange");
   u.arrangeBox = el("div.audio-arrange-box", {}, u.arrange);
-  u.side = el("div.audio-side");
+  u.sideHead = el("div.audio-side-main");
+  u.sideMain = el("div.audio-side-main");
+  u.wamBox = el("div.audio-wam-box");   // kept between redraws: its instrument frame must not reload
+  u.side = el("div.audio-side", {}, u.sideHead, u.wamBox, u.sideMain);
   u.piano = el("canvas.audio-piano");
   u.rollBox = el("div.audio-roll-box", {}, u.piano);
   u.picker = el("dialog.audio-picker");
@@ -317,7 +321,9 @@ function drawSide() {
   const t = selectedTrack();
   const u = s.ui;
   if (!t) {
-    u.side.replaceChildren(el("h3", {}, "Track"), el("p.audio-hint", {}, "Pick a track to edit its notes, effects and automation."));
+    u.sideHead.replaceChildren(el("h3", {}, "Track"), el("p.audio-hint", {}, "Pick a track to edit its notes, effects and automation."));
+    u.sideMain.replaceChildren();
+    Wam.section(u.wamBox, null, wamCtx());
     return;
   }
   const views = [["", t.kind === "notes" ? "Notes" : "Clips"], ["gain", "Volume"], ["pan", "Pan"]].map(([k, label]) =>
@@ -346,7 +352,15 @@ function drawSide() {
           NOTE_LENGTHS.map(([v, label]) => el("option", { value: v, selected: +v === s.noteLen }, label)))));
   }
   parts.push(...Panels.effects(t, change, s.openFx), ...Panels.stem(t, change));
-  u.side.replaceChildren(...parts.filter((p) => p != null));
+  const shown = parts.filter((p) => p != null);
+  u.sideHead.replaceChildren(...shown.slice(0, 3));   // name, views, hint; then the instrument
+  u.sideMain.replaceChildren(...shown.slice(3));
+  Wam.section(u.wamBox, t, wamCtx());
+}
+
+// What the WAM instrument section needs from the editor.
+function wamCtx() {
+  return { track: selectedTrack, doc: () => s.doc, change };
 }
 
 // What the LMMS dialog needs from the editor.

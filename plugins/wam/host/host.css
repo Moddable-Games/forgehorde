@@ -1,0 +1,30 @@
+/* The WAM instrument frame (plugins/wam/host): presets, settings and a keyboard. It sits
+   inside the Audio editor's track panel, so it follows the page's dark look. */
+:root {
+  --bg: #fbfaf8; --panel: #ffffff; --line: #d9d6d0; --text: #23211e; --muted: #6f6b64;
+  --key: #ffffff; --key-down: #e06a2c; --black: #2b2926; --bad: #b3261e;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17181b; --panel: #202226; --line: #33363c; --text: #e6e8ec; --muted: #9aa1ad;
+    --key: #e9ebef; --key-down: #e06a2c; --black: #101114; --bad: #ff8a80;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 12px/1.4 system-ui, sans-serif; }
+main { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+.note { margin: 0; color: var(--muted); }
+.note.bad { color: var(--bad); }
+label.field { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+label.field select, label.field input { width: 60%; min-width: 0; }
+select, button { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 4px; font: inherit; padding: 2px 6px; }
+button { cursor: pointer; }
+.params { display: flex; flex-direction: column; gap: 4px; max-height: 170px; overflow-y: auto; padding-right: 4px; }
+.params label.field { font-size: 11px; }
+.row { display: flex; align-items: center; gap: 6px; }
+.keys { position: relative; height: 56px; display: flex; user-select: none; touch-action: none; }
+.key { flex: 1; background: var(--key); border: 1px solid var(--line); border-radius: 0 0 3px 3px; }
+.key.black { position: absolute; top: 0; height: 60%; background: var(--black); z-index: 1; border-color: var(--black); }
+.key.down { background: var(--key-down); }

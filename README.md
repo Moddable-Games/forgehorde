@@ -49,6 +49,7 @@ The Design editor's print PDF needs Ghostscript (`brew install ghostscript`); ev
 ## Changelog
 
 #### 2026-11-19
+- WAM instruments in the Audio editor: OB-Xd, Dexed, webDX7, TAL-NoiseMaker, Yoshimi and Synth-101 play a notes track. Each runs sealed off in its own frame with its presets (or settings) and a keyboard to try it; Record keys keeps one sample per pitch for the sampler (notes stay editable), Render the track keeps the whole part as its stem. The plug-ins are downloaded by `plugins/wam/install.py`, never bundled
 - Design editor (Studio): posters, social cards and other graphics as layers of pictures, real text, shapes and traced vectors, with opacity, 16 blend modes, shadows, glows and blur. Pages in screen sizes (social card, Instagram, story, thumbnail, banner) and print sizes (A5 to A2, letter, poster, business card) with 3 mm bleed; one design can hold several sizes, a new page bringing the layers along resized
 - The editor and every export draw with the same engine (Skia: CanvasKit in the page, skia-python on the server), so what is seen is what is exported; the two match to within a fraction of a level per pixel
 - Exports: PNG, JPEG, WebP, PDF with text and shapes kept as vectors, a print PDF (PDF/X-4 in CMYK, bleed, crop marks, transparent parts flattened at 300 dpi so blends and glows print as seen), SVG with its fonts inside, and PSD with one layer per layer; any export can be kept in the Gallery

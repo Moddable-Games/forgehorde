@@ -13,7 +13,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import audit, bench, children, evals, events, jobs, mcp_server, tools  # noqa: F401  (bench, evals and tools register job kinds)
+from . import audit, bench, children, evals, events, jobs, mcp_server, tools, wam  # noqa: F401  (bench, evals and tools register job kinds)
 from .auth import UI_COOKIE, UI_TOKEN, identify, is_local
 from .config import ROOT, SETTINGS, VERSION
 from .routes import api
@@ -97,6 +97,23 @@ for folder in ("css", "js", "img", "fonts"):
 
 if (ROOT / "docs" / "trials").exists():
     web.mount("/trials", StaticFiles(directory=ROOT / "docs" / "trials"), name="trials")
+
+
+@web.get("/wam/{path:path}")
+def wam_file(path: str, request: Request):
+    """WAM instruments for the Audio editor's sandboxed frames (server/forge/wam.py)."""
+    found = wam.resolve(path)
+    if not found:
+        return JSONResponse({"error": "no such file"}, 404)
+    file, kind = found
+    response = FileResponse(file, media_type=wam.media_type(file))
+    response.headers["Access-Control-Allow-Origin"] = "*"   # the frame's origin is opaque ("null")
+    response.headers["Cross-Origin-Resource-Policy"] = "cross-origin"
+    if kind == "host" or path.startswith("host/"):
+        response.headers["Cache-Control"] = "no-cache"
+    if kind == "host":
+        response.headers["Content-Security-Policy"] = wam.frame_policy(f"{request.url.scheme}://{request.url.netloc}")
+    return response
 
 
 @web.get("/llms.txt")

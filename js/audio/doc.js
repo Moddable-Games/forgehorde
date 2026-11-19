@@ -34,7 +34,8 @@ export function toJson(doc) {
 // stem LMMS rendered from an older fingerprint is out of date.
 export function soundOf(t) {
   const { notes, clips, sampler, synth, effects, effectsOn, chord, arp, automation } = t;
-  const text = JSON.stringify({ notes, clips, sampler, synth, effects, effectsOn, chord, arp, automation });
+  const wam = t.wam ? [t.wam.plugin, t.wam.state] : undefined;   // undefined leaves older fingerprints as they were
+  const text = JSON.stringify({ notes, clips, sampler, synth, effects, effectsOn, chord, arp, automation, wam });
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
   return (h >>> 0).toString(16);
@@ -51,6 +52,7 @@ export function sourceOf(t) {
   }
   const sm = t.sampler;
   if (!sm || sm.off) return { kind: "synth", label: "synth", short: "Synth" };
+  if (t.wam && Object.keys(sm.keys || {}).length) return { kind: "lmms", label: t.wam.label || t.wam.plugin, short: "WAM" };
   if (Object.keys(sm.keys || {}).length) return { kind: "lmms", label: `LMMS ${t.lmms?.instrument || "instrument"}`, short: "LMMS synth" };
   if (sm.src) return { kind: "sample", label: "sample", short: "Sample" };
   if (sm.orig) return { kind: "missing", label: "missing sample", short: "Missing" };

@@ -16,7 +16,9 @@ A track:
      "effects": [effect, ...], "effectsOn": bool,                  see lmms_effects.py
      "automation": {"gain"|"pan": {"points": [{"t", "v", "c"}]}},  c: step, linear, smooth
      "chord": {"type", "range"}, "arp": {...},                    LMMS's chord and arpeggio
-     "stem": {"src", "basis", "on"},                               LMMS's own render of the track
+     "stem": {"src", "basis", "on"},                               LMMS's (or a WAM's) render of the track
+     "wam": {"plugin", "state", "label"},                         a WAM instrument plays it (plugins/wam):
+                                                                   its recorded keys are the sampler's
      "lmms": {...}}                                                where it came from in LMMS
  "lmms": {"project", "file", "timesig", "master"}: the song came from LMMS (lmms_import.py)
 Audio clip: src is "job:<job id>/<file>" (a tool's output) or "upload:<id>", or null with
@@ -38,6 +40,7 @@ ID = re.compile(r"^[a-z0-9-]{4,40}$")
 SRC = re.compile(r"^(job:[0-9]{8}-[0-9]{6}-[0-9a-f]{6}/(?!.*\.\.)[A-Za-z0-9._/-]+|upload:[0-9a-f]{32}\.(wav|mp3|flac|ogg))$")
 WAVES = ("sine", "triangle", "square", "sawtooth")
 MAX_TRACKS = 64
+WAM_ID = re.compile(r"^[a-z0-9-]{1,40}$")
 MAX_EFFECTS = 16
 MAX_POINTS = 4000
 EFFECT_TYPES = ("reverbsc", "delay", "flanger", "amplifier", "bassbooster", "dualfilter", "eq",
@@ -128,6 +131,12 @@ def _check(doc):
                 _num(pt["v"], -1 if param == "pan" else 0, 2 if param == "gain" else 1, f"a {param} point")
                 if pt.get("c", "linear") not in ("step", "linear", "smooth"):
                     raise ValueError("an automation point's curve is step, linear or smooth")
+        w = t.get("wam")
+        if w is not None:
+            if not isinstance(w, dict) or not WAM_ID.match(str(w.get("plugin", ""))):
+                raise ValueError("a track's wam names a plug-in by its id (GET /api/plugins/wam)")
+            if len(json.dumps(w.get("state") or {})) > 20000 or len(str(w.get("label", ""))) > 200:
+                raise ValueError("a track's wam state is at most 20,000 characters")
         stem = t.get("stem")
         if stem and stem.get("src") is not None and not SRC.match(str(stem["src"])):
             raise ValueError("a stem's src is job:<job>/<file> or upload:<id>")

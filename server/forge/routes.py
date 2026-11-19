@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import audit, backends, brands, isf, bench, design_layers, design_out, design_trace, design_psd, design_render, designs, fonts, gallery, conversations, corpus, evals, films, events, history, jobs, keys, lmms, lmms_export, lmms_import, memory, overview, places, retrieve, reviews, search, songs, sprites, tools, uploads
+from . import audit, backends, brands, isf, bench, design_layers, design_out, design_trace, design_psd, design_render, designs, fonts, gallery, conversations, corpus, evals, films, events, history, jobs, keys, lmms, lmms_export, lmms_import, memory, overview, places, retrieve, reviews, search, songs, sprites, tools, uploads, wam
 from .auth import Caller, caller, scoped
 from .config import CATALOG, DATA, VERSION
 
@@ -829,6 +829,13 @@ def isf_file(pack: str, name: str, ext: str, c: Caller = Depends(scoped("read-ou
         return Response(isf.file(pack, name, ext), media_type=kind)
     except ValueError as e:
         raise HTTPException(404, str(e))
+
+
+@api.get("/plugins/wam")
+def wam_list(c: Caller = Depends(scoped("read-outputs"))):
+    """Every WAM instrument in plugins/wam/catalogue.json: [{id, name, api, about, author,
+    licence, source, installed, frame}]; install with plugins/wam/install.py."""
+    return wam.listing()
 
 
 @api.get("/fonts")

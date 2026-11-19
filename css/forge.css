@@ -882,3 +882,10 @@ ol.design-layers { list-style: none; margin: 0; padding: 0; display: grid; gap: 
 .fx-hint.fx-bad { color: var(--bad); }
 /* inspectors scroll; their parts keep their own height instead of shrinking to fit */
 .design-inspector > *, .video-inspector > * { flex-shrink: 0; }
+
+/* WAM instruments in the Audio editor's track panel (js/audio/wam.js) */
+.audio-side-main, .audio-wam-box { display: contents; }
+.audio-wam-box[hidden] { display: none; }
+.audio-wam { display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
+.audio-wam:empty { display: none; }
+.audio-wam-frame { width: 100%; border: 1px solid var(--line); border-radius: 6px; background: transparent; flex-shrink: 0; height: 200px; transition: height 0.15s; }
