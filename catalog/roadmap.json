@@ -380,6 +380,30 @@
      "status": "done"
     },
     {
+     "text": "Animated effect settings in the Video editor: keys along an effect or transition clip, each setting moving from key to key with an ease (steady, speed up, slow down, smooth, jump); shared code in js/fx/keys.js for the other editors",
+     "status": "done"
+    },
+    {
+     "text": "Effect kinds named and marked everywhere: filter (changes the picture under it), generator (draws its own), transition (one picture into the next)",
+     "status": "done"
+    },
+    {
+     "text": "Video: drag keys along the timeline, copy and paste them, and the same keys for movement (paths with more than a start and an end)",
+     "status": "next"
+    },
+    {
+     "text": "Audio editor: automation lanes for WAM instrument settings (WAM 2 takes timed automation natively) and for effect settings, beside the volume and pan lanes",
+     "status": "next"
+    },
+    {
+     "text": "Design editor: animated designs (moving social cards, banners) exported as video or GIF, using the same keys for effect layers and layer movement; until then a design's effect stays one still moment",
+     "status": "later"
+    },
+    {
+     "text": "Sound-driven effect settings: a key curve can follow a track's loudness or a frequency band instead of fixed keys",
+     "status": "idea"
+    },
+    {
      "text": "Installing other ISF packs locally from a URL, with their licence recorded and never redistributed",
      "status": "next"
     },

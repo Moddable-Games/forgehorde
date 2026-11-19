@@ -889,3 +889,13 @@ ol.design-layers { list-style: none; margin: 0; padding: 0; display: grid; gap: 
 .audio-wam { display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
 .audio-wam:empty { display: none; }
 .audio-wam-frame { width: 100%; border: 1px solid var(--line); border-radius: 6px; background: transparent; flex-shrink: 0; height: 200px; transition: height 0.15s; }
+
+/* ISF effect kinds and animated settings (js/fx/controls.js, js/fx/keys.js) */
+.fx-badge { display: inline-block; min-width: 2.6em; padding: 0 4px; border-radius: 3px; font-size: 10px; font-weight: 700;
+  text-align: center; letter-spacing: 0.04em; color: var(--bg); background: var(--muted); }
+.fx-badge[data-kind="filter"] { background: var(--accent); color: var(--accent-ink); }
+.fx-badge[data-kind="generator"] { background: var(--cool); }
+.fx-badge[data-kind="transition"] { background: var(--text); }
+.video-key { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.video-key select { flex: 1; min-width: 0; }
+.video-key.on > button:first-child { border-color: var(--accent); color: var(--accent); }

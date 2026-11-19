@@ -22,6 +22,11 @@ length (a still picture panned and zoomed: parallax, Ken Burns, a title rising).
            everything on the tracks below it, its opacity as the effect's strength
     transition: "plugin" (an ISF transition), "params": across a cut on the tracks below:
            the picture before the clip's middle into the picture after it (no movement)
+    effect and transition clips may animate their settings with "keys":
+           [{"t" (seconds into the clip), "params" {input: value}, "ease"}], sorted by t;
+           numbers, colours and points move from key to key along the first key's ease
+           (linear, in, out, in-out, or hold: jump at the next key), on/off and choices
+           switch at the next key; params holds whatever no key sets (js/fx/keys.js)
 Audio clips ("audio") have "src", "offset", "gain", "fade_in", "fade_out".
 src is "job:<job id>/<file>" (a tool's output, layers and parts included) or
 "upload:<id>".
@@ -39,6 +44,8 @@ ID = re.compile(r"^[a-z0-9-]{4,40}$")
 SRC = re.compile(r"^(job:[0-9]{8}-[0-9]{6}-[0-9a-f]{6}/(?!.*\.\.)[A-Za-z0-9._/-]+"
                  r"|upload:[0-9a-f]{32}\.(png|jpg|webp|gif|wav|mp3|flac|ogg|mp4|webm))$")
 TYPES = {"visual": ("image", "video", "text", "effect", "transition"), "audio": ("audio",)}
+MAX_KEYS = 64
+KEY_EASES = ("linear", "in", "out", "in-out", "hold")
 PLUGIN = re.compile(r"^[A-Za-z0-9 _.+()-]{1,80}/[A-Za-z0-9 _.+()-]{1,80}$")
 FITS = ("cover", "contain", "none")
 EASES = ("linear", "in", "out", "in-out")
@@ -104,6 +111,21 @@ def _check(doc):
                     raise ValueError(f"{what}: plugin is an ISF effect id like forgehorde/Rain (GET /api/plugins/isf)")
                 if not isinstance(c.get("params", {}), dict) or len(json.dumps(c.get("params", {}))) > 4000:
                     raise ValueError(f"{what}: params is an object of the effect's inputs")
+                keys = c.get("keys")
+                if keys is not None:
+                    if not isinstance(keys, list) or len(keys) > MAX_KEYS:
+                        raise ValueError(f"{what}: keys is a list of at most {MAX_KEYS} keyframes")
+                    last = -1
+                    for k in keys:
+                        if not isinstance(k, dict) or not isinstance(k.get("params", {}), dict) \
+                                or len(json.dumps(k.get("params", {}))) > 4000:
+                            raise ValueError(f"{what}: a key is {{t, params, ease}} with params an object of the effect's inputs")
+                        _num(k.get("t", 0), 0, 3600, f"{what} key time")
+                        if k["t"] < last:
+                            raise ValueError(f"{what}: keys are sorted by time")
+                        last = k["t"]
+                        if k.get("ease", "linear") not in KEY_EASES:
+                            raise ValueError(f"{what}: a key's ease is one of {', '.join(KEY_EASES)}")
             elif c["type"] != "text" and not SRC.match(str(c.get("src", ""))):
                 raise ValueError(f"{what}: src is job:<job>/<file> or upload:<id>, not {c.get('src')!r}")
             if c["type"] == "text" and len(str(c.get("text", ""))) > 2000:

@@ -12,6 +12,7 @@ import * as P from "./film/draw.js";
 import { Engine } from "./film/engine.js";
 import * as ISF from "./fx/isf.js";
 import * as FX from "./fx/controls.js";
+import * as K from "./fx/keys.js";
 
 const IMPORT_KEY = "forge-video-import";   // the Gallery leaves {src, kind, name} here
 const POLL_MS = 4000;
@@ -370,6 +371,8 @@ function schedule() {
 function drawAll() {
   if (!s) return;
   drawFrame();
+  const c = selected();
+  if (!engine.play && c && K.keyed(c) && s.inspectorAt !== s.time) drawInspector();   // its controls show the values at the play head
   P.timeline(s.ui.timeline, s, s.c);
   s.ui.time.textContent = `${D.clock(s.time)} / ${D.clock(s.doc.length)}`;
 }
@@ -741,20 +744,55 @@ function addTransition() {
   });
 }
 
-// The chosen effect's controls, from its ISF header (js/fx/controls.js).
+// The chosen effect's controls, from its ISF header (js/fx/controls.js). Its settings can
+// be animated: keys along the clip (js/fx/keys.js), and the controls then show and change
+// the values at the play head.
 function effectControls(c) {
   const transition = c.type === "transition";
+  const frame = 1 / (s.doc.fps || 30);
+  const local = Math.min(c.length, Math.max(0, s.time - c.at));
+  const animated = K.keyed(c);
+  const shown = animated ? K.paramsAt(c, c.plugin, local) : c.params;
   return [
-    FX.effectPicker(c.plugin, (id) => change(() => { c.plugin = id; c.params = {}; }),
+    FX.effectPicker(c.plugin, (id) => change(() => { c.plugin = id; c.params = {}; delete c.keys; }),
       transition ? { kinds: ["transition"], label: "Transition" } : {}),
-    ...FX.effectInputs(c.plugin, c.params, (params, final) => {
-      if (final) change(() => { c.params = params; }, false);
-      else { c.params = params; touch(); schedule(); }
+    FX.kindNote(c.plugin),
+    ...FX.effectInputs(c.plugin, shown, (params, final) => {
+      const apply = () => { if (animated) K.setAt(c, c.plugin, local, params, frame); else c.params = params; };
+      if (final) change(apply, false);
+      else { apply(); touch(); schedule(); }
     }),
+    ...keyControls(c, local, frame),
     el("p.video-hint", {}, transition
-      ? "Put its middle on the cut: it goes from the picture before the middle to the picture after it, over the clip's length."
+      ? "Put its middle on the cut: it goes from the picture before the middle to the picture after it, over the clip's length. Its progress runs by itself; the other settings can be animated."
       : "The clip's opacity sets how strongly it shows; it works on every track below it."),
   ];
+}
+
+// The clip's animation: start it, or list its keys (go to one, how it moves on to the
+// next, delete it), add a key at the play head, or stop animating.
+function keyControls(c, local, frame) {
+  if (!FX.animatable(c.plugin)) return [];
+  if (!K.keyed(c)) {
+    return [el("div.video-row", {}, el("button.small", { type: "button",
+      title: "Change the settings over the clip's length: keys at its start and end, then change them at any moment",
+      onclick: () => change(() => K.start(c, c.plugin, c.length), false) }, "Animate settings"))];
+  }
+  const here = K.keyAt(c, local, frame);
+  const rows = c.keys.map((k, i) => el("div.video-key" + (k === here ? ".on" : ""), {},
+    el("button.small", { type: "button", title: "Move the play head to this key", onclick: () => seek(c.at + k.t) }, `${k.t.toFixed(2)} s`),
+    i < c.keys.length - 1
+      ? el("select", { "aria-label": "How it moves on to the next key", onchange: (e) => change(() => { k.ease = e.target.value; }, false) },
+        K.EASES.map(([v, label]) => el("option", { value: v, selected: (k.ease || "linear") === v }, label)))
+      : el("span.video-hint", {}, "Last key"),
+    el("button.small", { type: "button", title: "Delete this key", onclick: () => change(() => { c.keys.splice(i, 1); if (!c.keys.length) delete c.keys; }, false) }, "Delete")));
+  return [el("h4", {}, "Animation"),
+    el("p.video-hint", {}, here ? `Changes go into the key at ${here.t.toFixed(2)} s.`
+      : `Changes add a key at the play head, ${local.toFixed(2)} s into the clip.`),
+    ...rows,
+    el("div.video-row", {},
+      el("button.small", { type: "button", disabled: !!here, onclick: () => change(() => K.setAt(c, c.plugin, local, {}, frame), false) }, "Add key here"),
+      el("button.small", { type: "button", title: "Keep the settings at the play head for the whole clip", onclick: () => change(() => K.stop(c, c.plugin, local), false) }, "Stop animating"))];
 }
 
 // Cut the chosen clip (or the chosen track's clip under the play head) in two at the
@@ -779,6 +817,7 @@ function split() {
       b.ease = c.ease = "linear";
     }
     if ("offset" in c) b.offset = round(c.offset + cut * (c.type === "video" ? c.rate || 1 : 1));
+    if (c.plugin) K.split(c, b, c.plugin, cut);
     b.at = round(s.time);
     b.length = round(c.length - cut);
     c.length = round(cut);
@@ -813,6 +852,7 @@ function choice(value, options, set) {
 
 function drawInspector() {
   const u = s.ui, c = selected();
+  s.inspectorAt = s.time;
   if (!c) {
     u.inspector.replaceChildren(
       el("h3", {}, "Film"),

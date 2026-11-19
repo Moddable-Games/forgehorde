@@ -3,6 +3,7 @@
 // play head and the film's end. `x0` is the second at the left edge and `zoom`
 // pixels per second.
 import * as D from "./doc.js";
+import * as FX from "../fx/controls.js";
 
 export const RULER = 26;   // px
 export const LANE = 52;    // px per track
@@ -104,8 +105,16 @@ function drawClip(g, st, c, clip, top, cw) {
   g.fillStyle = "rgba(0,0,0,0.35)";
   if (clip.fade_in > 0) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + clip.fade_in * st.zoom, y); g.lineTo(x, y + h); g.fill(); }
   if (clip.fade_out > 0) { g.beginPath(); g.moveTo(x + w, y); g.lineTo(x + w - clip.fade_out * st.zoom, y); g.lineTo(x + w, y + h); g.fill(); }
+  // keys of animated effect settings, as small diamonds along the bottom
+  if (clip.keys?.length) {
+    g.fillStyle = c.text;
+    for (const k of clip.keys) {
+      const kx = x + k.t * st.zoom, ky = y + h - 7;
+      g.beginPath(); g.moveTo(kx, ky - 4); g.lineTo(kx + 4, ky); g.lineTo(kx, ky + 4); g.lineTo(kx - 4, ky); g.closePath(); g.fill();
+    }
+  }
   // label
-  const label = clip.type === "text" ? `T  ${clip.text.split("\n")[0]}` : clip.type === "effect" || clip.type === "transition" ? `${clip.type === "effect" ? "FX" : "TR"}  ${clip.plugin.split("/").pop()}` : D.nameOf(clip.src);
+  const label = clip.type === "text" ? `T  ${clip.text.split("\n")[0]}` : clip.type === "effect" || clip.type === "transition" ? `${FX.KINDS[FX.kindOf(clip.plugin)].short}  ${clip.plugin.split("/").pop()}${clip.keys?.length ? "  (animated)" : ""}` : D.nameOf(clip.src);
   g.font = "11px " + getComputedStyle(g.canvas).fontFamily;
   const tw = g.measureText(label).width + 8;
   g.fillStyle = c.panel + "d0"; g.fillRect(Math.max(x, 0) + 3, y + 3, Math.min(tw, w - 6), 15);

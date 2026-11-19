@@ -49,6 +49,9 @@ The Design editor's print PDF needs Ghostscript (`brew install ghostscript`); ev
 ## Changelog
 
 #### 2026-11-19
+- Video editor: an effect's or transition's settings can change over the clip. Animate settings puts keys at its start and end; changing a setting anywhere else adds a key there, and each key says how it moves on to the next (steady, speed up, slow down, smooth or a jump). Keys show as diamonds on the clip and survive splitting it
+- Effects are marked by kind wherever they are chosen or shown: FX filters change the picture under them, GEN generators draw their own, TR transitions go from one shot to the next
+- Example films: Rooftop C11 now has transitions at both cuts and three animated effects (a focus pull, neon bloom waking up, a colour shudder at the end); a new Transitions sampler shows seven transitions between District 42 scenes, each named as it plays
 - WAM instruments in the Audio editor: OB-Xd, Dexed, webDX7, TAL-NoiseMaker, Yoshimi and Synth-101 play a notes track. Each runs sealed off in its own frame with its presets (or settings) and a keyboard to try it; Record keys keeps one sample per pitch for the sampler (notes stay editable), Render the track keeps the whole part as its stem. The plug-ins are downloaded by `plugins/wam/install.py`, never bundled
 - Design editor (Studio): posters, social cards and other graphics as layers of pictures, real text, shapes and traced vectors, with opacity, 16 blend modes, shadows, glows and blur. Pages in screen sizes (social card, Instagram, story, thumbnail, banner) and print sizes (A5 to A2, letter, poster, business card) with 3 mm bleed; one design can hold several sizes, a new page bringing the layers along resized
 - The editor and every export draw with the same engine (Skia: CanvasKit in the page, skia-python on the server), so what is seen is what is exported; the two match to within a fraction of a level per pixel

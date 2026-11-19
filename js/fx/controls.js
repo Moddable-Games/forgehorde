@@ -8,18 +8,38 @@ import * as ISF from "./isf.js";
 const hex = (v) => "#" + v.slice(0, 3).map((x) => Math.round(Math.min(1, Math.max(0, x)) * 255).toString(16).padStart(2, "0")).join("");
 const rgba = (h, a) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16) / 255).concat(a ?? 1);
 
+// The three kinds of ISF effect, told apart by their inputs (server/forge/isf.py): a
+// filter takes the picture under it (inputImage), a transition takes two (startImage,
+// endImage) and a progress, a generator takes none and draws its own picture.
+export const KINDS = {
+  filter: { name: "Filter", short: "FX", about: "Changes the picture under it (blur, colour, glitch, weather)." },
+  generator: { name: "Generator", short: "GEN", about: "Draws a picture of its own (patterns, noise, light) in place of what is under it; lower its opacity to lay it over." },
+  transition: { name: "Transition", short: "TR", about: "Goes from one picture to the next across a cut." },
+};
+const ORDER = ["filter", "generator", "transition"];
+
+export const kindOf = (id) => ISF.info(id)?.kind || "filter";
+
+export function kindNote(id) {
+  const k = KINDS[kindOf(id)];
+  return el("p.fx-hint.fx-kind", {}, el("span.fx-badge", { "data-kind": kindOf(id) }, k.short), ` ${k.name}. ${k.about}`);
+}
+
+// Whether the effect has settings to animate (a transition's progress runs by itself).
+export const animatable = (id) => ISF.controls(id).length > 0;
+
 // kinds: which of filter, generator, transition to offer; still: leave out feedback effects
-// (they build up over many frames, so a still picture shows nothing of them).
+// (they build up over many frames, so a still picture shows nothing of them). Grouped by
+// kind, then pack: "Filters from vidvox".
 export function effectPicker(plugin, onPick, { kinds = ["filter", "generator"], still = false, label = "Effect" } = {}) {
   const packs = {};
-  for (const p of ISF.listing()) {
-    if (p.audio || !kinds.includes(p.kind) || (still && p.persistent)) continue;
-    (packs[`${p.pack}: ${p.kind}s`] ||= []).push(p);
-  }
+  const items = ISF.listing().filter((p) => !p.audio && kinds.includes(p.kind) && !(still && p.persistent))
+    .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
+  for (const p of items) (packs[`${KINDS[p.kind].name}s from ${p.pack}`] ||= []).push(p);
   return el("label.fx-field", {}, label,
     el("select", { onchange: (e) => onPick(e.target.value) },
-      Object.entries(packs).map(([pack, items]) => el("optgroup", { label: pack },
-        items.map((p) => el("option", { value: p.id, selected: p.id === plugin }, p.name))))));
+      Object.entries(packs).map(([pack, list]) => el("optgroup", { label: pack },
+        list.map((p) => el("option", { value: p.id, selected: p.id === plugin }, `${KINDS[p.kind].short}  ${p.name}`))))));
 }
 
 export function effectInputs(plugin, params, set) {

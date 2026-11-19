@@ -3,6 +3,7 @@
 // its movement), plays it with its sounds through Web Audio, and records it in real
 // time to a WebM (the canvas's stream plus the mix).
 import * as D from "./doc.js";
+import * as K from "../fx/keys.js";
 import * as ISF from "../fx/isf.js";
 
 export class Engine {
@@ -118,7 +119,7 @@ export class Engine {
     if (t < cut) { this.draw(from.getContext("2d"), doc, t, null, index + 1); held(to, cut); }
     else { held(from, cut - step); this.draw(to.getContext("2d"), doc, t, null, index + 1); }
     const progress = Math.min(1, Math.max(0, (t - c.at) / c.length));
-    const out = ISF.apply(c.plugin, { ...(c.params || {}), progress }, { startImage: from, endImage: to }, t, W, H);
+    const out = ISF.apply(c.plugin, { ...K.paramsAt(c, c.plugin, t - c.at), progress }, { startImage: from, endImage: to }, t, W, H);
     g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(out || (progress < 0.5 ? from : to), 0, 0, W, H);   // a plain cut while the effect loads
@@ -160,7 +161,7 @@ export class Engine {
       // everything drawn so far (the tracks below) goes through the effect; the result
       // replaces it, mixed by the clip's opacity. Time is the film's, so an effect runs on
       // smoothly across cuts and renders the same every time.
-      const out = ISF.apply(c.plugin, c.params, g.canvas, t, g.canvas.width, g.canvas.height);
+      const out = ISF.apply(c.plugin, K.paramsAt(c, c.plugin, t - c.at), g.canvas, t, g.canvas.width, g.canvas.height);
       if (!out) return;
       g.save();
       g.setTransform(1, 0, 0, 1, 0, 0);
