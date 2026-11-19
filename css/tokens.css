@@ -8,6 +8,7 @@
   --panel: #202227;         /* plate */
   --panel-2: #292c33;       /* bevel */
   --field: #111215;         /* quench: inset fields */
+  --design-stage: #111215;  /* the Design editor's desk round the page */
   --line: #343841;
   --line-strong: #4a4f5b;
   --text: #ece8e0;
@@ -55,6 +56,7 @@
     --panel: #faf9f6;
     --panel-2: #f1eee8;
     --field: #ffffff;
+    --design-stage: #cfcbc2;
     --line: #d8d3c9;
     --line-strong: #bdb6a9;
     --text: #1f1d1a;

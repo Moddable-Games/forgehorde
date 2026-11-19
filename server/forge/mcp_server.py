@@ -4,6 +4,7 @@ Same keys, scopes and audit log as the REST API: the ASGI guard below reads
 the Bearer key before MCP sees the request, and each tool checks its scope.
 Documented in docs/MCP.md.
 """
+import asyncio
 import base64
 import functools
 import json
@@ -12,7 +13,7 @@ import time
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-from . import audit, backends, bench, conversations, events, films, jobs, lmms, songs, sprites, tools, uploads
+from . import audit, backends, bench, conversations, design_out, design_psd, design_render, designs, events, films, fonts, jobs, lmms, songs, sprites, tools, uploads
 from .auth import current, identify
 from .config import VERSION
 
@@ -190,26 +191,26 @@ def app():
 
 # ---- Studio documents: the same sprites, songs and films the editors open ----------
 
-STORES = {"sprite": sprites, "song": songs, "film": films}
+STORES = {"sprite": sprites, "song": songs, "film": films, "design": designs}
 
 
 def _store(kind):
     if kind not in STORES:
-        raise ValueError("kind is sprite, song or film")
+        raise ValueError("kind is sprite, song, film or design")
     return STORES[kind]
 
 
 @server.tool()
 @_logged("list_documents", "read-outputs")
 async def list_documents(kind: str) -> list[dict]:
-    """Studio documents of one kind ("sprite", "song" or "film"), newest first, without their contents."""
+    """Studio documents of one kind ("sprite", "song", "film" or "design"), newest first, without their contents."""
     return _store(kind).listing()
 
 
 @server.tool()
 @_logged("get_document", "read-outputs")
 async def get_document(kind: str, doc_id: str) -> dict:
-    """One sprite, song or film with everything in it (schemas in docs/API.md). Sprite cels are PNG data URLs."""
+    """One sprite, song, film or design with everything in it (schemas in docs/API.md). Sprite cels are PNG data URLs."""
     d = _store(kind).get(doc_id)
     if not d:
         raise ValueError(f"no such {kind}")
@@ -219,7 +220,7 @@ async def get_document(kind: str, doc_id: str) -> dict:
 @server.tool()
 @_logged("save_document", "run-tools")
 async def save_document(kind: str, document_json: str, base_rev: int = -1) -> dict:
-    """Create (no "id") or replace a sprite, song or film. base_rev is the rev you read (from get_document); a
+    """Create (no "id") or replace a sprite, song, film or design. base_rev is the rev you read (from get_document); a
     save based on an older rev than stored is refused, so a person's edits in the open editor are never
     overwritten unseen: read again and redo the change. -1 overwrites. Returns the saved document's id and rev."""
     store = _store(kind)
@@ -228,6 +229,57 @@ async def save_document(kind: str, document_json: str, base_rev: int = -1) -> di
     except store.Conflict as e:
         raise ValueError(f"changed since you read it: now rev {e.stored.get('rev')} by {e.stored.get('by')}") from e
     return {"id": out["id"], "rev": out["rev"], "name": out["name"]}
+
+
+@server.tool()
+@_logged("design_presets", "read-outputs")
+async def design_presets() -> dict:
+    """Page sizes for new designs (screen sizes in pixels, print sizes in points with bleed), the export
+    formats, and the fonts on this machine by PostScript name (a text layer's "font")."""
+    return designs.presets() | {"formats": {k: v[0] for k, v in design_out.FORMATS.items()},
+                                "fonts": [f["ps"] for f in fonts.listing()]}
+
+
+@server.tool()
+@_logged("export_design", "run-tools")
+async def export_design(design_id: str, format: str = "png", page: str = "", scale: float = 0, dpi: float = 0,
+                        all_pages: bool = False) -> dict:
+    """A design exported and kept in the Gallery (collection Designs). format: png, jpeg, webp, pdf (screen
+    colours), print (PDF/X-4 in CMYK with bleed and crop marks), svg or psd (layers kept). page: id or index,
+    default the first. Returns {job, files, notes}; notes say what will differ (text as pictures in a PSD,
+    effects as SVG filters)."""
+    doc = designs.get(design_id)
+    if not doc:
+        raise ValueError("no such design")
+    return await asyncio.to_thread(design_out.keep, doc, format, current.get().name, page, scale or None, dpi or None,
+                                   True, all_pages)
+
+
+@server.tool()
+@_logged("check_design", "read-outputs")
+async def check_design(design_id: str) -> list[dict]:
+    """What may go wrong when a design is printed or posted: pictures below 300 dpi on print pages, stretched
+    pictures on screen pages, missing fonts or fonts that may not be embedded, effects drawn as pictures."""
+    doc = designs.get(design_id)
+    if not doc:
+        raise ValueError("no such design")
+    return await asyncio.to_thread(design_render.check, doc)
+
+
+@server.tool()
+@_logged("import_psd", "run-tools")
+async def import_psd(path: str, name: str = "") -> dict:
+    """A Photoshop file on this machine (under ~/Documents, ~/Desktop, ~/Downloads or /Applications/MAMP/htdocs)
+    as a new design: layers, groups, opacity and blend modes kept; text editable when its font is installed.
+    Returns {id, rev, warnings}."""
+    from pathlib import Path
+    p = Path(path).expanduser().resolve()
+    allowed = [Path.home() / "Documents", Path.home() / "Desktop", Path.home() / "Downloads", Path("/Applications/MAMP/htdocs")]
+    if p.suffix.lower() != ".psd" or not any(p.is_relative_to(a.resolve()) for a in allowed if a.exists()):
+        raise ValueError("a .psd file under ~/Documents, ~/Desktop, ~/Downloads or /Applications/MAMP/htdocs")
+    doc, warnings = await asyncio.to_thread(design_psd.import_psd, p.read_bytes(), name or p.stem)
+    out = designs.save(doc, current.get().name)
+    return {"id": out["id"], "rev": out["rev"], "warnings": warnings}
 
 
 @server.tool()

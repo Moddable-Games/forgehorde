@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import audit, backends, bench, gallery, conversations, corpus, evals, films, events, history, jobs, keys, lmms, lmms_export, lmms_import, memory, overview, places, retrieve, reviews, search, songs, sprites, tools, uploads
+from . import audit, backends, bench, design_out, design_psd, design_render, designs, fonts, gallery, conversations, corpus, evals, films, events, history, jobs, keys, lmms, lmms_export, lmms_import, memory, overview, places, retrieve, reviews, search, songs, sprites, tools, uploads
 from .auth import Caller, caller, scoped
 from .config import CATALOG, DATA, VERSION
 
@@ -583,6 +583,154 @@ def film_delete(fid: str, c: Caller = Depends(scoped("run-tools"))):
         return {"deleted": films.delete(fid)}
     except ValueError as e:
         raise HTTPException(400, str(e))
+
+
+# ---- designs (Studio: the Design editor) ---------------------------------------
+
+@api.get("/designs")
+def design_list(c: Caller = Depends(scoped("read-outputs"))):
+    """Every design, newest first, with its pages but not their layers."""
+    return designs.listing()
+
+
+@api.get("/design-presets")
+def design_presets(c: Caller = Depends(scoped("read-outputs"))):
+    """Page sizes (catalog/design-presets.json) and the export formats."""
+    return designs.presets() | {"formats": {k: v[0] for k, v in design_out.FORMATS.items()}}
+
+
+@api.get("/designs/{did}")
+def design_get(did: str, c: Caller = Depends(scoped("read-outputs"))):
+    """One design with its pages and layers; see server/forge/designs.py."""
+    try:
+        d = designs.get(did)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if not d:
+        raise HTTPException(404, "no such design")
+    return d
+
+
+class DesignIn(BaseModel):
+    design: dict
+    base_rev: int | None = None   # the rev your change started from; omit to overwrite
+
+
+@api.put("/designs")
+def design_save(body: DesignIn, c: Caller = Depends(scoped("run-tools"))):
+    """Create (no id) or replace a design. A base_rev older than the stored one is refused
+    with 409, as for the other editors' documents."""
+    try:
+        return designs.save(body.design, c.name, body.base_rev)
+    except designs.Conflict as e:
+        raise HTTPException(409, {"message": str(e), "rev": e.stored.get("rev"), "by": e.stored.get("by")})
+    except (ValueError, KeyError, TypeError) as e:
+        raise HTTPException(400, f"bad design: {e}")
+
+
+@api.delete("/designs/{did}")
+def design_delete(did: str, c: Caller = Depends(scoped("run-tools"))):
+    try:
+        return {"deleted": designs.delete(did)}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+def _design(did):
+    try:
+        d = designs.get(did)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if not d:
+        raise HTTPException(404, "no such design")
+    return d
+
+
+@api.get("/designs/{did}/export")
+def design_export(did: str, format: str = "png", page: str = "", scale: float | None = None, dpi: float | None = None,
+                  marks: bool = True, all: bool = False, c: Caller = Depends(scoped("read-outputs"))):
+    """The design as a file: format png, jpeg, webp, pdf, print (PDF/X-4 in CMYK), svg or psd;
+    page by id or index (default the first); all=true puts every page in one PDF.
+    Notes on what will differ come back in the X-Forge-Notes header (JSON)."""
+    try:
+        data, name, mime, notes = design_out.export(_design(did), format, page, scale, dpi, marks, all)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return Response(data, media_type=mime, headers={
+        "Content-Disposition": f'attachment; filename="{name}"', "X-Forge-Notes": json.dumps(notes)})
+
+
+class DesignKeep(BaseModel):
+    format: str = "png"
+    page: str = ""
+    scale: float | None = None
+    dpi: float | None = None
+    marks: bool = True
+    all: bool = False
+
+
+@api.post("/designs/{did}/keep")
+def design_keep(did: str, body: DesignKeep, c: Caller = Depends(scoped("run-tools"))):
+    """The export kept in the Gallery (collection Designs): returns {job, files, notes}."""
+    try:
+        return design_out.keep(_design(did), body.format, c.name, body.page, body.scale, body.dpi, body.marks, body.all)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@api.get("/designs/{did}/proof")
+def design_proof(did: str, page: str = "", scale: float = 1.0, c: Caller = Depends(scoped("read-outputs"))):
+    """How the page will look printed: drawn, taken to CMYK with the print profile and back (PNG)."""
+    try:
+        return Response(design_render.proof(designs.page_of(_design(did), page), min(max(scale, 0.05), 4)),
+                        media_type="image/png")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@api.get("/designs/{did}/check")
+def design_check(did: str, c: Caller = Depends(scoped("read-outputs"))):
+    """What may go wrong in print or on screen, per layer: [{page, layer, name, level, message}]."""
+    return design_render.check(_design(did))
+
+
+@api.post("/designs/import")
+async def design_import(request: Request, name: str = "", c: Caller = Depends(scoped("run-tools"))):
+    """A Photoshop file (PSD bytes as the body) as a new design: returns {id, rev, warnings}."""
+    data = await request.body()
+    if data[:4] != b"8BPS":
+        raise HTTPException(400, "not a Photoshop file (PSD)")
+    if len(data) > 400_000_000:
+        raise HTTPException(400, "PSD files up to 400 MB")
+    try:
+        doc, warnings = await asyncio.to_thread(design_psd.import_psd, data, name)
+        out = designs.save(doc, c.name)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"id": out["id"], "rev": out["rev"], "warnings": warnings}
+
+
+@api.get("/fonts")
+def font_list(c: Caller = Depends(scoped("read-outputs"))):
+    """Every font on this machine the Design editor can use, by PostScript name."""
+    return fonts.listing()
+
+
+@api.post("/fonts/refresh")
+def font_refresh(c: Caller = Depends(scoped("run-tools"))):
+    """Look for fonts again (after installing one)."""
+    return {"fonts": len(fonts.refresh())}
+
+
+@api.get("/fonts/{ps}/file")
+def font_file(ps: str, c: Caller = Depends(scoped("read-outputs"))):
+    """The font as one TrueType or OpenType file (variable fonts made static), for the editor."""
+    try:
+        path = fonts.file_for(ps)
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+    return FileResponse(path, media_type="font/otf" if path.suffix == ".otf" else "font/ttf",
+                        headers={"Cache-Control": "max-age=86400"})
 
 
 @api.get("/gallery")

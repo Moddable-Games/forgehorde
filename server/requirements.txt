@@ -6,3 +6,10 @@ mlx==0.32.4
 psutil==7.2.2
 pydantic==2.14.3
 uvicorn==0.54.0
+# Design editor: Skia drawing and PDF, PSD in and out, fonts, PDF boxes, tracing
+skia-python==144.1
+psd-tools[composite]==1.27.0
+fonttools==4.68.0
+brotli==1.2.1
+pypdf==7.1.1
+vtracer==0.6.15

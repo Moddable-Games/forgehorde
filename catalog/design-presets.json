@@ -1,0 +1,21 @@
+{
+  "about": "Page sizes the Design editor offers. Sizes are in points (1/72 inch); for screen sizes a point is a pixel. Print pages have a bleed (3 mm = 8.504 pt) and export at 300 dpi.",
+  "presets": [
+    {"id": "social-card", "group": "Screen", "name": "Social card (link preview)", "width": 1200, "height": 630, "print": false},
+    {"id": "instagram-square", "group": "Screen", "name": "Instagram square", "width": 1080, "height": 1080, "print": false},
+    {"id": "instagram-portrait", "group": "Screen", "name": "Instagram portrait", "width": 1080, "height": 1350, "print": false},
+    {"id": "story", "group": "Screen", "name": "Story (Instagram, TikTok)", "width": 1080, "height": 1920, "print": false},
+    {"id": "x-post", "group": "Screen", "name": "X or Bluesky post", "width": 1600, "height": 900, "print": false},
+    {"id": "youtube-thumbnail", "group": "Screen", "name": "YouTube thumbnail", "width": 1280, "height": 720, "print": false},
+    {"id": "banner", "group": "Screen", "name": "Website banner", "width": 1920, "height": 600, "print": false},
+    {"id": "a5", "group": "Print", "name": "A5 flyer", "width": 419.53, "height": 595.28, "print": true},
+    {"id": "a4", "group": "Print", "name": "A4", "width": 595.28, "height": 841.89, "print": true},
+    {"id": "a3", "group": "Print", "name": "A3 poster", "width": 841.89, "height": 1190.55, "print": true},
+    {"id": "a2", "group": "Print", "name": "A2 poster", "width": 1190.55, "height": 1683.78, "print": true},
+    {"id": "letter", "group": "Print", "name": "US Letter", "width": 612, "height": 792, "print": true},
+    {"id": "poster-18x24", "group": "Print", "name": "Poster 18 x 24 in", "width": 1296, "height": 1728, "print": true},
+    {"id": "business-card", "group": "Print", "name": "Business card (85 x 55 mm)", "width": 240.94, "height": 155.91, "print": true}
+  ],
+  "bleed": 8.504,
+  "dpi": 300
+}

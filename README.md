@@ -15,6 +15,8 @@ bin/forge
 
 Open http://127.0.0.1:8765. The browser on the same machine is signed in as the owner; agents use keys (`bin/forge-key new <name> chat,read-outputs`).
 
+The Design editor's print PDF needs Ghostscript (`brew install ghostscript`); everything else in it runs without.
+
 ## What is in it
 
 - **Compare** one prompt across several models, side by side.
@@ -45,6 +47,14 @@ Open http://127.0.0.1:8765. The browser on the same machine is signed in as the 
 | `data/` | Conversations, outputs, jobs, audit log, key hashes (not in git) |
 
 ## Changelog
+
+#### 2026-11-19
+- Design editor (Studio): posters, social cards and other graphics as layers of pictures, real text, shapes and traced vectors, with opacity, 16 blend modes, shadows, glows and blur. Pages in screen sizes (social card, Instagram, story, thumbnail, banner) and print sizes (A5 to A2, letter, poster, business card) with 3 mm bleed; one design can hold several sizes, a new page bringing the layers along resized
+- The editor and every export draw with the same engine (Skia: CanvasKit in the page, skia-python on the server), so what is seen is what is exported; the two match to within a fraction of a level per pixel
+- Exports: PNG, JPEG, WebP, PDF with text and shapes kept as vectors, a print PDF (PDF/X-4 in CMYK, bleed, crop marks, transparent parts flattened at 300 dpi so blends and glows print as seen), SVG with its fonts inside, and PSD with one layer per layer; any export can be kept in the Gallery
+- Photoshop files open as designs: layers, groups, blends and visibility kept, text layers editable when their font is installed; when the file's own saved picture differs from what can be redrawn, it is added as a hidden layer to compare
+- Print check lists pictures too small for 300 dpi, stretched pictures, missing fonts and fonts whose licence forbids embedding; Print colours shows the page as CMYK printing will show it
+- Pictures in the Gallery open in the Design editor; agents create, export and check designs through the API and MCP, and an open editor follows their saves
 
 #### 2026-11-18
 - Audio editor tracks show what plays them: a notes track that plays a sample draws the sample's waveform inside each note, LMMS instruments and the synth show as note bars, and each track is labelled Sample, LMMS synth, Synth, Audio or Missing

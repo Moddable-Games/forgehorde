@@ -28,7 +28,8 @@ THUMBS = DATA / "thumbs"
 KINDS = {".png": "image", ".jpg": "image", ".jpeg": "image", ".webp": "image", ".gif": "image",
          ".wav": "audio", ".mp3": "audio", ".flac": "audio", ".ogg": "audio",
          ".mp4": "video", ".webm": "video", ".mov": "video"}
-PART_KINDS = {**KINDS, ".html": "page", ".mid": "midi", ".json": "data"}
+PART_KINDS = {**KINDS, ".html": "page", ".mid": "midi", ".json": "data", ".pdf": "document", ".svg": "vector",
+              ".psd": "layered"}
 
 
 def _split(files, patterns):
@@ -42,7 +43,8 @@ def _split(files, patterns):
 # The Studio editors' renders (server/forge/renders.py): the everyday copy is the item,
 # the original a part. Not tools, so named here.
 EDITOR_RESULTS = {"video-editor": ("Video editor", ["*.mp4"]), "audio-editor": ("Audio editor", ["*.mp3"]),
-                  "sprite-editor": ("Sprite editor", ["*.gif", "*-frame.png"])}
+                  "sprite-editor": ("Sprite editor", ["*.gif", "*-frame.png"]),
+                  "design-editor": ("Design editor", ["*.png", "*.jpg", "*.webp"])}
 SDXL_STYLES = {"pixel-lora": "pixel-art LoRA", "pixel-party": "Pixel Party model"}
 
 
