@@ -100,6 +100,14 @@
     {
      "text": "OpenAI-compatible endpoint served by ForgeHorde (/v1/chat/completions and /v1/models behind the agent keys, streaming, reasoning kept apart), so Aider, Continue, Codex and Open WebUI use the local models",
      "status": "done"
+    },
+    {
+     "text": "OpenCode pointed at ForgeHorde's OpenAI-compatible endpoint: a fixed task set run against each local model, results in the bench",
+     "status": "later"
+    },
+    {
+     "text": "Adapters and fine-tunes made for agent harnesses (tool-call formats) tried against their base models on the same tasks",
+     "status": "later"
     }
    ]
   },
@@ -360,6 +368,32 @@
     {
      "text": "Sprite editor next: tweening between key frames (position, opacity, then shape), selections and copy/paste, export to the Sprite sheet tool's formats and to the Gallery, MCP tools for sprites",
      "status": "next"
+    }
+   ]
+  },
+  {
+   "title": "8. Plug-ins from anyone",
+   "why": "The editors take effects and instruments in open formats, ours and other people's, so the studio grows without us writing every piece.",
+   "steps": [
+    {
+     "text": "ISF effects in the Video and Design editors: filters, generators and transitions; our weather pack plus the VIDVOX collection; a browser check that lists what runs",
+     "status": "done"
+    },
+    {
+     "text": "Installing other ISF packs locally from a URL, with their licence recorded and never redistributed",
+     "status": "next"
+    },
+    {
+     "text": "WAM instruments and effects in the Audio editor, each in a sandboxed frame on its own origin (third-party code must not reach the API): WAM 2 community plug-ins (Synth-101, Spectrum Modal, DRM-16, reverbs, amps) and the legacy WAM 1 synths (OB-Xd, Dexed, DX7, TAL-NoiseMaker, Yoshimi), all tested and sounding in Chrome",
+     "status": "next"
+    },
+    {
+     "text": "Desktop VST/AU bridge (a native host process streaming audio and MIDI to the page) only if WAM leaves a gap that matters",
+     "status": "idea"
+    },
+    {
+     "text": "Sound-reactive ISF effects (audio and audioFFT inputs) from the Audio editor's tracks",
+     "status": "later"
     }
    ]
   }
