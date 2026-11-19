@@ -4,6 +4,7 @@
 //
 // Fonts and pictures load once and are kept; every frame's Skia objects are freed.
 import { urlOf } from "./doc.js";
+import * as ISF from "../fx/isf.js";
 
 let CK = null;
 let loading = null;
@@ -47,7 +48,7 @@ export function picture(src) {
   if (!got) {
     images.set(src, fetch(urlOf(src), { credentials: "same-origin" })
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(src))))
-      .then((buf) => { images.set(src, CK.MakeImageFromEncoded(buf) || null); onLoaded(); })
+      .then((buf) => { images.set(src, CK.MakeImageFromEncoded(buf) || null); clearEffects(); onLoaded(); })
       .catch(() => { images.set(src, null); onLoaded(); }));
   }
   return undefined;
@@ -256,7 +257,7 @@ function drawVector(c, layer, trash) {
   }
 }
 
-const DRAW = { text: drawText, image: drawImage, shape: drawShape, vector: drawVector };
+const DRAW = { text: drawText, image: drawImage, shape: drawShape, vector: drawVector, effect: () => {} };
 
 // ---- layers and pages ------------------------------------------------------------------------
 
@@ -332,6 +333,81 @@ export function drawPage(c, page, bleed = 0) {
     c.drawRect([0, 0, w + 2 * bleed, h + 2 * bleed], fillPaint(page.background, w + 2 * bleed, h + 2 * bleed, trash));
     c.restore();
   }
-  for (const layer of page.layers || []) drawLayer(c, layer, trash);
+  (page.layers || []).forEach((layer, i) => {
+    if (layer.type === "effect") drawEffect(c, page, i, layer, trash);
+    else drawLayer(c, layer, trash);
+  });
   for (const o of trash) o.delete();
+}
+
+// ---- ISF effect layers (plugins/README.md) -------------------------------------------------
+// An effect layer filters the whole page under it: that part of the page is drawn off
+// screen, passed through the effect (js/fx/isf.js, WebGL) and drawn back over the page.
+// Kept per layer until anything under it changes. Exports cannot run WebGL, so the editor
+// saves the result as the layer's "baked" picture (bakeEffects), which the server draws.
+
+const fxCache = new Map();   // layer id -> { key, img }
+ISF.whenReady(() => { clearEffects(); onLoaded(); });
+
+export function clearEffects() {
+  for (const { img } of fxCache.values()) img?.delete();
+  fxCache.clear();
+}
+
+// What an effect's picture is made from: everything under it plus its own settings.
+export function effectKey(page, index) {
+  const l = page.layers[index];
+  return JSON.stringify([page.width, page.height, page.background, page.layers.slice(0, index), l.plugin, l.params || {}, +l.time || 0]);
+}
+
+// The page under layer `index` with the effect applied, as RGBA pixels at `scale` pixels
+// per point: { width, height, pixels } or null while the effect (or a picture) loads.
+export function effectPixels(page, index, scale) {
+  const l = page.layers[index];
+  if (!ISF.info(l.plugin)) { ISF.catalogue().then(() => onLoaded()).catch(() => {}); return null; }
+  const W = Math.max(1, Math.round(+page.width * scale)), H = Math.max(1, Math.round(+page.height * scale));
+  const surface = CK.MakeSurface(W, H);
+  if (!surface) return null;
+  const c = surface.getCanvas();
+  c.clear(CK.TRANSPARENT);
+  c.scale(scale, scale);
+  drawPage(c, { ...page, layers: page.layers.slice(0, index) });
+  const snap = surface.makeImageSnapshot();
+  const pixels = snap.readPixels(0, 0, { width: W, height: H, colorType: CK.ColorType.RGBA_8888,
+    alphaType: CK.AlphaType.Unpremul, colorSpace: CK.ColorSpace.SRGB });
+  snap.delete(); surface.delete();
+  if (!pixels) return null;
+  const under = document.createElement("canvas");
+  under.width = W; under.height = H;
+  under.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer, pixels.byteOffset, pixels.length), W, H), 0, 0);
+  const out = ISF.apply(l.plugin, l.params, under, +l.time || 0, W, H);
+  if (!out) return null;
+  const read = document.createElement("canvas");   // WebGL pixels back as plain RGBA, top row first
+  read.width = W; read.height = H;
+  const g = read.getContext("2d");
+  g.drawImage(out, 0, 0);
+  return { width: W, height: H, pixels: g.getImageData(0, 0, W, H).data, canvas: read };
+}
+
+function drawEffect(c, page, index, l, trash) {
+  if (l.hidden) return;
+  const key = effectKey(page, index);
+  let got = fxCache.get(l.id);
+  if (!got || got.key !== key) {
+    const scale = Math.min(2, 2400 / Math.max(+page.width, +page.height));
+    const fx = effectPixels(page, index, scale);
+    if (fx) {
+      got?.img?.delete();
+      const img = CK.MakeImage({ width: fx.width, height: fx.height, colorType: CK.ColorType.RGBA_8888,
+        alphaType: CK.AlphaType.Unpremul, colorSpace: CK.ColorSpace.SRGB }, fx.pixels, fx.width * 4);
+      got = { key, img };
+      fxCache.set(l.id, got);
+    }
+  }
+  let img = got?.key === key ? got.img : null;
+  if (!img && l.baked) img = picture(l.baked);   // not ready here yet: the last saved picture
+  if (!img) return;
+  const p = new CK.Paint(); trash.push(p);
+  p.setAlphaf(Math.min(1, +(l.opacity ?? 1)));
+  c.drawImageRectCubic(img, [0, 0, img.width(), img.height()], [0, 0, +page.width, +page.height], 1 / 3, 1 / 3, p);
 }

@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import audit, backends, brands, bench, design_layers, design_out, design_trace, design_psd, design_render, designs, fonts, gallery, conversations, corpus, evals, films, events, history, jobs, keys, lmms, lmms_export, lmms_import, memory, overview, places, retrieve, reviews, search, songs, sprites, tools, uploads
+from . import audit, backends, brands, isf, bench, design_layers, design_out, design_trace, design_psd, design_render, designs, fonts, gallery, conversations, corpus, evals, films, events, history, jobs, keys, lmms, lmms_export, lmms_import, memory, overview, places, retrieve, reviews, search, songs, sprites, tools, uploads
 from .auth import Caller, caller, scoped
 from .config import CATALOG, DATA, VERSION
 
@@ -810,6 +810,25 @@ async def design_import(request: Request, name: str = "", c: Caller = Depends(sc
     except ValueError as e:
         raise HTTPException(400, str(e))
     return {"id": out["id"], "rev": out["rev"], "warnings": warnings}
+
+
+# ---- ISF plug-ins (effects for the Video and Design editors; plugins/README.md) ----
+
+@api.get("/plugins/isf")
+def isf_list(c: Caller = Depends(scoped("read-outputs"))):
+    """Every ISF effect in plugins/isf: [{id, name, pack, author, licence, source, description,
+    categories, inputs, filter, vertex}]."""
+    return isf.listing()
+
+
+@api.get("/plugins/isf/{pack}/{name}.{ext}")
+def isf_file(pack: str, name: str, ext: str, c: Caller = Depends(scoped("read-outputs"))):
+    """One effect's shader source (fs, or vs when it has one)."""
+    try:
+        kind = {"png": "image/png", "jpg": "image/jpeg"}.get(ext, "text/plain; charset=utf-8")
+        return Response(isf.file(pack, name, ext), media_type=kind)
+    except ValueError as e:
+        raise HTTPException(404, str(e))
 
 
 @api.get("/fonts")

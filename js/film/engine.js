@@ -3,6 +3,7 @@
 // its movement), plays it with its sounds through Web Audio, and records it in real
 // time to a WebM (the canvas's stream plus the mix).
 import * as D from "./doc.js";
+import * as ISF from "../fx/isf.js";
 
 export class Engine {
   constructor() {
@@ -82,15 +83,45 @@ export class Engine {
   // ---- drawing ---------------------------------------------------------------------
   // The frame at second t. `boxes` (optional array) gets each drawn clip's corners in
   // frame pixels, front clip last, so the preview can pick and drag what is under the pointer.
-  draw(g, doc, t, boxes) {
+  // `top`: draw only the tracks from this one down (a transition draws what is under it).
+  draw(g, doc, t, boxes, top = 0) {
     const W = doc.width, H = doc.height;
     g.save();
     g.fillStyle = doc.background || "#000";
     g.fillRect(0, 0, W, H);
     const visual = doc.tracks.filter((tr) => tr.kind === "visual" && !tr.hidden);
-    for (let i = visual.length - 1; i >= 0; i--) {
-      for (const c of visual[i].clips) if (D.covers(c, t)) this.drawClip(g, doc, c, t, boxes);
+    for (let i = visual.length - 1; i >= top; i--) {
+      for (const c of visual[i].clips) {
+        if (!D.covers(c, t)) continue;
+        if (c.type === "transition") this.drawTransition(g, doc, c, t, i);
+        else this.drawClip(g, doc, c, t, boxes);
+      }
     }
+    g.restore();
+  }
+
+  // An ISF transition across a cut on the tracks below it: the picture from just before
+  // the clip's middle (held) into the live picture after it, or the live picture into the
+  // one just after the middle (held), with progress 0 to 1 over the clip. Held frames do
+  // not move videos (they show the frame the video is on).
+  drawTransition(g, doc, c, t, index) {
+    const W = g.canvas.width, H = g.canvas.height, cut = c.at + c.length / 2, step = 1 / (doc.fps || 30);
+    const pad = (k) => {
+      const key = `${index}:${k}`;
+      let cv = (this.scratch ||= new Map()).get(key);
+      if (!cv) { cv = document.createElement("canvas"); this.scratch.set(key, cv); }
+      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+      return cv;
+    };
+    const from = pad("from"), to = pad("to");
+    const held = (cv, when) => { const was = this.hold; this.hold = true; this.draw(cv.getContext("2d"), doc, when, null, index + 1); this.hold = was; };
+    if (t < cut) { this.draw(from.getContext("2d"), doc, t, null, index + 1); held(to, cut); }
+    else { held(from, cut - step); this.draw(to.getContext("2d"), doc, t, null, index + 1); }
+    const progress = Math.min(1, Math.max(0, (t - c.at) / c.length));
+    const out = ISF.apply(c.plugin, { ...(c.params || {}), progress }, { startImage: from, endImage: to }, t, W, H);
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(out || (progress < 0.5 ? from : to), 0, 0, W, H);   // a plain cut while the effect loads
     g.restore();
   }
 
@@ -103,7 +134,7 @@ export class Engine {
       if (!media) return;
       const iw = media.naturalWidth || media.videoWidth, ih = media.naturalHeight || media.videoHeight;
       if (!iw || !ih) return;
-      if (c.type === "video" && !this.play) {
+      if (c.type === "video" && !this.play && !this.hold) {
         const want = Engine.videoTime(c, media, t);
         if (Math.abs(media.currentTime - want) > 0.02 && !media.seeking) media.currentTime = want;
       }
@@ -125,6 +156,18 @@ export class Engine {
         const x = c.align === "left" ? -w / 2 : c.align === "right" ? w / 2 : 0;
         lines.forEach((l, i) => g.fillText(l, x, -h / 2 + lh * (i + 0.5)));
       };
+    } else if (c.type === "effect") {
+      // everything drawn so far (the tracks below) goes through the effect; the result
+      // replaces it, mixed by the clip's opacity. Time is the film's, so an effect runs on
+      // smoothly across cuts and renders the same every time.
+      const out = ISF.apply(c.plugin, c.params, g.canvas, t, g.canvas.width, g.canvas.height);
+      if (!out) return;
+      g.save();
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalAlpha = Math.min(1, m.opacity);
+      g.drawImage(out, 0, 0, g.canvas.width, g.canvas.height);
+      g.restore();
+      return;
     } else return;
     g.save();
     g.globalAlpha = Math.min(1, m.opacity);

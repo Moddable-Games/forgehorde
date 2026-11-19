@@ -8,6 +8,8 @@
 import { el, get, send } from "./api.js";
 import * as D from "./design/doc.js";
 import * as K from "./design/draw.js";
+import * as ISF from "./fx/isf.js";
+import * as FX from "./fx/controls.js";
 
 const POLL_MS = 4000;
 const IMPORT_KEY = "forge-design-import";
@@ -32,6 +34,7 @@ export async function render(view, [did]) {
   };
   view.append(layout());
   K.whenLoaded(() => { fixTextHeights(); schedule(); });
+  ISF.catalogue().then(() => { if (s) drawInspector(); }).catch(() => {});
   try {
     await K.canvasKit();
     const [presets, fonts, templates, brands] = await Promise.all([get("/api/design-presets"), get("/api/fonts"),
@@ -118,7 +121,36 @@ function setDoc(doc, keepPlace = false) {
   if (doc.id) runCheck();
 }
 
+// Effect layers are drawn in the browser (WebGL); the server's exports need them as
+// pictures, so each one changed since its last picture is drawn at up to 4096 px and
+// uploaded as its "baked" picture before saving.
+async function bakeEffects() {
+  for (const pg of s.doc.pages) {
+    for (const [i, l] of (pg.layers || []).entries()) {
+      if (l.type !== "effect") continue;
+      Object.assign(l, { x: 0, y: 0, w: +pg.width, h: +pg.height });
+      const key = await hash(K.effectKey(pg, i));
+      if (l.baked && l.baked_key === key) continue;
+      await ISF.prepare(l.plugin);
+      const scale = Math.min(4, 4096 / Math.max(+pg.width, +pg.height));
+      const fx = K.effectPixels(pg, i, scale);
+      if (!fx) throw new Error(`The effect ${l.name || l.plugin} is still loading: save again in a moment.`);
+      const blob = await new Promise((ok) => fx.canvas.toBlob(ok, "image/png"));
+      const r = await fetch("/api/uploads", { method: "POST", credentials: "same-origin", body: blob });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+      l.baked = `upload:${(await r.json()).id}`;
+      l.baked_key = key;
+    }
+  }
+}
+
+async function hash(text) {
+  const d = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 async function save(asCopy = false) {
+  try { await bakeEffects(); } catch (e) { note(e.message, true); return false; }
   const body = D.toJson(s.doc);
   if (asCopy) { delete body.id; body.name = `${s.doc.name} (copy)`; }
   try {
@@ -239,7 +271,8 @@ function layout() {
           el("button.small", { type: "button", onclick: () => add("shape", { shape: "rect" }) }, "Rectangle"),
           el("button.small", { type: "button", onclick: () => add("shape", { shape: "ellipse" }) }, "Ellipse"),
           el("button.small", { type: "button", onclick: () => add("shape", { shape: "line", stroke: "#111111", stroke_width: 4, fill: null }) }, "Line"),
-          el("button.small", { type: "button", onclick: () => u.picture.click(), title: "A picture from this computer" }, "Picture file"), u.picture),
+          el("button.small", { type: "button", onclick: () => u.picture.click(), title: "A picture from this computer" }, "Picture file"), u.picture,
+          el("button.small", { type: "button", onclick: () => add("effect"), title: "Weather, glitch, halftone... over everything below it" }, "Effect")),
         el("h3.design-head", {}, "Layers"), u.layers,
         el("h3.design-head", {}, "Gallery pictures"), u.search, u.bin),
       u.stage,
@@ -423,7 +456,7 @@ function frame() {
     const pts = corners(l).map(([x, y]) => [s.ox + x * s.zoom, s.oy + y * s.zoom]);
     // the outline as a closed polyline: this CanvasKit build has no mutable Path (PathBuilder instead)
     c.drawPoints(CK.PointMode.Polygon, [...pts, pts[0]].flat(), paint("#ff7a1a", 1.5));
-    if (!l.locked) {
+    if (!l.locked && l.type !== "effect") {
       for (const [i, [x, y]] of handles(l).entries()) {
         if (i === 8) c.drawLine(...mid(pts[0], pts[1]), x, y, paint("#ff7a1a", 1));
         const r = HANDLE / 2;
@@ -481,7 +514,7 @@ function hit(px, py) {
   const list = page().layers;
   for (let i = list.length - 1; i >= 0; i--) {
     const l = list[i];
-    if (l.hidden || l.locked) continue;
+    if (l.hidden || l.locked || l.type === "effect") continue;   // an effect covers the page: pick it in the layers list
     const bx = boxOf(l);
     const [lx, ly] = toLocal(bx, px, py);
     const pad = 4 / s.zoom;
@@ -492,7 +525,7 @@ function hit(px, py) {
 
 function handleAt(e) {
   const l = selected();
-  if (!l || l.locked) return -1;
+  if (!l || l.locked || l.type === "effect") return -1;
   const r = s.ui.canvas.getBoundingClientRect();
   const x = e.clientX - r.left, y = e.clientY - r.top;
   return handles(l).findIndex(([hx, hy]) => Math.abs(hx - x) <= HANDLE && Math.abs(hy - y) <= HANDLE);
@@ -868,7 +901,7 @@ function drawLayers() {
   const rows = [...page().layers].reverse().flatMap((l) => row(l, 0));
   s.ui.layers.replaceChildren(...(rows.length ? rows : [el("li.design-hint", {}, "No layers yet: add text, a shape or a picture.")]));
 }
-const KIND = { text: "T", image: "Pic", rect: "Rect", ellipse: "Oval", line: "Line", path: "Path", vector: "Vec", group: "Grp" };
+const KIND = { effect: "FX", text: "T", image: "Pic", rect: "Rect", ellipse: "Oval", line: "Line", path: "Path", vector: "Vec", group: "Grp" };
 
 // ---- Gallery pictures ------------------------------------------------------------------------------
 
@@ -1065,7 +1098,28 @@ function fontControls(l) {
   ];
 }
 
+// An effect layer: which effect, its controls, the moment of a moving one, and how strongly it shows.
+function effectPanel(l) {
+  return [
+    el("h3.design-head", {}, "Effect"),
+    field("Name", el("input", { value: l.name || "", onchange: (e) => change(() => { l.name = e.target.value.slice(0, 80); }) })),
+    FX.effectPicker(l.plugin, (id) => change(() => { l.plugin = id; l.params = {}; l.name = id.split("/").pop(); }), { still: true }),
+    ...FX.effectInputs(l.plugin, l.params, (params, final) => {
+      if (final) change(() => { l.params = params; });
+      else { l.params = params; touch(); schedule(); }
+    }),
+    field("Moment (s)", slider(+l.time || 0, 0, 20, 0.1, (v) => { l.time = v; })),
+    field("Strength", slider(l.opacity ?? 1, 0, 1, 0.01, (v) => { l.opacity = v; })),
+    el("p.design-hint", {}, "It changes everything below it on the page. Moving effects show the moment you pick; exports keep the picture made when you save."),
+    el("div.design-row", {},
+      el("button.small", { type: "button", onclick: () => reorder(l, 1), title: "Towards the front" }, "Forward"),
+      el("button.small", { type: "button", onclick: () => reorder(l, -1), title: "Towards the back" }, "Back"),
+      el("button.small.danger", { type: "button", onclick: () => removeLayer(l), title: "Delete" }, "Delete")),
+  ];
+}
+
 function layerPanel(l) {
+  if (l.type === "effect") return effectPanel(l);
   const group = l.type === "group";
   const out = [
     el("h3.design-head", {}, { text: "Text", image: "Picture", shape: "Shape", vector: "Traced vector", group: "Group" }[l.type]),

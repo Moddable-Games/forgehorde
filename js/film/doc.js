@@ -32,6 +32,8 @@ export function clipDefaults(c) {
   const moved = { ease: "linear", fade_in: 0, fade_out: 0, ...out,
     from: { ...MOVE, ...(c.from || {}) }, to: { ...MOVE, ...(c.to || c.from || {}) } };
   if (c.type === "text") return { ...TEXT, text: "Title", ...moved };
+  if (c.type === "effect") return { params: {}, ...moved };
+  if (c.type === "transition") return { params: {}, ...out };   // an ISF transition across a cut below it   // an ISF effect over the tracks below (plugins/README.md)
   if (c.type === "video") return { fit: "cover", offset: 0, loop: true, rate: 1, ...moved };
   return { fit: "cover", ...moved };
 }

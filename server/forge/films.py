@@ -18,6 +18,10 @@ length (a still picture panned and zoomed: parallax, Ken Burns, a title rising).
     image: "src", "fit": "cover" | "contain" | "none"
     video: "src", "fit", "offset" (seconds into the video), "loop", "rate"
     text:  "text", "font", "size", "weight", "colour", "align", "spacing", "shadow"
+    effect: "plugin" (an ISF effect id, plugins/isf), "params" {input: value}; drawn over
+           everything on the tracks below it, its opacity as the effect's strength
+    transition: "plugin" (an ISF transition), "params": across a cut on the tracks below:
+           the picture before the clip's middle into the picture after it (no movement)
 Audio clips ("audio") have "src", "offset", "gain", "fade_in", "fade_out".
 src is "job:<job id>/<file>" (a tool's output, layers and parts included) or
 "upload:<id>".
@@ -34,7 +38,8 @@ STORE.mkdir(parents=True, exist_ok=True)
 ID = re.compile(r"^[a-z0-9-]{4,40}$")
 SRC = re.compile(r"^(job:[0-9]{8}-[0-9]{6}-[0-9a-f]{6}/(?!.*\.\.)[A-Za-z0-9._/-]+"
                  r"|upload:[0-9a-f]{32}\.(png|jpg|webp|gif|wav|mp3|flac|ogg|mp4|webm))$")
-TYPES = {"visual": ("image", "video", "text"), "audio": ("audio",)}
+TYPES = {"visual": ("image", "video", "text", "effect", "transition"), "audio": ("audio",)}
+PLUGIN = re.compile(r"^[A-Za-z0-9 _.+()-]{1,80}/[A-Za-z0-9 _.+()-]{1,80}$")
 FITS = ("cover", "contain", "none")
 EASES = ("linear", "in", "out", "in-out")
 MAX_TRACKS = 32
@@ -94,7 +99,12 @@ def _check(doc):
                 raise ValueError(f"{what}: a {kind} track holds {', '.join(TYPES[kind])} clips")
             _num(c.get("at", 0), 0, 3600, f"{what} start")
             _num(c.get("length", 1), 0.01, 3600, f"{what} length")
-            if c["type"] != "text" and not SRC.match(str(c.get("src", ""))):
+            if c["type"] in ("effect", "transition"):
+                if not PLUGIN.match(str(c.get("plugin", ""))):
+                    raise ValueError(f"{what}: plugin is an ISF effect id like forgehorde/Rain (GET /api/plugins/isf)")
+                if not isinstance(c.get("params", {}), dict) or len(json.dumps(c.get("params", {}))) > 4000:
+                    raise ValueError(f"{what}: params is an object of the effect's inputs")
+            elif c["type"] != "text" and not SRC.match(str(c.get("src", ""))):
                 raise ValueError(f"{what}: src is job:<job>/<file> or upload:<id>, not {c.get('src')!r}")
             if c["type"] == "text" and len(str(c.get("text", ""))) > 2000:
                 raise ValueError(f"{what}: text is at most 2000 characters")

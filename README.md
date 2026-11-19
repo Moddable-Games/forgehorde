@@ -61,6 +61,9 @@ The Design editor's print PDF needs Ghostscript (`brew install ghostscript`); ev
 - Brand kits and templates: a kit holds five role colours, a heading and a body font, and logos; five starter templates (social card, square post, story, A3 poster, A5 flyer) come out in the chosen kit, any design can be restyled by one or saved as a template, and a kit can be drafted from an existing design's colours and fonts
 - Design editor fixes: selecting a layer no longer freezes the canvas (hidden layers and new pictures now show at once), and every row in the layers list has its own delete button
 - Video editor: a title's words show in its Words box again
+- Effect plug-ins in the open ISF shader format, in the Video and Design editors: 289 effects offered, from our own Rain, Snow and Fog and the whole MIT-licensed VIDVOX collection (filters, generators and 68 transitions). An effect clip filters every track below it; a transition clip spans a cut; in a design an effect layer filters the page and is saved as a picture for every export. A pack is a folder of `.fs` files, so any ISF effect can be added
+- Multi-pass ISF effects (blurs, glows, bloom) draw in a single frame: each pass now hands its result to the next straight away; 34 VIDVOX effects written in desktop-only GLSL are listed as not running in the browser and left out
+- The inspectors keep the Words box and other fields at their full height instead of squashing them in long panels
 
 #### 2026-11-18
 - Audio editor tracks show what plays them: a notes track that plays a sample draws the sample's waveform inside each note, LMMS instruments and the synth show as note bars, and each track is labelled Sample, LMMS synth, Synth, Audio or Missing

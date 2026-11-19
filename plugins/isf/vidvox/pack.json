@@ -1,0 +1,7 @@
+{
+ "name": "VIDVOX ISF Files (sample)",
+ "author": "VIDVOX",
+ "licence": "MIT (LICENSE in this folder)",
+ "source": "https://github.com/Vidvox/ISF-Files",
+ "about": "A handful of the popular open-source effects from VIDVOX's ISF collection, unchanged, to check that third-party ISF plug-ins work here."
+}

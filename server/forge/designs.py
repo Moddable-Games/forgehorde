@@ -34,6 +34,11 @@ Types:
     vector: "paths": [{"d", "fill"}], "view": [w, h]   traced artwork, scaled to the box
     group:  "layers": [...]                 children keep page coordinates; a group's
             opacity, blend and effects apply to them together
+    effect: "plugin" (an ISF effect id, plugins/isf), "params" {input: value}, "time"
+            (the moment of a moving effect, seconds): filters the whole page under it.
+            Top level only. Drawn in the browser; the editor saves the result as "baked"
+            (a picture of the page) so exports have it, with "baked_key" naming what it
+            was made from
 A colour is "#rrggbb" or "#rrggbbaa". A fill is a colour or
     {"type": "linear" | "radial", "angle": degrees (0 = left to right), "stops": [[0-1, colour], ...]}
 """
@@ -50,7 +55,8 @@ ID = re.compile(r"^[a-z0-9-]{4,40}$")
 SRC = re.compile(r"^(job:[0-9]{8}-[0-9]{6}-[0-9a-f]{6}/(?!.*\.\.)[A-Za-z0-9._/-]+"
                  r"|upload:[0-9a-f]{32}\.(png|jpg|webp|gif))$")
 COLOUR = re.compile(r"^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$")
-TYPES = ("image", "text", "shape", "vector", "group")
+TYPES = ("image", "text", "shape", "vector", "group", "effect")
+PLUGIN = re.compile(r"^[A-Za-z0-9 _.+()-]{1,80}/[A-Za-z0-9 _.+()-]{1,80}$")
 BLENDS = ("normal", "multiply", "screen", "overlay", "darken", "lighten", "color-dodge", "color-burn",
           "hard-light", "soft-light", "difference", "exclusion", "hue", "saturation", "color", "luminosity")
 EFFECTS = ("shadow", "glow", "blur")
@@ -168,6 +174,14 @@ def _layer(layer, what):
         _num(layer.get("radius", 0), 0, MAX_SIDE, f"{what} radius")
         if layer.get("shape") == "path" and len(str(layer.get("d", ""))) > 200_000:
             raise ValueError(f"{what}: a path is at most 200000 characters")
+    elif t == "effect":
+        if not PLUGIN.match(str(layer.get("plugin", ""))):
+            raise ValueError(f"{what}: plugin is an ISF effect id like forgehorde/Rain (GET /api/plugins/isf)")
+        if not isinstance(layer.get("params", {}), dict) or len(json.dumps(layer.get("params", {}))) > 4000:
+            raise ValueError(f"{what}: params is an object of the effect's inputs")
+        _num(layer.get("time", 0), 0, 3600, f"{what} time")
+        if layer.get("baked") is not None and not SRC.match(str(layer["baked"])):
+            raise ValueError(f"{what}: baked is the picture the editor made of the effect, job:<job>/<file> or upload:<id>")
     elif t == "vector":
         paths = layer.get("paths") or []
         if len(paths) > 20000 or sum(len(str(p.get("d", ""))) for p in paths) > 4_000_000:
@@ -189,6 +203,8 @@ def check(doc):
         for layer in walk(pg.get("layers")):
             count += 1
             _layer(layer, f"layer {layer.get('name') or layer.get('id')!r}")
+            if layer.get("type") == "group" and any(c.get("type") == "effect" for c in walk(layer.get("layers"))):
+                raise ValueError("an effect layer filters the whole page, so it cannot sit in a group")
     if count > MAX_LAYERS:
         raise ValueError(f"at most {MAX_LAYERS} layers")
     for c in doc.get("colours") or []:

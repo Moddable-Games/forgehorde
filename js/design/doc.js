@@ -95,6 +95,9 @@ export function newLayer(type, page, extra = {}) {
       shape: "rect", fill: "#ff7a1a", stroke: null, stroke_width: 0, radius: 0,
       x: (W - side) / 2, y: (H - side) / 2, w: side, h: extra.shape === "line" ? 0 : side, ...extra };
   }
+  if (type === "effect") {   // an ISF effect over the whole page under it (plugins/README.md)
+    return { ...base, name: "Rain", plugin: "forgehorde/Rain", params: {}, time: 2, x: 0, y: 0, w: W, h: H, ...extra };
+  }
   if (type === "image") return { ...base, name: "Picture", fit: "fill", flip: false, x: 0, y: 0, w: W, h: H, ...extra };
   return { ...base, ...extra };
 }

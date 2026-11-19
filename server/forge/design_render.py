@@ -312,7 +312,14 @@ def _draw_vector(c, layer):
             c.drawPath(svg_path(p.get("d", "")), paint)
 
 
-DRAW = {"text": _draw_text, "image": _draw_image, "shape": _draw_shape, "vector": _draw_vector}
+def _draw_effect(c, layer):
+    """An ISF effect: the browser draws it; exports use the picture the editor saved of it
+    (the whole page with the effect applied), stretched over the layer's box (the page)."""
+    if layer.get("baked"):
+        _draw_image(c, {"src": layer["baked"], "w": layer.get("w", 0), "h": layer.get("h", 0), "fit": "fill"})
+
+
+DRAW = {"text": _draw_text, "image": _draw_image, "shape": _draw_shape, "vector": _draw_vector, "effect": _draw_effect}
 
 
 # ---- layers and pages -------------------------------------------------------------------
@@ -412,6 +419,8 @@ def _plain(layer):
     if any(e["type"] == "blur" for e in effects):
         return None
     t = layer["type"]
+    if t == "effect":   # a picture of the whole page under it
+        return None
     if t == "text" and not _solid(layer.get("fill", "#000000")):
         return None
     if t == "shape" and not (_solid(layer.get("fill")) and _solid(layer.get("stroke"))):
@@ -676,6 +685,11 @@ def check(doc):
                         say("warn", f"{dpi:.0f} dpi at this size; print wants 300. Upscale for print in its panel fixes it.")
                 elif ppp < 1:
                     say("warn", f"stretched to {1 / ppp:.1f} times its pixels: it will look soft.")
+            elif t == "effect":
+                if not layer.get("baked"):
+                    say("bad", "this effect is drawn in the browser and has no saved picture yet, so exports leave it out. Open the design in the editor and save it.")
+                else:
+                    say("note", "this effect is in exports as the picture the editor last saved; changes made outside the editor show after the next save there.")
             elif t == "text":
                 try:
                     f = fonts.find(layer.get("font") or fonts.DEFAULT)

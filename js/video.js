@@ -10,6 +10,8 @@ import { el, get, send } from "./api.js";
 import * as D from "./film/doc.js";
 import * as P from "./film/draw.js";
 import { Engine } from "./film/engine.js";
+import * as ISF from "./fx/isf.js";
+import * as FX from "./fx/controls.js";
 
 const IMPORT_KEY = "forge-video-import";   // the Gallery leaves {src, kind, name} here
 const POLL_MS = 4000;
@@ -42,6 +44,8 @@ export async function render(view, [fid]) {
   view.append(layout());
   s.c = P.colours(view);
   engine.onChange = () => schedule();
+  ISF.whenReady(() => schedule());   // an effect finished compiling: draw it
+  ISF.catalogue().then(() => { if (s) drawInspector(); }).catch(() => {});
   const sizer = new ResizeObserver(() => sizeTimeline());
   sizer.observe(s.ui.timeBox);
   try {
@@ -226,6 +230,8 @@ function layout() {
       u.inspector),
     el("div.video-tools", { role: "toolbar", "aria-label": "Timeline" },
       el("button.small", { type: "button", onclick: addText, title: "A title at the play head" }, "Add text"),
+      el("button.small", { type: "button", onclick: addEffect, title: "An effect (weather, glitch...) over everything below it, at the play head" }, "Add effect"),
+      el("button.small", { type: "button", onclick: addTransition, title: "A transition across the cut at the play head (it spans a second either side)" }, "Add transition"),
       el("button.small", { type: "button", onclick: split, title: "Cut the chosen clip at the play head (S)" }, "Split"),
       el("button.small", { type: "button", onclick: deleteClip, title: "Delete the chosen clip (Delete)" }, "Delete clip"),
       el("button.small", { type: "button", onclick: () => change(() => { s.track = D.addTrack(s.doc, "visual", "Visual").id; }) }, "Add visual track"),
@@ -707,6 +713,50 @@ function addText() {
   });
 }
 
+// An ISF effect clip (plugins/README.md) on its own track on top, so it covers every
+// clip below; rain by default, any other effect chosen in the inspector.
+function addEffect() {
+  change(() => {
+    const t = D.addTrack(s.doc, "visual", "Effects", 0);
+    const length = Math.max(3, round(s.doc.length - s.time)) || 3;
+    const clip = D.clipDefaults({ type: "effect", plugin: "forgehorde/Rain", params: {}, at: round(s.time), length });
+    t.clips.push(clip);
+    s.track = t.id;
+    s.clip = clip.id;
+    s.doc.length = Math.max(s.doc.length, round(s.time + length));
+  });
+}
+
+// A transition across the cut at the play head: one second, centred on it, on its own
+// track on top (it changes everything below).
+function addTransition() {
+  change(() => {
+    const t = D.addTrack(s.doc, "visual", "Transitions", 0);
+    const at = round(Math.max(0, s.time - 0.5));
+    const clip = D.clipDefaults({ type: "transition", plugin: "vidvox/Fade", params: {}, at, length: 1 });
+    t.clips.push(clip);
+    s.track = t.id;
+    s.clip = clip.id;
+    s.doc.length = Math.max(s.doc.length, round(at + 1));
+  });
+}
+
+// The chosen effect's controls, from its ISF header (js/fx/controls.js).
+function effectControls(c) {
+  const transition = c.type === "transition";
+  return [
+    FX.effectPicker(c.plugin, (id) => change(() => { c.plugin = id; c.params = {}; }),
+      transition ? { kinds: ["transition"], label: "Transition" } : {}),
+    ...FX.effectInputs(c.plugin, c.params, (params, final) => {
+      if (final) change(() => { c.params = params; }, false);
+      else { c.params = params; touch(); schedule(); }
+    }),
+    el("p.video-hint", {}, transition
+      ? "Put its middle on the cut: it goes from the picture before the middle to the picture after it, over the clip's length."
+      : "The clip's opacity sets how strongly it shows; it works on every track below it."),
+  ];
+}
+
 // Cut the chosen clip (or the chosen track's clip under the play head) in two at the
 // play head; the movement carries on from where the first half left it.
 function split() {
@@ -773,7 +823,7 @@ function drawInspector() {
       el("p.video-hint", {}, "Keys: Space play, S split, Delete, arrow keys move a clip by a frame, Cmd-Z undo, Cmd-S save."));
     return;
   }
-  const title = c.type === "text" ? "Text" : `${KIND_LABEL[c.type]}: ${D.nameOf(c.src)}`;
+  const title = c.type === "text" ? "Text" : c.type === "effect" ? "Effect" : c.type === "transition" ? "Transition" : `${KIND_LABEL[c.type]}: ${D.nameOf(c.src)}`;
   const parts = [el("h3", {}, title),
     el("div.video-grid2", {},
       field("Starts at (s)", num(c.at, (v) => { c.at = Math.max(0, v); }, { min: 0 })),
@@ -790,6 +840,7 @@ function drawInspector() {
         field("Letter spacing", num(c.spacing || 0, (v) => { c.spacing = v; }, { step: 1 }))),
       el("label.video-check", {}, el("input", { type: "checkbox", checked: !!c.shadow, onchange: (e) => change(() => { c.shadow = e.target.checked; }, false) }), "Shadow"));
   }
+  if (c.type === "effect" || c.type === "transition") parts.push(...effectControls(c));
   if (c.type === "image" || c.type === "video") {
     parts.push(field("Fit", choice(c.fit, [["cover", "Fill the frame"], ["contain", "Whole picture"], ["none", "Actual size"]], (v) => { c.fit = v; })));
   }
@@ -804,7 +855,7 @@ function drawInspector() {
       field("From second", num(c.offset, (v) => { c.offset = Math.max(0, v); }, { min: 0 })),
       field("Volume", num(c.gain ?? 1, (v) => { c.gain = Math.min(4, Math.max(0, v)); }, { step: 0.05, min: 0, max: 4 }))));
   }
-  parts.push(el("div.video-grid2", {},
+  if (c.type !== "transition") parts.push(el("div.video-grid2", {},
     field("Fade in (s)", num(c.fade_in || 0, (v) => { c.fade_in = Math.max(0, v); }, { min: 0 })),
     field("Fade out (s)", num(c.fade_out || 0, (v) => { c.fade_out = Math.max(0, v); }, { min: 0 }))));
   if (c.from) parts.push(...movement(c));

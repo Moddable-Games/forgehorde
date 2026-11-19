@@ -105,7 +105,7 @@ function drawClip(g, st, c, clip, top, cw) {
   if (clip.fade_in > 0) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + clip.fade_in * st.zoom, y); g.lineTo(x, y + h); g.fill(); }
   if (clip.fade_out > 0) { g.beginPath(); g.moveTo(x + w, y); g.lineTo(x + w - clip.fade_out * st.zoom, y); g.lineTo(x + w, y + h); g.fill(); }
   // label
-  const label = clip.type === "text" ? `T  ${clip.text.split("\n")[0]}` : D.nameOf(clip.src);
+  const label = clip.type === "text" ? `T  ${clip.text.split("\n")[0]}` : clip.type === "effect" || clip.type === "transition" ? `${clip.type === "effect" ? "FX" : "TR"}  ${clip.plugin.split("/").pop()}` : D.nameOf(clip.src);
   g.font = "11px " + getComputedStyle(g.canvas).fontFamily;
   const tw = g.measureText(label).width + 8;
   g.fillStyle = c.panel + "d0"; g.fillRect(Math.max(x, 0) + 3, y + 3, Math.min(tw, w - 6), 15);
