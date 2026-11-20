@@ -49,7 +49,8 @@ The Design editor's print PDF needs Ghostscript (`brew install ghostscript`); ev
 ## Changelog
 
 #### 2026-11-20
-- Video tool: Wan 2.1 T2V 1.3B removed (its files deleted); Wan 2.2 TI2V 5B, which made the hero's cloak loop, stays
+- Tidy-up (about 55 GB freed): Wan 2.1, Qwen-Image 2.1 and its Turbo, MiMo-V2.6 9B and Gemma 4 E4B removed, with an old ACE-Step copy, a second TripoSR and install caches. Video tool keeps Wan 2.2 TI2V 5B (it made the hero's cloak loop); image tool keeps FLUX.2 Klein and Z-Image-Turbo, and loses the Leave out box only Qwen-Image used
+- Eval and Workbench scoreboards mark models no longer on this machine as removed, keeping their scores
 - Sound tool (now Ambience and sound effects): MOSS-SoundEffect v2.0 beside Stable Audio Open, or both from the same prompt and seed. In a blind test MOSS sounded cleaner on hums, crowds and bells; Stable Audio was more varied and better at one-off events
 - Sound check tool: CLAP's score and pass, MOSS-Audio's notes on what it hears and what differs from the words, or both; the sound tool can add the same notes
 - Click picker (SAM cut-out, parallax): the dots now sit where the picture was clicked. The click box stretched wider than a wide picture, so dots were drawn too far right (the clicks themselves were always read correctly)

@@ -17,12 +17,14 @@ export async function render(view, [name]) {
   const set = sets.find((s) => s.name === name) || sets.find((s) => s.name === "moddable") || sets[0];
   const d = await get(`/api/evals/${set.name}`);
   const problems = Object.keys(d.problems).length;
+  // models taken off this machine keep their scores, marked as removed
+  const here = new Set((await get("/api/models").catch(() => [])).map((m) => m.id));
   view.append(
     pageHead("Evals", "How well each local model answers questions with a known answer, with and without the corpus."),
     tabs([...sets].sort((a, b) => (a.name !== "moddable") - (b.name !== "moddable"))
       .map((s) => [`#evals/${s.name}`, `${s.title} (${s.items})`]), `#evals/${set.name}`),
     el("p.small.muted.eval-about", {}, d.about),
-    board(set),
+    board(set, here),
     set.compare.length ? await qualityPanel(set.compare, set.items) : null,
     await runForm(set.name, problems, { ...set.embeddings, corpus: set.corpus }),
     questions(d));
@@ -30,7 +32,7 @@ export async function render(view, [name]) {
 
 // ---- scoreboard ------------------------------------------------------------
 
-function board(set) {
+function board(set, here) {
   const check = Object.keys(set.problems).length;
   return el("section.panel.panel-pad", {},
     el("div.panel-head", {}, el("h2", {}, "Scores"),
@@ -40,7 +42,7 @@ function board(set) {
         el("thead", {}, el("tr", {}, el("th", {}, "Model"), el("th", {}, "Closed book"),
           el("th", {}, "Word search"), el("th", {}, "Word and meaning search"), el("th.num", {}, "Gain"))),
         el("tbody", {}, set.compare.map((r) => el("tr", {},
-          el("td", {}, short(r.model)),
+          el("td", {}, short(r.model), here.size && !here.has(r.model) ? gone() : null),
           score(r.closed), score(r.words), score(r.hybrid),
           el("td.num", {}, r.gain === null ? "" : (r.gain > 0 ? "+" : "") + r.gain))))))
       : el("p.empty", {}, "No model has run this set yet."),
@@ -51,6 +53,10 @@ function board(set) {
         el("li", {}, "Gain: the better search over closed book, which is what the corpus adds before any fine-tuning."),
         el("li", {}, "Points: a reply earns the share of the answer it gets. Both parts of a two-part answer, or every file of an engine fix, is 1 point; one of two is 0.5."),
         el("li", {}, "A reply counts only when it holds the quoted answer or an accepted wording as whole words; never when it says it does not know, or when it was cut off while still reasoning."))));
+}
+
+export function gone() {
+  return el("span.pill.gone", { title: "No longer on this machine; its scores are kept for comparison" }, "removed");
 }
 
 function score(s) {

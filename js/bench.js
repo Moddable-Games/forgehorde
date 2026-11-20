@@ -2,6 +2,7 @@
 // speed and whether the task's tests passed.
 import { el, get, pageHead, send } from "./api.js";
 import { modelName } from "./message.js";
+import { gone } from "./evals.js";
 import { render as md } from "./md.js";
 
 export async function render(view, [runId, suiteId]) {
@@ -63,7 +64,7 @@ export async function render(view, [runId, suiteId]) {
         el("td", {}, sb.board[0] ? `${modelName(sb.board[0].model)}, ${sb.board[0].passed} of ${sb.board[0].total}` : "")))))) :
       el("p.empty.panel-pad", {}, "No scoreboards yet. Pick \"Every task\" above."));
 
-  if (runId === "suite" && suiteId) view.append(showSuite(suites.find((x) => x.id === suiteId), tasks));
+  if (runId === "suite" && suiteId) view.append(showSuite(suites.find((x) => x.id === suiteId), tasks, models));
   else if (runId) view.append(await showRun(runId));
   view.append(board, list);
 }
@@ -80,7 +81,8 @@ async function showRun(runId) {
       r.tests && !r.tests.passed ? el("details", {}, el("summary", {}, "Test output"), el("pre", {}, el("code", {}, r.tests.output))) : null))));
 }
 
-function showSuite(suite, tasks) {
+function showSuite(suite, tasks, models = []) {
+  const here = new Set(models.map((m) => m.id));
   if (!suite) return el("p.error", {}, "No such scoreboard.");
   const title = (id) => tasks.find((t) => t.id === id)?.title || id;
   return el("section.panel.flush", { id: "suite" },
@@ -88,7 +90,7 @@ function showSuite(suite, tasks) {
     el("div.scroll-x", {}, el("table.list.board", {},
       el("thead", {}, el("tr", {}, ["Model", "Tests passed", "", "Speed", "Time", "Failed"].map((h) => el("th", {}, h)))),
       el("tbody", {}, suite.board.map((b) => el("tr", {},
-        el("td", {}, el("strong", {}, modelName(b.model))),
+        el("td", {}, el("strong", {}, modelName(b.model)), here.size && !here.has(b.model) ? gone() : null),
         el("td.num", {}, `${b.passed} of ${b.total}`),
         el("td", {}, score(b.passed, b.total)),
         el("td.machine", {}, b.tokens_per_s ? `${b.tokens_per_s} tok/s` : ""),

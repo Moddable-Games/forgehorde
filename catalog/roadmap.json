@@ -63,7 +63,8 @@
    "steps": [
     {
      "text": "Ollama chat: Qwen3.5 9B (general), Qwen2.5-Coder 7B and MiMo-V2.6 9B (coding)",
-     "status": "done"
+     "status": "done",
+     "result": "2026-11-20: MiMo-V2.6 9B and Gemma 4 E4B removed (beaten by Qwen3.5 9B on every board); their scores stay on the boards, marked removed."
     },
     {
      "text": "MLX chat beside Ollama on the same model (Qwen3.5 9B 4-bit) to compare speed and memory",
@@ -163,7 +164,7 @@
     {
      "text": "Image models tool: Z-Image-Turbo, FLUX.2 Klein 4B/9B (mflux) and Qwen-Image 2.1 (stable-diffusion.cpp), reference images for Klein and Qwen, every engine sandboxed",
      "status": "done",
-     "result": "2026-11-15: one tool, a model per run; the trial's 27 script-made pictures brought in as jobs (bin/gallery-import.py) with the inputs that make them again."
+     "result": "2026-11-15: one tool, a model per run; the trial's 27 script-made pictures brought in as jobs (bin/gallery-import.py) with the inputs that make them again. 2026-11-20: Qwen-Image 2.1 and its Turbo removed from the tool and the machine (15 GB): dark, 20-25x slower than Klein, non-commercial."
     },
     {
      "text": "Gallery page: every picture and sound the tools made, filtered by collection, model, tool and prompt words; a collection as prompts against models; Run again and Use as reference",
@@ -187,6 +188,10 @@
     {
      "text": "ACE-Step 1.5 music sketches (MIT, MLX on Mac); MusicGen dropped (CC BY-NC weights); YuE2 for comparison (CC BY-NC) (music-sketch tool, 2026-11-16: 2B turbo + 1.7B MLX planner, sandboxed; 30 s of trip hop in 136 s, 75 s of it loading; asked for D minor, 143 of 144 notes Basic Pitch heard are in D minor. YuE2 left out: weights CC BY-NC.)",
      "status": "done"
+    },
+    {
+     "text": "Stable Audio 3 Medium (downloaded to ~/ai/stable-audio-3-medium, Stability AI Community Licence) against ACE-Step 1.5 on the same music prompts: keep the better one, remove the other's files",
+     "status": "next"
     },
     {
      "text": "SAM 2.1 cut-outs (click points in the UI, mask out)",

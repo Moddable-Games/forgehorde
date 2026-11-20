@@ -1,37 +1,103 @@
 {
  "id": "image-models",
  "name": "Image models",
- "summary": "Pictures from a prompt with the newer image models, run on this machine: Z-Image-Turbo, FLUX.2 Klein 4B and 9B (mflux on MLX, 4-bit) and Qwen-Image 2.1 (stable-diffusion.cpp on Metal). FLUX.2 Klein and Qwen-Image can also take reference images, to keep a character or object the same across pictures. Every engine runs sandboxed: no network, writes only in a temporary folder. Heavy: 9-12 GB while it runs.",
+ "summary": "Pictures from a prompt with the newer image models, run on this machine: Z-Image-Turbo, FLUX.2 Klein 4B and 9B (mflux on MLX, 4-bit). FLUX.2 Klein can also take reference images, to keep a character or object the same across pictures. The engine runs sandboxed: no network, writes only in a temporary folder. Heavy: 9-12 GB while it runs.",
  "category": "image",
  "runtime": "mflux",
  "entry": "run.py",
  "heavy": true,
  "inputs": {
-  "prompt": {"type": "text", "label": "Prompt", "required": true, "multiline": true, "max_length": 2000,
-             "help": "What to draw. Pixel art: say \"pixel art\" and ask for a plain flat magenta background for cut-outs."},
-  "model": {"type": "choice", "label": "Model", "default": "flux2-klein-4b",
-            "choices": [{"value": "flux2-klein-4b", "label": "FLUX.2 Klein 4B (Apache 2.0, about 1 min)"},
-                        {"value": "flux2-klein-9b", "label": "FLUX.2 Klein 9B (non-commercial, about 2 min)"},
-                        {"value": "z-image-turbo", "label": "Z-Image-Turbo (Apache 2.0, about 3 min, no references)"},
-                        {"value": "qwen-image-2.1", "label": "Qwen-Image 2.1 (non-commercial research licence, about 20 min)"},
-                        {"value": "qwen-image-2.1-turbo", "label": "Qwen-Image 2.1 Turbo (non-commercial, 8 steps)"}]},
-  "reference": {"type": "image", "label": "Reference image",
-                "help": "FLUX.2 Klein and Qwen-Image only: the character or object to keep. Transparent areas are shown on mid grey. Start the prompt with what to keep, for example \"Use the hooded knight in the reference image as the character\"."},
-  "reference2": {"type": "image", "label": "Second reference",
-                 "help": "Optional, same models: a second picture (a place, a style)."},
-  "shape": {"type": "choice", "label": "Size", "default": "square",
-            "choices": [{"value": "square", "label": "1024 x 1024"}, {"value": "wide", "label": "1344 x 768 (title screens)"},
-                        {"value": "tall", "label": "768 x 1344"}, {"value": "small", "label": "768 x 768 (faster)"}]},
-  "negative": {"type": "text", "label": "Leave out", "default": "", "max_length": 600,
-               "help": "Qwen-Image (not Turbo) only; the other models ignore it."},
-  "steps": {"type": "number", "label": "Steps", "default": 0, "min": 0, "max": 60, "step": 1,
-            "help": "0 = the model's own default (Klein 4, Z-Image-Turbo 9, Qwen-Image 20). Qwen-Image Turbo always takes its own 8 steps."},
-  "seed": {"type": "number", "label": "Seed", "default": 7, "min": 0, "max": 2147483647, "step": 1},
-  "count": {"type": "number", "label": "Images", "default": 1, "min": 1, "max": 4, "step": 1,
-            "help": "From the seed, seed + 1, ...; each takes about as long as the first."}
+  "prompt": {
+   "type": "text",
+   "label": "Prompt",
+   "required": true,
+   "multiline": true,
+   "max_length": 2000,
+   "help": "What to draw. Pixel art: say \"pixel art\" and ask for a plain flat magenta background for cut-outs."
+  },
+  "model": {
+   "type": "choice",
+   "label": "Model",
+   "default": "flux2-klein-4b",
+   "choices": [
+    {
+     "value": "flux2-klein-4b",
+     "label": "FLUX.2 Klein 4B (Apache 2.0, about 1 min)"
+    },
+    {
+     "value": "flux2-klein-9b",
+     "label": "FLUX.2 Klein 9B (non-commercial, about 2 min)"
+    },
+    {
+     "value": "z-image-turbo",
+     "label": "Z-Image-Turbo (Apache 2.0, about 3 min, no references)"
+    }
+   ]
+  },
+  "reference": {
+   "type": "image",
+   "label": "Reference image",
+   "help": "FLUX.2 Klein only: the character or object to keep. Transparent areas are shown on mid grey. Start the prompt with what to keep, for example \"Use the hooded knight in the reference image as the character\"."
+  },
+  "reference2": {
+   "type": "image",
+   "label": "Second reference",
+   "help": "Optional, FLUX.2 Klein only: a second picture (a place, a style)."
+  },
+  "shape": {
+   "type": "choice",
+   "label": "Size",
+   "default": "square",
+   "choices": [
+    {
+     "value": "square",
+     "label": "1024 x 1024"
+    },
+    {
+     "value": "wide",
+     "label": "1344 x 768 (title screens)"
+    },
+    {
+     "value": "tall",
+     "label": "768 x 1344"
+    },
+    {
+     "value": "small",
+     "label": "768 x 768 (faster)"
+    }
+   ]
+  },
+  "steps": {
+   "type": "number",
+   "label": "Steps",
+   "default": 0,
+   "min": 0,
+   "max": 60,
+   "step": 1,
+   "help": "0 = the model's own default (Klein 4, Z-Image-Turbo 9)."
+  },
+  "seed": {
+   "type": "number",
+   "label": "Seed",
+   "default": 7,
+   "min": 0,
+   "max": 2147483647,
+   "step": 1
+  },
+  "count": {
+   "type": "number",
+   "label": "Images",
+   "default": 1,
+   "min": 1,
+   "max": 4,
+   "step": 1,
+   "help": "From the seed, seed + 1, ...; each takes about as long as the first."
+  }
  },
- "outputs": ["image"],
- "model": "mflux-community/flux2-klein-4b-mflux-q4, flux2-klein-9b-mflux-q4, z-image-turbo-mflux-q4 (mflux 0.24.0); unsloth/Qwen-Image-2.1-GGUF and Qwen-Image-2.1-Turbo-GGUF Q4_K_M + Comfy-Org/Qwen-Image-2.1 VAE + Qwen/Qwen3-VL-8B-Instruct-GGUF Q4_K_M (stable-diffusion.cpp)",
- "licence": "Per model, read from each model card on Hugging Face (2026-11-15): FLUX.2 Klein 4B and Z-Image-Turbo Apache 2.0; FLUX.2 Klein 9B FLUX non-commercial licence; Qwen-Image 2.1 and its Turbo: Qwen research licence (non-commercial). mflux MIT, stable-diffusion.cpp MIT. Each picture's provenance names its own model and licence.",
- "source": "https://github.com/mflux-community/mflux, https://github.com/leejet/stable-diffusion.cpp"
+ "outputs": [
+  "image"
+ ],
+ "model": "mflux-community/flux2-klein-4b-mflux-q4, flux2-klein-9b-mflux-q4, z-image-turbo-mflux-q4 (mflux 0.24.0)",
+ "licence": "Per model, read from each model card on Hugging Face (2026-11-15): FLUX.2 Klein 4B and Z-Image-Turbo Apache 2.0; FLUX.2 Klein 9B FLUX non-commercial licence. mflux MIT. Each picture's provenance names its own model and licence.",
+ "source": "https://github.com/mflux-community/mflux"
 }

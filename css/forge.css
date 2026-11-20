@@ -120,6 +120,7 @@ p.lede { text-wrap: balance; }
 .pill.bad { color: var(--bad); background: var(--bad-soft); }
 .pill.warn { color: var(--warn); background: var(--warn-soft); }
 .pill.cool { color: var(--cool); background: var(--cool-soft); }
+.pill.gone { color: var(--muted); background: transparent; border: 1px solid var(--line); margin-left: 8px; font-weight: 500; }
 
 /* ---- tabs: switch between views of one page ---- */
 .tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
