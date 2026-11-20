@@ -117,6 +117,14 @@ function schedule(ctx, out, doc, loaded, from, to, when) {
   const pitch = doc.lmms?.master?.pitch || 0;
   for (const t of D.audible(doc)) {
     const stem = t.stem?.on && t.stem.src && loaded?.get(t.stem.src);
+    if (stem && t.stem.from === "wam") {
+      // a WAM render is the instrument alone: the track's effects still apply to it
+      // (LMMS stems below already carry LMMS's own effects and master volume)
+      const fxIn = ctx.createGain();
+      nodes.push(fxIn, ...FX.buildChain(ctx, fxIn, master, t.effects, t.effectsOn !== false));
+      nodes.push(...playStem(ctx, fxIn, doc, t, stem, from, to, when));
+      continue;
+    }
     if (stem) { nodes.push(...playStem(ctx, out, doc, t, stem, from, to, when)); continue; }   // LMMS applied its master volume
     const input = ctx.createGain();
     const vol = ctx.createGain();

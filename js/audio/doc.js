@@ -32,6 +32,15 @@ export function toJson(doc) {
 
 // A fingerprint of what shapes a track's sound (not its volume, pan, mute or solo): a
 // stem LMMS rendered from an older fingerprint is out of date.
+// What a WAM render holds: the notes and the instrument's settings. Effects play live over
+// it, so changing them does not make the render out of date.
+export function wamRenderOf(t) {
+  const text = JSON.stringify({ notes: t.notes, wam: t.wam ? [t.wam.plugin, t.wam.state] : null });
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return "w" + (h >>> 0).toString(16);
+}
+
 export function soundOf(t) {
   const { notes, clips, sampler, synth, effects, effectsOn, chord, arp, automation } = t;
   const wam = t.wam ? [t.wam.plugin, t.wam.state] : undefined;   // undefined leaves older fingerprints as they were

@@ -116,8 +116,9 @@ function effectBox(t, fx, i, change, openSet) {
 
 export function stem(t, change) {
   if (!t.stem?.src) return [];
-  if (t.stem.basis == null) t.stem.basis = D.soundOf(t);   // made from the song as saved
-  const stale = t.stem.basis !== D.soundOf(t);
+  const of = t.stem.from === "wam" ? D.wamRenderOf : D.soundOf;
+  if (t.stem.basis == null || (t.stem.from === "wam" && !String(t.stem.basis).startsWith("w"))) t.stem.basis = of(t);   // made from the song as saved
+  const stale = t.stem.basis !== of(t);
   if (t.stem.from === "wam") {
     return [el("h4", {}, "Instrument render"),
       check(t.stem.on, "Play the WAM instrument's render of this track", (v) => change(() => { t.stem.on = v; }, false),

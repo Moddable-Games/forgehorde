@@ -153,7 +153,7 @@ async function renderTrack(f, t, doc) {
   const src = await upload(wav(out.channels, out.rate, 0, soundEnd(out.channels, 0, out.channels[0].length)));
   t = f.ctx.doc().tracks.find((x) => x.id === t.id) || t;
   f.ctx.change(() => {
-    t.stem = { src, on: true, gain: t.gain * k, from: "wam" }; t.stem.basis = D.soundOf(t);
+    t.stem = { src, on: true, gain: t.gain * k, from: "wam" }; t.stem.basis = D.wamRenderOf(t);
     t.wam.renderFrom = madeFrom(t); t.wam.renderLabel = t.wam.label;
   });
   f.ctx.status("Rendered: the track now plays the render (untick it in the stem section to hear the keys).");
