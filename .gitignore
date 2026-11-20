@@ -26,3 +26,9 @@ docs/trials/film/*.mp4
 
 # WAM plug-ins: downloaded by plugins/wam/install.py, under their authors' licences
 plugins/wam/installed/
+
+# three.js for model-made 3D pages: downloaded by plugins/three/install.py (MIT)
+plugins/three/installed/
+
+# pixelfx effects for the Sprite editor: downloaded by plugins/pixelfx/install.py (MIT)
+plugins/pixelfx/installed/

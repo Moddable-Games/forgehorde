@@ -6,15 +6,9 @@
 // the last, their values hold.
 import * as ISF from "./isf.js";
 
-export const EASES = [["linear", "Steady"], ["in", "Speed up"], ["out", "Slow down"], ["in-out", "Smooth"], ["hold", "Jump at the next key"]];
+import { EASES, ease } from "./ease.js";
 
-const EASE = {
-  linear: (k) => k,
-  in: (k) => k * k,
-  out: (k) => 1 - (1 - k) * (1 - k),
-  "in-out": (k) => (k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k)),
-  hold: () => 0,
-};
+export { EASES };
 
 export const keyed = (thing) => Array.isArray(thing?.keys) && thing.keys.length > 0;
 
@@ -36,7 +30,7 @@ export function paramsAt(thing, plugin, t) {
   if (i === 0) return { ...base, ...keys[0].params };
   const a = keys[i - 1], b = keys[i];
   const k = b.t > a.t ? (t - a.t) / (b.t - a.t) : 1;
-  const e = (EASE[a.ease] || EASE.linear)(Math.min(1, Math.max(0, k)));
+  const e = ease(a.ease, k);
   const out = { ...base };
   const types = Object.fromEntries((ISF.info(plugin)?.inputs || []).map((x) => [x.NAME, x.TYPE]));
   for (const name of new Set([...Object.keys(a.params || {}), ...Object.keys(b.params || {})])) {

@@ -38,6 +38,7 @@ DEFAULTS = {
         "audio": os.path.expanduser("/Applications/MAMP/htdocs/rpgjs/tools/audio/.venv/bin/python"),
         "mflux": os.path.expanduser("~/.local/share/forge/mflux-venv/bin/python"),   # image-models (has Pillow)
         "music": os.path.expanduser("~/.local/share/forge/music-venv/bin/python"),   # stem-split (Demucs), audio-notes (Basic Pitch)
+        "moss": str(ROOT / ".cache" / "envs" / "moss-nano" / "bin" / "python"),          # voice-clone (MOSS-TTS-Nano, torch 2.7)
     },
     # Folders scanned for tools (each sub-folder with a tool.json).
     "tool_dirs": [str(ROOT / "tools")],

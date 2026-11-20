@@ -104,7 +104,8 @@ No key: 401. Missing scope: 403 with the scope named. Every call, allowed or not
 | `GET /api/song-notes?src=job:<job>/<file>` | read-outputs | the notes the audio notes tool found in that sound (its newest run on it): `{job, notes: [{start, end, pitch, velocity}]}` in seconds; 404 when it has not been run |
 | `GET /api/jobs` | read-outputs | latest jobs |
 | `GET /api/jobs/{id}` | read-outputs | status (`queued`, `running`, `done`, `failed`, `cancelled`), log, result, `memory` (peaks while it ran) |
-| `GET /api/outputs/{job}/{file}` | read-outputs | a job's file |
+| `GET /api/outputs/{job}/{file}` | read-outputs | a job's file (model-made pages, such as the GLB coder's, come with a sandboxing Content-Security-Policy) |
+| `GET /pages/{job}/{token}/{file}` | none (token) | a model-made page (Gallery kind `scene`, url from `/api/gallery`), sandboxed: opaque origin, scripts only inline or from `/pages/lib/three/` (three.js, `plugins/three/install.py`) |
 | `GET /api/gallery` | read-outputs | every picture, sound and video from finished tool jobs: file, tool, model, prompt, seed, seconds, memory peak, licence, collection, label and the inputs that make it again |
 | `GET /api/thumbs/{job}/{file}` | read-outputs | a 480 px JPEG of an output picture (made once, kept in `data/thumbs`) |
 | `POST /api/jobs/{id}/cancel` | run-tools | cancel a queued job (skipped when its turn comes) or a running one (its engine is stopped); it ends as `cancelled` |

@@ -1,0 +1,4 @@
+html, body { margin: 0; height: 100%; background: #16151a; color: #c9c4bb; font: 12px system-ui, sans-serif; overflow: hidden; }
+body { display: grid; place-items: center; }
+canvas { image-rendering: pixelated; height: 92%; width: auto; max-width: 100%; object-fit: contain; }
+#state { position: absolute; left: 6px; bottom: 4px; margin: 0; opacity: 0.8; }

@@ -1,0 +1,49 @@
+{
+ "id": "voice-clone",
+ "name": "Voice from a voice",
+ "summary": "Give it a few seconds of someone speaking and a new line: MOSS-TTS-Nano (0.1B, 20 languages) speaks the line in a voice close to the reference but not the same. Each take is a slightly different voice, so one recording can seed a family of new characters. Only use recordings you have the rights to (our own Kokoro voices, your own voice).",
+ "category": "audio",
+ "runtime": "moss",
+ "entry": "run.py",
+ "heavy": false,
+ "results": ["take-*.mp3"],
+ "inputs": {
+  "voice": {
+   "type": "audio",
+   "label": "Reference voice",
+   "required": true,
+   "help": "5 to 20 seconds of one person speaking, little music or noise. Longer clips are cut to their first 20 seconds."
+  },
+  "text": {
+   "type": "text",
+   "label": "Line",
+   "required": true,
+   "multiline": true,
+   "max_length": 1500,
+   "default": "Welcome to District 42. Mind the trains, and never trust a vending machine that smiles."
+  },
+  "takes": {
+   "type": "number",
+   "label": "Takes",
+   "default": 2,
+   "min": 1,
+   "max": 6,
+   "step": 1,
+   "help": "Each take uses its own seed: a slightly different voice and reading."
+  },
+  "seed": {
+   "type": "number",
+   "label": "First seed",
+   "default": 42,
+   "min": 0,
+   "max": 2147483647,
+   "step": 1,
+   "help": "Take n uses this seed + n - 1; the same seed gives the same take again."
+  }
+ },
+ "outputs": ["audio"],
+ "model": "OpenMOSS-Team/MOSS-TTS-Nano",
+ "model_name": "MOSS-TTS-Nano",
+ "licence": "Apache 2.0 (MOSS-TTS-Nano and MOSS-Audio-Tokenizer-Nano)",
+ "source": "https://huggingface.co/OpenMOSS-Team/MOSS-TTS-Nano"
+}

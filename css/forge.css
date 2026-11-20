@@ -556,6 +556,11 @@ dialog.gallery-zoom::backdrop { background: rgba(0, 0, 0, 0.7); }
 /* pictures and videos fit their column (a 1344 px video drew over the details, 2026-11-16) */
 .gallery-zoom-media img, .gallery-zoom-media video { max-width: 100%; max-height: calc(100vh - 60px); object-fit: contain; display: block; }
 .gallery-zoom-media audio { width: 100%; }
+.gallery-zoom-media iframe.gallery-scene { width: 100%; height: calc(100vh - 84px); min-height: 360px; border: 0; border-radius: 4px; background: var(--panel-2); display: block; }
+button.gallery-thumb.gallery-scene-thumb { position: relative; }
+button.gallery-thumb.gallery-scene-thumb img { object-fit: cover; }
+.gallery-scene-badge { position: absolute; left: 8px; bottom: 8px; padding: 3px 8px; border-radius: 4px;
+  background: var(--panel); color: var(--text); font-size: 0.75rem; opacity: 0.92; }
 .gallery-zoom-about { padding: 18px; overflow-y: auto; }
 .gallery-keep { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
 .gallery-keep h3 { margin: 0; font-size: var(--fs-s); font-weight: 650; }
@@ -593,7 +598,8 @@ details.sources ol { margin: 6px 0 0; padding-left: 22px; display: grid; gap: 4p
 details.sources pre.source-text { max-height: 240px; overflow: auto; white-space: pre-wrap; background: var(--panel-2); padding: 8px; border-radius: var(--radius-s); }
 
 /* ---- Sprite editor (Studio): tools | stage | colours and layers, timeline below ---- */
-.sprite { flex: 1; min-height: 0; display: grid; grid-template-rows: auto 1fr auto; }
+.sprite { flex: 1; min-height: 0; min-width: 0; display: grid; grid-template-rows: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr); }   /* a long frame strip scrolls inside, never widens the editor */
 .sprite-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 16px;
   border-bottom: 1px solid var(--line); background: var(--panel); }
 .sprite-bar select { max-width: 260px; }
@@ -647,7 +653,7 @@ button.sprite-swatch.on { outline: 2px solid var(--accent); outline-offset: 1px;
 .sprite-hint { margin: 6px 0 0; font-size: var(--fs-xs); color: var(--muted); }
 .sprite-swatch-inline { display: inline-block; width: 18px; height: 18px; border-radius: 3px; border: 1px solid var(--line-strong); background: var(--swatch, transparent); }
 .sprite-frames li.tagged { box-shadow: inset 0 -3px 0 var(--series-2); }
-.sprite-timeline { padding: 4px 16px 12px; border-top: 1px solid var(--line); background: var(--panel); }
+.sprite-timeline { min-width: 0; padding: 4px 16px 12px; border-top: 1px solid var(--line); background: var(--panel); }
 .sprite-frames { list-style: none; margin: 10px 0 0; padding: 0 0 4px; display: flex; gap: 8px; overflow-x: auto; }
 .sprite-frames li { flex: none; display: grid; justify-items: center; gap: 2px; padding: 4px; cursor: pointer;
   border: 1px solid var(--line); border-radius: var(--radius-s); font-size: var(--fs-xs); color: var(--muted);
@@ -899,3 +905,9 @@ ol.design-layers { list-style: none; margin: 0; padding: 0; display: grid; gap: 
 .video-key { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .video-key select { flex: 1; min-width: 0; }
 .video-key.on > button:first-child { border-color: var(--accent); color: var(--accent); }
+
+/* Sprite editor: pixelfx effects panel (preview in a sandboxed frame) */
+iframe.sprite-fx-frame { width: 100%; height: 200px; border: 0; border-radius: 4px; display: block; background: var(--panel-2); }
+.sprite-fx-body { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.sprite-fx-body select { max-width: 100%; }
+.sprite-fx-body input[type=number] { width: 5.5em; }

@@ -83,3 +83,17 @@ times and both kinds start only with the render). The editor keeps what comes ba
 uploaded sounds: recorded keys for the track's sampler, or a render of the whole track as
 its stem. The WAM 1 adapters (bank and patch handling) are in `wam/host/host.js`; a WAM 2
 plug-in needs only an entry in the catalogue.
+
+## pixelfx (`pixelfx/`)
+
+[pixelfx](https://github.com/patch-gg/pixelfx) (MIT) is 244 pixel-art effects, each a small JavaScript
+file: fire, explosions, water, lightning, magic, weather, pickups, critters and more. The Sprite editor
+lists them under Effects, plays a preview and puts an effect's frames on a new layer or in a new sprite.
+`install.py` downloads one pinned commit into `installed/` (not committed). The effects run in a
+sandboxed frame (`host/`, served at `/pixelfx/`) and hand back pixels only.
+
+## three.js (`three/`)
+
+three.js 0.169.0 (MIT) for the 3D pages the GLB coder tool writes: `install.py` downloads the npm
+package (checked against the registry's sha512) into `installed/`; the pages load it from
+`/pages/lib/three/` inside their sandbox.

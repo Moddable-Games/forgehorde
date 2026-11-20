@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import audit, backends, brands, isf, bench, design_layers, design_out, design_trace, design_psd, design_render, designs, fonts, gallery, conversations, corpus, evals, films, events, history, jobs, keys, lmms, lmms_export, lmms_import, memory, overview, places, retrieve, reviews, search, songs, sprites, tools, uploads, wam
+from . import audit, backends, brands, isf, bench, design_layers, design_out, design_trace, design_psd, design_render, designs, fonts, gallery, conversations, corpus, evals, films, events, history, jobs, keys, lmms, lmms_export, lmms_import, memory, overview, pages, pixelfx, places, retrieve, reviews, search, songs, sprites, tools, uploads, wam
 from .auth import Caller, caller, scoped
 from .config import CATALOG, DATA, VERSION
 
@@ -831,6 +831,12 @@ def isf_file(pack: str, name: str, ext: str, c: Caller = Depends(scoped("read-ou
         raise HTTPException(404, str(e))
 
 
+@api.get("/plugins/pixelfx")
+def plugins_pixelfx(c: Caller = Depends(scoped("read-outputs"))):
+    """pixelfx effects for the Sprite editor: {installed, pixelfx (commit), frame, licence, source}."""
+    return pixelfx.status()
+
+
 @api.get("/plugins/wam")
 def wam_list(c: Caller = Depends(scoped("read-outputs"))):
     """Every WAM instrument in plugins/wam/catalogue.json: [{id, name, api, about, author,
@@ -888,11 +894,15 @@ def job_get(job_id: str, c: Caller = Depends(scoped("read-outputs"))):
 
 
 @api.get("/outputs/{job_id}/{name:path}")
-def output_file(job_id: str, name: str, c: Caller = Depends(scoped("read-outputs"))):
+def output_file(job_id: str, name: str, request: Request, c: Caller = Depends(scoped("read-outputs"))):
     path = jobs.output_path(job_id, name)   # sub-folders allowed, each part checked
     if not path:
         raise HTTPException(404, "no such file")
-    return FileResponse(path)
+    response = FileResponse(path)
+    if str(path).lower().endswith(pages.PAGE_TYPES) and pages.sandboxed_tool(job_id):
+        # a model-made page: never in ForgeHorde's own origin (server/forge/pages.py)
+        response.headers["Content-Security-Policy"] = pages.policy(f"{request.url.scheme}://{request.url.netloc}")
+    return response
 
 
 @api.get("/jobs/{job_id}/files.zip")

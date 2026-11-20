@@ -12,6 +12,8 @@ import * as D from "./sprite/doc.js";
 import * as P from "./sprite/draw.js";
 import * as E from "./sprite/edit.js";
 import * as GIF from "./sprite/gif.js";
+import * as FX from "./sprite/effects.js";
+import * as MOTION from "./sprite/motion.js";
 
 const TOOLS = [
   ["pencil", "Pencil", "B"], ["eraser", "Eraser", "E"], ["fill", "Fill", "G"], ["picker", "Picker", "I"],
@@ -53,6 +55,7 @@ export async function render(view, [sid]) {
   return () => {
     clearInterval(poll);
     stop();
+    s.ui.effects?.dispose();
     document.removeEventListener("paste", pasted);
     document.removeEventListener("keydown", keys);
     window.removeEventListener("beforeunload", unload);
@@ -189,6 +192,16 @@ function layout() {
       el("option", { value: "darker" }, "Darker"), el("option", { value: "lighter" }, "Lighter"))),
     check("everywhere", "Wand: everywhere", "The magic wand takes that colour everywhere, not only the touching area")));
 
+  // pixelfx effects (plugins/pixelfx): rendered in a sandboxed frame, placed here
+  u.effects = FX.panel({
+    doc: () => s.doc,
+    frame: () => s.frame,
+    structural: (fn) => structural(() => { const id = fn(); if (id) s.layer = id; }),
+    setDoc: (doc, message) => { history.replaceState(null, "", "#sprite"); setDoc(doc); s.dirty = true; note(message); },
+    note,
+  });
+  // move or fade the current layer across frames (js/sprite/motion.js)
+  u.motion = MOTION.panel({ doc: () => s.doc, frame: () => s.frame, layer: () => s.layer, structural, note });
   bindStage();
   return el("div.sprite", {},
     el("div.sprite-bar", {}, u.list, u.name,
@@ -224,7 +237,8 @@ function layout() {
           el("label.sprite-opacity", {}, "Opacity", u.opacity),
           el("div.sprite-row", {},
             btn("Add", addLayer), btn("Up", () => moveLayer(1)), btn("Down", () => moveLayer(-1)),
-            el("button.small.danger", { type: "button", onclick: deleteLayer }, "Delete"))))),
+            el("button.small.danger", { type: "button", onclick: deleteLayer }, "Delete"))),
+        u.motion, u.effects)),
     el("div.sprite-timeline", {},
       el("div.sprite-row", {}, u.play, el("label.sprite-fps", {}, "fps", u.fps),
         el("label.sprite-fps", {}, "Play", u.tags),
@@ -400,6 +414,8 @@ function drawTimeline() {
       title: `Frame ${i + 1}, ${D.frameMs(s.doc, fr)} ms${tag ? `, tag ${tag.name}` : ""}` },
     thumb, el("span", {}, tag && tag.from === i ? `${i + 1} ${tag.name}` : String(i + 1)));
   }));
+  // the strip scrolls on its own: keep the current frame in view (playback, arrow keys, new frames)
+  s.ui.frames.children[s.frame]?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 function goFrame(i) {

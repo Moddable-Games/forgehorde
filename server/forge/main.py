@@ -13,7 +13,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import audit, bench, children, evals, events, jobs, mcp_server, tools, wam  # noqa: F401  (bench, evals and tools register job kinds)
+from . import audit, bench, children, evals, events, jobs, mcp_server, pages, pixelfx, tools, wam  # noqa: F401  (bench, evals and tools register job kinds)
 from .auth import UI_COOKIE, UI_TOKEN, identify, is_local
 from .config import ROOT, SETTINGS, VERSION
 from .routes import api
@@ -113,6 +113,46 @@ def wam_file(path: str, request: Request):
         response.headers["Cache-Control"] = "no-cache"
     if kind == "host":
         response.headers["Content-Security-Policy"] = wam.frame_policy(f"{request.url.scheme}://{request.url.netloc}")
+    return response
+
+
+@web.get("/pixelfx/{path:path}")
+def pixelfx_file(path: str, request: Request):
+    """pixelfx effects for the Sprite editor's sandboxed frame (server/forge/pixelfx.py)."""
+    file = pixelfx.resolve(path)
+    if not file:
+        return JSONResponse({"error": "no such file"}, 404)
+    response = FileResponse(file, media_type=pixelfx.media_type(file))
+    response.headers["Access-Control-Allow-Origin"] = "*"   # the frame's origin is opaque ("null")
+    response.headers["Cross-Origin-Resource-Policy"] = "cross-origin"
+    if path.startswith("host/"):
+        response.headers["Cache-Control"] = "no-cache"
+    if file.suffix == ".html":
+        response.headers["Content-Security-Policy"] = pixelfx.frame_policy(f"{request.url.scheme}://{request.url.netloc}")
+    return response
+
+
+@web.get("/pages/lib/{path:path}")
+def page_library(path: str):
+    """three.js for model-made pages (server/forge/pages.py); their origin is opaque."""
+    file = pages.library(path)
+    if not file:
+        return JSONResponse({"error": "no such file"}, 404)
+    response = FileResponse(file, media_type="text/javascript" if file.suffix == ".js" else None)
+    response.headers["Access-Control-Allow-Origin"] = "*"
+    response.headers["Cross-Origin-Resource-Policy"] = "cross-origin"
+    return response
+
+
+@web.get("/pages/{job_id}/{token}/{name:path}")
+def page_file(job_id: str, token: str, name: str, request: Request):
+    """A model-made page, sandboxed (server/forge/pages.py): no cookie needed, none usable."""
+    file = pages.resolve(job_id, token, name) if job_id.replace("-", "").isalnum() else None
+    if not file:
+        return JSONResponse({"error": "no such page"}, 404)
+    response = FileResponse(file, media_type="text/html; charset=utf-8" if file.suffix != ".svg" else "image/svg+xml")
+    response.headers["Content-Security-Policy"] = pages.policy(f"{request.url.scheme}://{request.url.netloc}")
+    response.headers["Cache-Control"] = "no-cache"
     return response
 
 

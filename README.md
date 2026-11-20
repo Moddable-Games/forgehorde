@@ -48,6 +48,14 @@ The Design editor's print PDF needs Ghostscript (`brew install ghostscript`); ev
 
 ## Changelog
 
+#### 2026-11-20
+- 3D model as code: a small local model writes a Three.js page that builds the model you describe (optionally from a reference picture), with an Export GLB button. The Gallery shows the page live, to turn, zoom and export, in a sandboxed frame with three.js served locally
+- Sprite editor effects: 244 pixel-art effects from pixelfx (fire, sparks, rain, magic, critters...) previewed live and added as a layer over an animation, or opened as a sprite of their own, in their own colours or the sprite's palette
+- Sprite editor motion: move or fade the current layer across a run of frames along an ease, whole pixels only, so a coin can fly up and vanish or an effect can drift while it plays
+- Gallery 3D scenes show a still of the scene on their tile
+- Sprite editor: a long frame strip scrolls on its own and follows the current frame, instead of widening the editor past the window
+- Voice from a voice: a few seconds of speech and a new line give that line in a voice close to the reference but not the same, a different one per take (MOSS-TTS-Nano). Every sound in the Gallery offers New voice from this
+
 #### 2026-11-19
 - Video editor: an effect's or transition's settings can change over the clip. Animate settings puts keys at its start and end; changing a setting anywhere else adds a key there, and each key says how it moves on to the next (steady, speed up, slow down, smooth or a jump). Keys show as diamonds on the clip and survive splitting it
 - Effects are marked by kind wherever they are chosen or shown: FX filters change the picture under them, GEN generators draw their own, TR transitions go from one shot to the next

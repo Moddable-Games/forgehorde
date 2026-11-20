@@ -1,4 +1,4 @@
-"""The gallery: every picture, sound and video a tool job made, in one list.
+"""The gallery: every picture, sound, video and 3D scene a tool job made, in one list.
 
 Each item is one output file of a finished tool job, with what made it (tool,
 model, prompt, seed), what it cost (seconds, memory peak) and where it belongs
@@ -12,16 +12,21 @@ layers, a depth map, the web page) rides along as `parts` of the run's first
 result, so one parallax run is one item, not nine. A run with no file
 matching its patterns shows every file, as tools without `results` do.
 
+Model-made pages (tools with `"pages": "sandboxed"`, the GLB coder's 3D scenes) are items
+of kind "scene"; their url is the sandboxed /pages/ link (server/forge/pages.py).
+
 Thumbnails are JPEGs made with macOS `sips` on first request and kept in
 data/thumbs/<job>/<file>.jpg.
 """
 import fnmatch
 import json
 import subprocess
+import tempfile
+import threading
 from pathlib import Path
 
-from . import tools
-from .config import DATA
+from . import pages, tools
+from .config import DATA, SETTINGS
 from .jobs import JOBS, output_path
 
 THUMBS = DATA / "thumbs"
@@ -29,7 +34,7 @@ KINDS = {".png": "image", ".jpg": "image", ".jpeg": "image", ".webp": "image", "
          ".wav": "audio", ".mp3": "audio", ".flac": "audio", ".ogg": "audio",
          ".mp4": "video", ".webm": "video", ".mov": "video"}
 PART_KINDS = {**KINDS, ".html": "page", ".mid": "midi", ".json": "data", ".pdf": "document", ".svg": "vector",
-              ".psd": "layered"}
+              ".psd": "layered", ".glb": "model", ".txt": "text", ".md": "text"}
 
 
 def _split(files, patterns):
@@ -60,9 +65,14 @@ def _model(job, tool, data):
     return (tool or {}).get("model_name") or (tool["name"] if tool else job["params"]["tool"])
 
 
-def _variant(job, data):
-    """What else sets this item apart within its model: SDXL style, Kokoro voice, video decoder."""
+def _variant(job, data, name=None):
+    """What else sets this item apart within its model: SDXL style, Kokoro voice, video decoder,
+    which take of a new voice."""
     tool, inputs = job["params"]["tool"], job["params"]["inputs"]
+    if tool == "voice-clone" and name:
+        own = next((i for i in data.get("images", []) if i.get("file") == name), {})
+        take = name.removeprefix("take-").split(".")[0]
+        return f"take {take}, seed {own.get('seed')}" if own else None
     if tool == "sdxl-image":
         return SDXL_STYLES.get(inputs.get("style"))
     if tool == "kokoro-voices":
@@ -94,16 +104,19 @@ def listing():
         first = True
         for name in shown:
             kind = KINDS.get(Path(name).suffix.lower())
+            if not kind and (tool or {}).get("pages") == "sandboxed" and name.lower().endswith(pages.PAGE_TYPES):
+                kind = "scene"   # a model-made page, shown live in a sandboxed frame
             if not kind or not output_path(job["id"], name):
                 continue
             own = per_file.get(name, {})
             items.append({
-                "job": job["id"], "file": name, "kind": kind, "url": f"/api/outputs/{job['id']}/{name}",
-                "thumb": f"/api/thumbs/{job['id']}/{name}" if kind == "image" else None,
+                "job": job["id"], "file": name, "kind": kind,
+                "url": pages.url(job["id"], name) if kind == "scene" else f"/api/outputs/{job['id']}/{name}",
+                "thumb": f"/api/thumbs/{job['id']}/{name}" if kind in ("image", "scene") else None,
                 "tool": job["params"]["tool"], "tool_name": tool["name"] if tool else job["params"]["tool"],
                 "checker": bool((tool or {}).get("checker")),   # check reports and repaired copies
                 "model": _model(job, tool, data),
-                "variant": _variant(job, data),
+                "variant": _variant(job, data, name),
                 "licence": data.get("model_licence") or (tool or {}).get("licence"),
                 "prompt": job["params"]["inputs"].get("prompt") or job["params"]["inputs"].get("text"),
                 "seed": own.get("seed", job["params"]["inputs"].get("seed")),
@@ -119,9 +132,44 @@ def listing():
     return items
 
 
+CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+_SHOOTING = threading.Lock()
+
+
+def _scene_still(job_id, name, out):
+    """A still of a model-made 3D page for its Gallery tile: headless Chrome (WebGL on
+    SwiftShader) opens the page through the same sandboxed /pages/ link the Gallery uses,
+    lets it run for 10 s of virtual time and takes a 900 px square screenshot. Throwaway
+    browser profile; about 6 s. None if Chrome is missing or the shot fails."""
+    if not Path(CHROME).exists():
+        return None
+    link = f"http://{SETTINGS['host']}:{SETTINGS['port']}{pages.url(job_id, name)}"
+    png = out.with_suffix(".png")
+    with _SHOOTING, tempfile.TemporaryDirectory() as profile:
+        try:
+            subprocess.run([CHROME, "--headless=new", f"--user-data-dir={profile}", "--use-angle=swiftshader",
+                            "--enable-unsafe-swiftshader", "--hide-scrollbars", "--mute-audio", "--no-first-run",
+                            "--window-size=900,900", "--virtual-time-budget=10000", f"--screenshot={png}", link],
+                           capture_output=True, timeout=60)
+        except subprocess.TimeoutExpired:
+            return None
+    if not png.exists():
+        return None
+    subprocess.run(["sips", "-Z", "480", "-s", "format", "jpeg", "-s", "formatOptions", "82", str(png), "--out", str(out)],
+                   capture_output=True)
+    png.unlink()
+    return out if out.exists() else None
+
+
 def thumb(job_id, name):
-    """A 480 px JPEG of an output image, made once."""
+    """A 480 px JPEG of an output image, made once; for a 3D scene, a still of the page."""
     src = output_path(job_id, name)
+    if src and src.suffix.lower() in pages.PAGE_TYPES and pages.sandboxed_tool(job_id):
+        out = THUMBS / job_id / f"{name}.jpg"
+        if out.exists() and out.stat().st_mtime >= src.stat().st_mtime:
+            return out
+        out.parent.mkdir(parents=True, exist_ok=True)
+        return _scene_still(job_id, name, out)
     if not src or KINDS.get(src.suffix.lower()) != "image":
         return None
     out = THUMBS / job_id / f"{name}.jpg"

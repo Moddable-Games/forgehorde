@@ -107,14 +107,20 @@ function tile(i, dialog, caption = true) {
     ? el("button.gallery-thumb", { type: "button", onclick: () => zoom(i, dialog), "aria-label": `Open ${i.file}` },
       el("img", { src: i.thumb, alt: i.prompt || i.file, loading: "lazy" }))
     : i.kind === "audio" ? el("audio", { controls: true, preload: "none", src: i.url })
+    : i.kind === "scene" ? el("button.gallery-thumb.gallery-scene-thumb", { type: "button", onclick: () => zoom(i, dialog), "aria-label": `Open the 3D scene ${i.label || i.file}` },
+      el("img", { src: i.thumb, alt: `Still of the 3D scene ${i.label || i.file}`, loading: "lazy",
+        onerror: (e) => e.target.remove() }),   // no still (Chrome missing): the badge alone
+      el("span.gallery-scene-badge", { title: "Open to turn, zoom and export" }, "3D"))
     : el("video", { controls: true, preload: "metadata", src: i.url });
-  return el("figure.gallery-tile", {}, media, caption ? el("figcaption", {},
+  // in a comparison cell, sounds and videos still say which they are (take, voice)
+  const which = !caption && i.kind !== "image" && i.variant ? el("figcaption.muted.small", {}, i.variant) : null;
+  return el("figure.gallery-tile", {}, media, which, caption ? el("figcaption", {},
     el("strong", {}, i.model), i.variant ? el("span", {}, i.variant) : null, el("span", { title: i.file }, i.label || i.file.split("/").pop()),
     // runs with several results (four stems, two videos): which one this is
     i.label ? el("span.muted.small", {}, i.file.split("/").pop()) : null,
     el("span.machine", {}, cost(i)),
     i.parts?.length ? el("span.muted.small", {}, `+${i.parts.length} parts`) : null,
-    i.kind !== "image" ? el("button.small", { type: "button", onclick: () => zoom(i, dialog) }, "Details") : null) : null);
+    !["image", "scene"].includes(i.kind) ? el("button.small", { type: "button", onclick: () => zoom(i, dialog) }, "Details") : null) : null);
 }
 
 function grid(items, dialog) {
@@ -155,7 +161,9 @@ function zoom(i, dialog) {
   const date = i.made ? new Date(i.made * 1000).toLocaleString() : "";
   dialog.replaceChildren(el("div.gallery-zoom-inner", {},
     el("div.gallery-zoom-media", {}, i.kind === "image" ? el("img", { src: i.url, alt: i.prompt || i.file })
-      : i.kind === "audio" ? el("audio", { controls: true, src: i.url }) : el("video", { controls: true, src: i.url })),
+      : i.kind === "audio" ? el("audio", { controls: true, src: i.url })
+      : i.kind === "scene" ? scene(i)
+      : el("video", { controls: true, src: i.url })),
     el("div.gallery-zoom-about.stack", {},
       el("div.row", {}, el("h2.grow", {}, i.model, i.variant ? `, ${i.variant}` : ""), el("button.ghost", { type: "button", onclick: () => dialog.close() }, "Close")),
       i.prompt ? el("p", {}, i.prompt) : null,
@@ -187,14 +195,24 @@ function zoom(i, dialog) {
         i.kind === "image" ? el("button", { type: "button", onclick: () => openInDesign(`job:${i.job}/${i.file}`, i.label || i.file.replace(/\.[^.]+$/, "")) }, "Open in Design editor") : null,
         i.kind === "video" ? el("button", { type: "button", onclick: () => rerun("sprite-sheet", { video: `job:${i.job}/${i.file}`, mode: "video" }) }, "Make a sprite sheet") : null,
         // a sound feeds the audio tools: its parts, or its notes
-        el("button", { type: "button", onclick: () => openMedia(`job:${i.job}/${i.file}`, i.kind, i.label || i.file.replace(/\.[^.]+$/, "")) }, "Open in Video editor"),
+        i.kind === "scene" ? null : el("button", { type: "button", onclick: () => openMedia(`job:${i.job}/${i.file}`, i.kind, i.label || i.file.replace(/\.[^.]+$/, "")) }, "Open in Video editor"),
         i.kind === "audio" ? el("button", { type: "button", onclick: () => openSound(`job:${i.job}/${i.file}`, i.label || i.file.replace(/\.[^.]+$/, "")) }, "Open in Audio editor") : null,
+        // a voice seeds new voices: the line spoken by someone who sounds close to it
+        i.kind === "audio" ? el("button", { type: "button", onclick: () => rerun("voice-clone", { voice: `job:${i.job}/${i.file}` }) }, "New voice from this") : null,
         i.kind === "audio" ? el("button", { type: "button", onclick: () => rerun("stem-split", { audio: `job:${i.job}/${i.file}` }) }, "Split into stems") : null,
         i.kind === "audio" ? el("button", { type: "button", onclick: () => rerun("audio-notes", { audio: `job:${i.job}/${i.file}` }) }, "Turn into notes") : null,
         i.parts?.some((p) => p.kind === "page") ? link(i.parts.find((p) => p.kind === "page").url, "Open the web page") : null,
-        link(i.url, "Open the file")),
+        i.kind === "scene" ? el("a", { href: i.url, target: "_blank", rel: "noopener" }, "Open in its own tab") : link(i.url, "Open the file")),
       keepIt(i))));
   dialog.showModal();
+}
+
+// A model-made page (the GLB coder's 3D scenes), live. It is code nobody has read, so it
+// runs in a sandboxed frame with an opaque origin: no cookie, no /api, scripts only inline
+// or from the local three.js (server/forge/pages.py sends the matching policy).
+function scene(i) {
+  return el("iframe.gallery-scene", { src: i.url, sandbox: "allow-scripts allow-downloads",
+    title: `3D scene: ${i.label || i.file}`, referrerpolicy: "no-referrer", allow: "fullscreen" });
 }
 
 // ---- getting a file out: download it, or save it into a folder on this machine ----
