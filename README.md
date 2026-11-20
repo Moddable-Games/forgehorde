@@ -49,6 +49,8 @@ The Design editor's print PDF needs Ghostscript (`brew install ghostscript`); ev
 ## Changelog
 
 #### 2026-11-20
+- Sprite editor: moves stay listed and can be changed or taken out later, the frames going back exactly as they were. Save to Gallery also writes the Sprite sheet tool's set (sheet with one row per tag, manifest.json, a GIF per tag)
+- Parallax: Klein can paint the hidden part of every layer, not just the one behind the front; each fill starts from the previous one, which keeps Klein to small holes
 - Audio editor: a track's effects now apply to its WAM render (before, a rendered track skipped them, so effects on a WAM track could not be heard), and changing effects no longer marks the render out of date
 - Audio editor: Play uses a new WAM render or newly recorded keys straight away. It had kept the sounds loaded when the song was opened, so a changed instrument still played the old sound
 - WAM instruments work in Firefox: Record keys and Render the track play the notes through the instrument in real time and record them (Firefox cannot pause an offline render, which the fast way needs). The panel says what the track plays now, and a picked preset gets a Use ... on the track button

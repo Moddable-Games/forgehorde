@@ -23,6 +23,7 @@ export function blank(width = 32, height = 32, name = "Untitled sprite") {
     layers: [layer],
     frames: [{ cels: { [layer.id]: canvas(width, height) } }],
     tags: [],   // named frame ranges: {name, from, to} (frame indexes, both included)
+    moves: [],  // layer moves (js/sprite/motion.js): settings plus the cels before, to change them later
   };
 }
 
@@ -47,7 +48,7 @@ export async function fromJson(d) {
     }
     frames.push(f.ms ? { cels, ms: f.ms } : { cels });
   }
-  return { tags: [], ...d, frames, sheet: undefined };
+  return { tags: [], moves: [], ...d, frames, sheet: undefined };
 }
 
 // A cel is saved only when it has a solid pixel, so empty cels cost nothing.
@@ -65,7 +66,8 @@ export function toJson(doc) {
   }));
   return {
     id: doc.id || undefined, name: doc.name, width: doc.width, height: doc.height, fps: doc.fps,
-    palette: doc.palette, layers: doc.layers, frames, tags: doc.tags || [], sheet: sheet(doc).toDataURL("image/png"),
+    palette: doc.palette, layers: doc.layers, frames, tags: doc.tags || [], moves: doc.moves || [],
+    sheet: sheet(doc).toDataURL("image/png"),
   };
 }
 
@@ -208,6 +210,7 @@ export function snapshot(doc) {
   return {
     width: doc.width, height: doc.height, fps: doc.fps, palette: [...doc.palette],
     layers: doc.layers.map((l) => ({ ...l })), tags: (doc.tags || []).map((t) => ({ ...t })),
+    moves: (doc.moves || []).map((m) => ({ ...m, before: { ...m.before }, after: { ...m.after } })),
     frames: doc.frames.map((f) => ({ ...(f.ms ? { ms: f.ms } : {}),
       cels: Object.fromEntries(Object.entries(f.cels).map(([k, c]) => [k, copyCanvas(c)])) })),
   };

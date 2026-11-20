@@ -95,7 +95,7 @@ def main():
     under_pic = None
     if cut == "ledge":
         edge = ledge.edge_of(dp_raw)
-        if under_mode == "klein":
+        if under_mode in ("klein", "klein-each"):   # one ground layer: the same single fill
             painted = klein.edit(ledge.magenta_under(base_rgba[..., :3], edge),
                                  inputs.get("under_prompt") or ledge.UNDER_PROMPT, say=say)
             under_pic, left = ledge.blend_under(base_rgba[..., :3], painted, edge)
@@ -106,14 +106,30 @@ def main():
         say(f"ledge cut: ground from row {int(edge.min())}, flat skyline, 3 layers")
     else:
         bands = split(dp, base_rgba[..., 3])
-        if under_mode == "klein":
-            magenta = base_rgba[..., :3].copy()
-            magenta[bands[0][0]] = (255, 0, 255)
+        unders = {}
+        if under_mode in ("klein", "klein-each"):
             prompt = inputs.get("under_prompt") or ("Fill the flat magenta area with what is behind it, matching the scene "
                                                     "around it, with nothing in front. Keep everything that is not magenta exactly as it is: "
                                                     "same camera, framing and lighting. No magenta left.")
-            under_pic = klein.edit(magenta, prompt, say=say)
-        layers = scene.build(base_rgba, bands, reach, haze_last=True, under=under_pic)
+            # "klein": what the front layer hides (the second layer). "klein-each": every layer
+            # but the farthest (sky, filled with haze) gets its own fill of what all nearer
+            # layers hide (trial 2026-11-16: Klein fills solid areas well, large holes poorly).
+            # Chained (2026-11-20): one fill asked for everything nearer at once came back a flat
+            # mauve wash (hole too large); each fill now starts from the previous one, so it
+            # only paints the next band.
+            last = 2 if under_mode == "klein" else max(2, len(bands) - 1)
+            start = base_rgba[..., :3]
+            for i in range(1, last):
+                hole = bands[i - 1][0]
+                magenta = start.copy()
+                magenta[hole] = (255, 0, 255)
+                say(f"Klein fill for layer {i + 1} of {len(bands)}")
+                unders[i], left = klein.clean_magenta(klein.edit(magenta, prompt, say=say), hole)
+                start = unders[i]
+                if left:
+                    say(f"Klein left {left} px of magenta: painted out")
+            under_pic = unders.get(1)
+        layers = scene.build(base_rgba, bands, reach, haze_last=True, under=unders or None)
         front_own = bands[0][0]
         say(f"{count} layers")
     if plate is not None:
@@ -193,7 +209,11 @@ def main():
         ms = round(seconds * 1000 / (cycles * len(figure)))
         ims[0].save(outdir / "figure.webp", save_all=True, append_images=ims[1:], duration=ms, loop=0, quality=85, method=4)
         web.insert(0, {"file": "figure.webp", "factor": layers[0]["factor"], "figure": True})
-    if under_pic is not None:
+    if cut != "ledge" and len(unders) > 1:
+        for i, pic in sorted(unders.items()):
+            Image.fromarray(pic).save(outdir / f"under-{i + 1}.png")
+            files.append(f"under-{i + 1}.png")
+    elif under_pic is not None:
         Image.fromarray(under_pic).save(outdir / "under.png")
         files.append("under.png")
     sky_web, sky_files = weather.web(inputs.get("weather", "none"), w, h, seconds, outdir, floor=floor)

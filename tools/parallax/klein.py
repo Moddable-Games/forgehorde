@@ -47,6 +47,24 @@ def edit(rgb, prompt, model="flux2-klein-4b", seed=7, say=print):
         return np.array(im.resize((w, h), Image.LANCZOS))
 
 
+def clean_magenta(rgb, hole=None):
+    """Magenta Klein left behind painted out from round it (Telea): (picture, px found).
+    Inside `hole` (the area it was asked to fill) a dulled mauve counts too: Klein often
+    softens the magenta instead of painting over it."""
+    import cv2
+    from scipy import ndimage
+    p = rgb.astype(np.int16)
+    mag = (p[..., 0] > 180) & (p[..., 2] > 150) & (p[..., 1] < 90)
+    if hole is not None:
+        r, g, b = p[..., 0], p[..., 1], p[..., 2]
+        mauve = hole & (r - g > 45) & (b - g > 25) & (np.abs(r - b) < 70)
+        mag |= ndimage.binary_opening(mauve, iterations=2)
+    if not mag.any():
+        return rgb, 0
+    grown = ndimage.binary_dilation(mag, iterations=4).astype(np.uint8)
+    return cv2.inpaint(rgb.astype(np.uint8), grown, 7, cv2.INPAINT_TELEA), int(mag.sum())
+
+
 if __name__ == "__main__":   # a manual check: klein.py <in.png> <out.png> "<prompt>"
     a = np.array(Image.open(sys.argv[1]).convert("RGB"))
     Image.fromarray(edit(a, sys.argv[3], say=lambda s: print(s, file=sys.stderr))).save(sys.argv[2])

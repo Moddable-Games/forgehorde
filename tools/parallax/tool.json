@@ -47,6 +47,10 @@
     {
      "value": "klein",
      "label": "Drawn by FLUX.2 Klein 4B (sharp, about 2 minutes, heavy lane)"
+    },
+    {
+     "value": "klein-each",
+     "label": "Drawn by Klein for every layer behind the front (about 2 minutes a layer; for 4 or more layers cut by depth)"
     }
    ],
    "help": "Klein gets the picture with the foreground painted magenta and draws the scene carrying on behind it; the result is matched to the picture's colours and blended in. Saved as under.png."
@@ -305,7 +309,8 @@
  "source": "https://github.com/DepthAnything/Depth-Anything-V2",
  "heavy_when": {
   "under": [
-   "klein"
+   "klein",
+   "klein-each"
   ]
  }
 }

@@ -7,6 +7,9 @@ One JSON file per sprite in data/sprites/<id>.json:
      "layers": [{"id", "name", "visible", "opacity"}],          bottom to top
      "frames": [{"cels": {"<layer id>": "data:image/png;base64,..."}, "ms": 120}],   ms optional (else 1000/fps)
      "tags": [{"name", "from", "to"}],      named frame ranges, frame indexes (both included)
+     "moves": [{"id", "layer", "from", "to", "dx", "dy", "o0", "o1", "ease", "carry", "frames",
+                "before": {"<frame index>": PNG data URL}, "after": {"<frame index>": fingerprint}}],
+                                            layer moves, kept so they can be changed later (js/sprite/motion.js)
      "sheet": "data:image/png;base64,...",   all frames in one row, flattened (optional)
      "updated": unix seconds, "by": who saved last, "rev": save count}
 A cel missing from a frame is an empty (transparent) cel. Saving passes the rev
@@ -72,6 +75,17 @@ def _check(doc):
     for t in doc.get("tags") or []:
         if not str(t.get("name", "")).strip() or not 0 <= int(t["from"]) <= int(t["to"]) < len(frames):
             raise ValueError("a tag is {name, from, to} with frame indexes in order")
+    moves = doc.get("moves") or []
+    if len(moves) > MAX_FRAMES:
+        raise ValueError(f"at most {MAX_FRAMES} moves")
+    for m in moves:
+        if m.get("layer") not in ids or not 0 <= int(m["from"]) < int(m["to"]) < int(m["frames"]):
+            raise ValueError("a move is {layer, from, to, frames, ...} on one of the sprite's layers, frames in order")
+        if not all(abs(int(m[k])) <= 4096 for k in ("dx", "dy")) or not all(0 <= float(m[k]) <= 1 for k in ("o0", "o1")):
+            raise ValueError("a move's dx, dy are within 4096 px and its opacities 0 to 1")
+        for cel in (m.get("before") or {}).values():
+            if not str(cel).startswith(PNG):
+                raise ValueError("a move's frames before it are PNG data URLs")
     for c in doc.get("palette") or []:
         if not re.fullmatch(r"#[0-9a-fA-F]{6}", c):
             raise ValueError("palette colours are #rrggbb")
@@ -85,7 +99,7 @@ def save(doc, who, base_rev=None):
     stored = get(sid) if doc.get("id") else None
     if stored and base_rev is not None and int(base_rev) != stored.get("rev", 0):
         raise Conflict(stored)
-    keep = ("name", "width", "height", "fps", "palette", "layers", "frames", "tags", "sheet")
+    keep = ("name", "width", "height", "fps", "palette", "layers", "frames", "tags", "moves", "sheet")
     out = {k: doc[k] for k in keep if k in doc} | {
         "id": sid, "name": (doc.get("name") or "Untitled sprite")[:80], "fps": int(doc.get("fps") or 8),
         "updated": round(time.time(), 3), "by": who, "rev": (stored or {}).get("rev", 0) + 1}
@@ -132,8 +146,51 @@ def publish(sid, data, who):
     else:
         raise ValueError("a sprite render is a GIF or a PNG")
     sheet = sheet_png(sid)
+    extra = {f"{stem}-sheet.png": sheet} if sheet else {}
+    if sheet:
+        extra |= pack(doc, sheet)
     return renders.keep("sprite-editor", doc["name"], original, data, None, None,
                         {"sprite": sid, "rev": doc.get("rev")},
                         {"sprite": sid, "rev": doc.get("rev"), "width": doc["width"], "height": doc["height"],
                          "frames": len(doc["frames"]), "tags": doc.get("tags") or []},
-                        who, "Sprites", extra={f"{stem}-sheet.png": sheet} if sheet else None)
+                        who, "Sprites", extra=extra or None)
+
+
+def pack(doc, sheet):
+    """The Sprite sheet tool's own format (tools/sprite-sheet/pack.py), so an edited sprite
+    and a generated one come out alike: sheet.png with one action per row, manifest.json,
+    one GIF per action and preview.gif. Each tag is an action (else one action, "all");
+    an action's fps from its frames' mean length."""
+    import importlib.util
+    import io
+    import tempfile
+    from pathlib import Path
+
+    import numpy as np
+    from PIL import Image
+
+    from .config import ROOT
+    spec = importlib.util.spec_from_file_location("forge_sprite_pack", ROOT / "tools" / "sprite-sheet" / "pack.py")
+    packer = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(packer)
+    w, h, frames = doc["width"], doc["height"], doc["frames"]
+    strip = np.array(Image.open(io.BytesIO(sheet)).convert("RGBA"))
+    cells = [strip[:, i * w:(i + 1) * w] for i in range(len(frames))]
+    tags = [t for t in doc.get("tags") or [] if 0 <= int(t["from"]) <= int(t["to"]) < len(frames)]
+    ranges = {}
+    for t in tags or [{"name": "all", "from": 0, "to": len(frames) - 1}]:
+        name = re.sub(r"[^a-z0-9_-]+", "-", str(t["name"]).lower()).strip("-") or "action"
+        while name in ranges:
+            name += "-2"
+        ranges[name] = (int(t["from"]), int(t["to"]))
+    fps_doc = int(doc.get("fps") or 8)
+    actions, fps = {}, {}
+    for name, (a, b) in ranges.items():
+        actions[name] = cells[a:b + 1]
+        ms = [int(f.get("ms") or round(1000 / fps_doc)) for f in frames[a:b + 1]]
+        fps[name] = max(1, min(60, round(1000 / (sum(ms) / len(ms)))))
+    palette = [tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in doc.get("palette") or []]
+    with tempfile.TemporaryDirectory(prefix="forge-sprite-pack-") as tmp:
+        names, _ = packer.write(Path(tmp), actions, fps, palette, {"source": "sprite-editor", "sprite": doc["id"],
+                                                                 "name": doc["name"]})
+        return {n: (Path(tmp) / n).read_bytes() for n in names}

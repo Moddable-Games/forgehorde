@@ -212,7 +212,7 @@ function layout() {
         el("option", { value: "" }, "Download..."), el("option", { value: "gif" }, "Animated GIF"),
         el("option", { value: "gif4" }, "Animated GIF, 4x size"), el("option", { value: "sheet" }, "Sheet PNG"),
         el("option", { value: "frame" }, "This frame PNG"), el("option", { value: "palette" }, "Palette (.gpl)")),
-      el("button.small", { type: "button", onclick: saveToGallery, title: "Keep the animation (GIF) and the sheet in the Gallery, for other tools" }, "Save to Gallery"),
+      el("button.small", { type: "button", onclick: saveToGallery, title: "Keep the animation (GIF), the sheet, and the Sprite sheet tool's set (one row per tag, manifest.json, a GIF per tag) in the Gallery" }, "Save to Gallery"),
       el("button.small.primary", { type: "button", onclick: () => save() }, "Save"), u.status),
     el("div.sprite-main", {},
       u.tools,
@@ -375,6 +375,7 @@ function drawPalette() {
 }
 
 function drawLayers() {
+  s.ui.motion?.refresh?.();   // its list of moves is per layer
   const rows = [...s.doc.layers].reverse().map((l) => {
     const name = el("span.sprite-layer-name", { ondblclick: () => renameLayer(l, name) }, l.name);
     return el("li" + (l.id === s.layer ? ".on" : ""), { onclick: () => { s.layer = l.id; drawLayers(); } },

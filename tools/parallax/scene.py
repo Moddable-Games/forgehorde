@@ -89,7 +89,8 @@ def build(rgba, bands, reach, haze_last=False, under=None):
     """bands: [(mask, nearness)] nearest first (depth.bands). reach: largest move in px.
     haze_last: fill the farthest layer (sky) with soft haze instead of Telea.
     under: a picture (RGB, the picture's size) of what the nearest layer hides, painted by
-    Klein; the second layer's hidden part is taken from it instead of Telea.
+    Klein, for the second layer; or {layer index: picture} for several layers. A layer with
+    one takes its hidden part from it instead of Telea.
     Returns [{"rgba", "nearness", "filled"}] nearest first."""
     rgb, alpha = rgba[..., :3], rgba[..., 3] > 0
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * reach + 1, 2 * reach + 1))
@@ -104,9 +105,10 @@ def build(rgba, bands, reach, haze_last=False, under=None):
         behind = alpha & ~nearer   # this layer and everything farther
         farthest = i == len(bands) - 1
         fill = _haze if farthest and haze_last else _fill
-        if i == 1 and under is not None and want.any():
+        mine = under.get(i) if isinstance(under, dict) else (under if i == 1 else None)
+        if mine is not None and want.any():
             painted = rgb.copy()
-            painted[want] = under[want]
+            painted[want] = mine[want]
         else:
             painted = fill(rgb, own if farthest else behind, want) if want.any() else rgb
         a = (own | want).astype(np.float32)

@@ -55,3 +55,13 @@ Then (Mark: "all 3 even more subtle"): default move 2 % of the width instead of 
 Klein's "remove the rain" edits softened the hero (frayed crimson edges, straps and gauntlet detail blurred; seed 11 worst). Drawing the scene dry from the start with the hero reference (the Studio full-size picture, upload 4157c208...) keeps him whole: scenes B and C redrawn from their original prompts with the rain taken out (B jobs 20261116-162437-afe454, C 20261116-162437-e29921, seed 7 each; B seed 11 lost the tattered cloak).
 
 **Next:** a "Layers by fill" option in the parallax tool: depth bands as now, then a Klein fill for each band's hidden area (heavy, about 2 minutes per layer), so the far layers are whole.
+
+## Layers by fill in the tool (2026-11-20)
+
+The parallax tool's "What the foreground hides" now has "Drawn by Klein for every layer behind the front": every layer but the farthest (sky, haze) gets its own Klein fill. Rooftop title, 4 layers by depth, drift, against Telea (Gallery collection "Parallax layers trial"):
+
+- First try, each fill asked for everything nearer at once (rooftop, figure and monorail band): the second fill came back a flat mauve wash, Klein softening the magenta instead of painting (job 20261120-110613-1b69a4). The hole was too large, as on 2026-11-16.
+- Chained (job 20261120-111300-c3afd2): each fill starts from the previous one and paints only the next band. The second fill is a whole city: monorail gone, bridge, trees and canal drawn behind it; layer 3's hidden part shows streets where Telea left blur (job 20261120-110613-21907f). Leftover mauve inside the hole is now painted out too.
+- A pink stub stays where the figure stood in both fills; it is under the front layer and never seen.
+
+About 2 minutes per Klein fill (heavy lane).
