@@ -1,0 +1,86 @@
+{
+ "id": "turn-object",
+ "name": "Turn an object",
+ "summary": "A picture of an object, seen from a new angle: TripoSR (MIT) works out the object's 3D shape from the one picture and draws it turned, then FLUX.2 Klein 4B redraws that view cleanly in the original's style (or as a photo), keeping its paint, markings and details. Good for making a reference at exactly the angle another model needs. Works best on a single object seen from the side or front, on a transparent or plain light background. Heavy: TripoSR then Klein, about 1 minute per picture.",
+ "category": "image",
+ "runtime": "triposr",
+ "entry": "run.py",
+ "heavy": true,
+ "results": ["turned-*.png", "view.png"],
+ "inputs": {
+  "picture": {
+   "type": "image",
+   "label": "Object",
+   "required": true,
+   "help": "One object, seen from the side or the front, on a transparent or plain light background. Pixel art works well."
+  },
+  "subject": {
+   "type": "text",
+   "label": "What it is",
+   "required": true,
+   "max_length": 120,
+   "default": "taxi",
+   "help": "A word or two, for example \"taxi\", \"vending machine\", \"ramen stall\"."
+  },
+  "right_end": {
+   "type": "text",
+   "label": "Its right-hand end is",
+   "max_length": 80,
+   "default": "",
+   "help": "Optional: what is at the right of your picture, for example \"the front\" for a car facing right. It names the angle in words, which keeps Klein to it."
+  },
+  "turn": {
+   "type": "choice",
+   "label": "Turn",
+   "default": "45",
+   "choices": [
+    {"value": "30", "label": "30 degrees: right-hand end a little towards you"},
+    {"value": "45", "label": "45 degrees: right-hand end towards you (three-quarter)"},
+    {"value": "90", "label": "90 degrees: right-hand end facing you"},
+    {"value": "135", "label": "135 degrees: right-hand end towards you, from the far side"},
+    {"value": "180", "label": "180 degrees: the far side"},
+    {"value": "225", "label": "225 degrees: left-hand end towards you, from the far side"},
+    {"value": "270", "label": "270 degrees: left-hand end facing you"},
+    {"value": "315", "label": "315 degrees: left-hand end towards you (three-quarter)"},
+    {"value": "330", "label": "330 degrees: left-hand end a little towards you"}
+   ]
+  },
+  "height": {
+   "type": "choice",
+   "label": "Camera height",
+   "default": "20",
+   "choices": [
+    {"value": "0", "label": "Eye level"},
+    {"value": "20", "label": "Slightly above"},
+    {"value": "35", "label": "From above"}
+   ]
+  },
+  "look": {
+   "type": "choice",
+   "label": "Look",
+   "default": "same",
+   "choices": [
+    {"value": "same", "label": "The original's style (pixel art stays pixel art)"},
+    {"value": "photo", "label": "A photorealistic studio photo"},
+    {"value": "view", "label": "Only the turned view (TripoSR, no redraw)"}
+   ]
+  },
+  "details": {
+   "type": "text",
+   "label": "Details to keep",
+   "max_length": 300,
+   "default": "",
+   "help": "Optional: the colours and markings that matter, for example \"yellow paint, checker stripe, purple windows, roof light\"."
+  },
+  "seed": {"type": "number", "label": "Seed", "default": 7, "min": 0, "max": 2147483647, "step": 1},
+  "count": {
+   "type": "number", "label": "Pictures", "default": 3, "min": 1, "max": 4, "step": 1,
+   "help": "Seed, seed + 1, ...: pick the best. The same seed gives the same picture again."
+  }
+ },
+ "outputs": ["image"],
+ "model": "stabilityai/TripoSR + mflux-community/flux2-klein-4b-mflux-q4",
+ "model_name": "TripoSR + FLUX.2 Klein 4B",
+ "licence": "TripoSR MIT; FLUX.2 Klein 4B Apache 2.0 (model cards, Hugging Face)",
+ "source": "https://github.com/VAST-AI-Research/TripoSR, https://huggingface.co/black-forest-labs/FLUX.2-klein-4B"
+}

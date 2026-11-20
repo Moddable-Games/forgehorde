@@ -248,6 +248,21 @@
      "text": "Re-record the lines the voice check flags (names spelt for the voice, e.g. Kepri for Khepri), then check again",
      "status": "done",
      "result": "2026-11-12: rpgjs speak-intros.py reads an optional say field (Kokoro inline phonemes, kana for misread kanji). Nine intros re-recorded and uploaded to Studio (36 placements); flagged intros 16 -> 10, the rest Whisper's own spelling (Toby, Brand), the cyborg treatment (Corbin) or kanji against kana."
+    },
+    {
+     "text": "3D model as code: a local 4B model writes a three.js page that builds a described model, with a GLB export; the Gallery shows it live and sandboxed, with a still on its tile",
+     "status": "done",
+     "result": "2026-11-20, glb-coder tool (Qwen3.5-4B GLB-3D-Coder in Ollama, about 15 min per model)."
+    },
+    {
+     "text": "Voice from a voice: a few seconds of speech give new lines in a voice close to it but not the same, a different voice per take",
+     "status": "done",
+     "result": "2026-11-20, voice-clone tool (MOSS-TTS-Nano, about 15 s a take); Gallery sounds offer New voice from this."
+    },
+    {
+     "text": "Turn an object: one picture of an object redrawn from a new angle (TripoSR's turned view, then Klein in the original's style or as a photo), to make references at exactly the angle another model needs",
+     "status": "done",
+     "result": "2026-11-20, turn-object tool. Stable when the prompt names the turned view as the thing to redraw and also says the angle in words (three seeds each, collection Re-angled references)."
     }
    ]
   },
@@ -327,19 +342,23 @@
     },
     {
      "text": "Pixel editor: Piskel (Apache 2.0) vendored and restyled, opening Gallery pictures and saving new job outputs; Atelier (MIT) for agent edits over MCP",
-     "status": "idea"
+     "status": "done",
+     "result": "Not needed: our own Sprite editor in Studio does this (opens Gallery pictures, saves back, agents edit sprites over MCP). Pixelorama was tried first and removed in 0.4.0."
     },
     {
      "text": "DAW: openDAW (AGPL-3.0) tried locally, then fork or our own arranger for stems, notes and sketches",
-     "status": "idea"
+     "status": "done",
+     "result": "Our own Audio editor instead (0.5.0): tracks, stems, notes, LMMS projects both ways, WAM instruments (0.7.0); openDAW's AGPL kept it as reference only."
     },
     {
      "text": "Video editor: OpenCut (MIT) tried locally; its timeline in a ForgeHorde page for cutting video-tool clips with voices and music",
-     "status": "idea"
+     "status": "done",
+     "result": "Our own Video editor instead: clips, voices, music, ISF effects and transitions with animated settings (0.7.1)."
     },
     {
      "text": "One look across all three: our tokens, fonts and panels over the forks, or our own editors with theirs as reference",
-     "status": "idea"
+     "status": "done",
+     "result": "All four Studio editors are our own, on ForgeHorde's tokens and panels."
     },
     {
      "text": "Tools inside the editors: any ForgeHorde tool runs on a selection (a layer, a clip, a region) and its result comes back as a new layer or clip",
@@ -351,7 +370,8 @@
     },
     {
      "text": "Pages a tool writes (parallax.html) are served from ForgeHorde's own origin with the owner's cookie: fine for our own templates, but before any tool writes a page from outside content, serve outputs from a separate origin or sandbox them.",
-     "status": "todo"
+     "status": "done",
+     "result": "2026-11-20: tool pages (the GLB coder's scenes) are served from /pages/<job>/<token>/ with a sandbox CSP (opaque origin, no cookie, no API), shown in a sandboxed frame in the Gallery; plug-ins (WAM, pixelfx) run the same way from their own routes."
     },
     {
      "text": "Parallax layers filled by Klein (trial 2026-11-16, docs/trials/parallax-layers.md): for each depth band from the front, paint it magenta on the picture behind and ask Klein to fill it; clean plate and far city worked on the rooftop title, full frame, no shift. Next: a 'layers by fill' option in the parallax tool",
@@ -359,15 +379,17 @@
     },
     {
      "text": "Studio section in the top nav; first tab Pixel editor: Pixelorama's web build served locally (bin/get-pixelorama). Next: send a Gallery picture straight into it and save back to the Gallery",
-     "status": "done"
+     "status": "done",
+     "result": "Pixelorama was removed in 0.4.0 once our own Sprite editor covered it."
     },
     {
      "text": "Sprite editor (alpha), our own pixel editor in Studio: tools, layers, frames, onion skin, playback; sprites saved on the server (/api/sprites) with revision checks so the page and agents edit the same files; Gallery pictures open at their own pixel size",
      "status": "done"
     },
     {
-     "text": "Sprite editor next: tweening between key frames (position, opacity, then shape), selections and copy/paste, export to the Sprite sheet tool's formats and to the Gallery, MCP tools for sprites",
-     "status": "next"
+     "text": "Sprite editor next: editable movement keys (change a move after applying it, as in the Video editor), shape tweens between key frames, export to the Sprite sheet tool's formats",
+     "status": "next",
+     "result": "Done so far: selections with copy, cut and paste; MCP tools for sprites; Motion (move and fade a layer over frames, eased, baked in, 2026-11-20); Effects (pixelfx's 244 effects as layers or new sprites, 2026-11-20); long frame strips scroll."
     }
    ]
   },
@@ -386,6 +408,11 @@
     {
      "text": "Effect kinds named and marked everywhere: filter (changes the picture under it), generator (draws its own), transition (one picture into the next)",
      "status": "done"
+    },
+    {
+     "text": "pixelfx (MIT) pixel effects in the Sprite editor: 244 effects previewed in a sandboxed frame, added as a layer over an animation or opened as a sprite, in their own colours or the sprite's palette",
+     "status": "done",
+     "result": "2026-11-20, plugins/pixelfx (install.py pins the commit)."
     },
     {
      "text": "Video: drag keys along the timeline, copy and paste them, and the same keys for movement (paths with more than a start and an end)",
@@ -409,7 +436,8 @@
     },
     {
      "text": "WAM instruments and effects in the Audio editor, each in a sandboxed frame on its own origin (third-party code must not reach the API): WAM 2 community plug-ins (Synth-101, Spectrum Modal, DRM-16, reverbs, amps) and the legacy WAM 1 synths (OB-Xd, Dexed, DX7, TAL-NoiseMaker, Yoshimi), all tested and sounding in Chrome",
-     "status": "next"
+     "status": "done",
+     "result": "0.7.0: five WAM 1 synths and WAM 2 Synth-101 and Spectrum Modal in the Audio editor, each in a sandboxed frame from /wam/; Record keys or Render the track."
     },
     {
      "text": "Desktop VST/AU bridge (a native host process streaming audio and MIDI to the page) only if WAM leaves a gap that matters",

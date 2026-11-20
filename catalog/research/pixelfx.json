@@ -1,0 +1,16 @@
+{
+ "id": "pixelfx",
+ "name": "pixelfx",
+ "url": "https://github.com/patch-gg/pixelfx",
+ "area": "sprites",
+ "licence": "MIT (GitHub licence file)",
+ "status": "adopted",
+ "what": "244 procedural pixel-art effects (fire, sparks, rain, magic, critters) in plain JavaScript.",
+ "fit": 4,
+ "fit_why": "Effects drop straight into sprite animations at our pixel scale, in the sprite's palette.",
+ "effort": 1,
+ "effort_why": "Pinned commit installed by plugins/pixelfx/install.py; runs in a sandboxed frame.",
+ "needs": "python3 plugins/pixelfx/install.py",
+ "next": "Done: Sprite editor Effects (2026-11-20).",
+ "checked": "2026-11-20: licence read on GitHub (MIT)"
+}

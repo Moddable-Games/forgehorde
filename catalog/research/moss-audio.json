@@ -1,0 +1,16 @@
+{
+ "id": "moss-audio",
+ "name": "MOSS-Audio 4B Thinking",
+ "url": "https://huggingface.co/OpenMOSS-Team/MOSS-Audio-4B-Thinking",
+ "area": "audio",
+ "licence": "Apache 2.0 (model card)",
+ "status": "idea",
+ "what": "An audio understanding model: describes and answers questions about sounds and music.",
+ "fit": 3,
+ "fit_why": "Could check generated sounds and tracks in words, where CLAP only scores them against a prompt.",
+ "effort": 2,
+ "effort_why": "Unknown on Apple silicon.",
+ "needs": "About 10.5 GB download.",
+ "next": "Download with Mark's go-ahead; compare with CLAP on our music and ambience checks.",
+ "checked": "2026-11-20: licence read on the Hugging Face model card"
+}

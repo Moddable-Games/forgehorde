@@ -1,0 +1,16 @@
+{
+ "id": "z-image-controlnet-union",
+ "name": "Z-Image-Turbo Fun ControlNet Union 2.1",
+ "url": "https://huggingface.co/alibaba-pai/Z-Image-Turbo-Fun-Controlnet-Union-2.1",
+ "area": "image",
+ "licence": "Apache 2.0 (model card)",
+ "status": "idea",
+ "what": "ControlNet for Z-Image-Turbo (depth, edges, pose and more); mflux already runs it.",
+ "fit": 3,
+ "fit_why": "A depth map of a TripoSR model would pin an angle exactly, if the Turn an object tool ever drifts; also poses for characters.",
+ "effort": 2,
+ "effort_why": "mflux-generate-z-image-controlnet exists, but it wants the full Z-Image-Turbo weights.",
+ "needs": "About 33 GB for Z-Image-Turbo plus a 2-6.7 GB ControlNet file.",
+ "next": "Only if Turn an object needs more than words and a turned view; ask before downloading.",
+ "checked": "2026-11-20: licence read on the Hugging Face model card"
+}

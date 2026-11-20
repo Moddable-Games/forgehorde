@@ -1,0 +1,16 @@
+{
+ "id": "moss-soundeffect",
+ "name": "MOSS-SoundEffect v2.0",
+ "url": "https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0",
+ "area": "audio",
+ "licence": "Apache 2.0 (model card)",
+ "status": "idea",
+ "what": "Sound effects from a text description.",
+ "fit": 4,
+ "fit_why": "Could replace Stable Audio Open for one-shot effects (doors, footsteps, machines) under a permissive licence.",
+ "effort": 2,
+ "effort_why": "Same family as MOSS-TTS-Nano; probably the moss venv.",
+ "needs": "About 11 GB download.",
+ "next": "Download with Mark's go-ahead, then compare with Stable Audio Open on the same prompts.",
+ "checked": "2026-11-20: licence read on the Hugging Face model card"
+}

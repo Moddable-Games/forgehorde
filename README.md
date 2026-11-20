@@ -49,6 +49,8 @@ The Design editor's print PDF needs Ghostscript (`brew install ghostscript`); ev
 ## Changelog
 
 #### 2026-11-20
+- Turn an object: one picture of an object redrawn from a new angle (turn and camera height picked from a list), in the original's style or as a photo, to make references at exactly the angle another model needs. TripoSR draws the object turned, then FLUX.2 Klein redraws that view; the angle holds across seeds
+- Roadmap and research brought up to date: the editors, sandboxed tool pages and WAM marked done; TripoSR, the GLB coder, MOSS-TTS-Nano, pixelfx and four candidates (Z-Image ControlNet, MOSS-SoundEffect, MOSS-Audio, Qwen-Image-Layered) added with their licences
 - 3D model as code: a small local model writes a Three.js page that builds the model you describe (optionally from a reference picture), with an Export GLB button. The Gallery shows the page live, to turn, zoom and export, in a sandboxed frame with three.js served locally
 - Sprite editor effects: 244 pixel-art effects from pixelfx (fire, sparks, rain, magic, critters...) previewed live and added as a layer over an animation, or opened as a sprite of their own, in their own colours or the sprite's palette
 - Sprite editor motion: move or fade the current layer across a run of frames along an ease, whole pixels only, so a coin can fly up and vanish or an effect can drift while it plays
