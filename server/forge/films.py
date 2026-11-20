@@ -148,6 +148,8 @@ def _check(doc):
                     if not isinstance(q, dict):
                         raise ValueError(f"{what}: a path point is {{t, x, y, scale, opacity, rotate, ease}}")
                     _num(q.get("t", 0), 0, 3600, f"{what} path point time")
+                    if not 0 < q["t"] < float(c.get("length", 1)):
+                        raise ValueError(f"{what}: a path point's t is after 0 and before the clip's length (its start and end are from and to)")
                     if q["t"] < last:
                         raise ValueError(f"{what}: path points are sorted by time")
                     last = q["t"]
