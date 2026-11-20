@@ -121,7 +121,7 @@ function schedule(ctx, out, doc, loaded, from, to, when) {
       // a WAM render is the instrument alone: the track's effects still apply to it
       // (LMMS stems below already carry LMMS's own effects and master volume)
       const fxIn = ctx.createGain();
-      nodes.push(fxIn, ...FX.buildChain(ctx, fxIn, master, t.effects, t.effectsOn !== false));
+      nodes.push(fxIn, ...FX.buildChain(ctx, fxIn, master, t.effects, t.effectsOn !== false, fxLanes(t, doc.bpm, from, to, when)));
       nodes.push(...playStem(ctx, fxIn, doc, t, stem, from, to, when));
       continue;
     }
@@ -136,7 +136,7 @@ function schedule(ctx, out, doc, loaded, from, to, when) {
     automate(vol.gain, t.automation?.gain?.points, t.gain, doc.bpm, from, to, when);
     const panned = ctx.createGain();
     nodes.push(panned, ...pan(ctx, lift, panned, t, doc.bpm, from, to, when));
-    nodes.push(...FX.buildChain(ctx, panned, master, t.effects, t.effectsOn !== false));
+    nodes.push(...FX.buildChain(ctx, panned, master, t.effects, t.effectsOn !== false, fxLanes(t, doc.bpm, from, to, when)));
     if (t.kind === "audio") {
       for (const c of t.clips) {
         const s = c.src && !c.mute && loaded?.get(c.src);
@@ -242,6 +242,24 @@ function notePan(ctx, out, p, nodes) {
   merge.connect(out);
   nodes.push(up, split, merge, l, r);
   return up;
+}
+
+// Automation of effect settings: lanes keyed "fx:<effect id>:<setting>" (or "wet") move
+// the controls the effect hands out (js/audio/effects.js buildChain), each through its own
+// mapping (dB to gain, a share of the mix...). Before a lane's first point the setting holds.
+function fxLanes(t, bpm, from, to, when) {
+  const lanes = t.automation || {};
+  if (!Object.keys(lanes).some((k) => k.startsWith("fx:"))) return null;
+  return (fx, controls) => {
+    for (const [key, list] of Object.entries(controls)) {
+      const pts = lanes[`fx:${fx.id}:${key}`]?.points;
+      if (!pts?.length) continue;
+      const base = key === "wet" ? Math.max(-1, Math.min(1, fx.wet ?? 1)) : { ...FX.defaults(fx.type), ...(fx.params || {}) }[key];
+      for (const [param, map] of list) {
+        automate(param, pts.map((pt) => ({ ...pt, v: map(pt.v) })), map(base), bpm, from, to, when);
+      }
+    }
+  };
 }
 
 // An automation lane on an AudioParam: the value at `from`, then each point after it, held

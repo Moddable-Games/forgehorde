@@ -49,6 +49,7 @@ The Design editor's print PDF needs Ghostscript (`brew install ghostscript`); ev
 ## Changelog
 
 #### 2026-11-20
+- Audio editor: automation lanes for effect settings (cutoffs, gains, delay time, feedback, wet/dry and more) and for a WAM 2 instrument's settings, picked from "Other settings..." beside Volume and Pan. Effect lanes play live; instrument lanes go into the track's render
 - Films refuse movement points at or past a clip's end, which the editor would ignore (the range check written by a local model through Aider, then reviewed)
 - Video editor: movement can pass through points between a clip's start and end, each with its own ease. Keys and points show as diamonds on the timeline and drag along it, and can be copied and pasted at the play head or onto another clip
 - Sprite editor: moves stay listed and can be changed or taken out later, the frames going back exactly as they were. Save to Gallery also writes the Sprite sheet tool's set (sheet with one row per tag, manifest.json, a GIF per tag)

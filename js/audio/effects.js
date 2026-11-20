@@ -21,6 +21,15 @@ export function effectTypes() {
   return [...REG.entries()].filter(([type]) => type !== "lmms").map(([type, d]) => ({ type, label: d.label }));
 }
 
+// The settings of an effect type that automation can move: [[key, {min, max, label, unit}]].
+// "wet" (the effect's wet/dry) for every type; the rest are the ones its build hands out live.
+export function automatable(type) {
+  const def = REG.get(type);
+  if (!def) return [];
+  return [["wet", { min: -1, max: 1, label: "Wet/dry", unit: "" }],
+    ...(def.live || []).map((k) => [k, def.params[k]]).filter(([, q]) => q)];
+}
+
 export function defaults(type) {
   const d = REG.get(type);
   return d ? Object.fromEntries(Object.entries(d.params).map(([k, p]) => [k, p.def])) : {};
@@ -31,7 +40,9 @@ const p = (min, max, def, label, step = 0, unit = "") => ({ min, max, def, label
 const ON = p(0, 1, 0, "On", 1);
 
 // A chain of effects between `input` and `output`; returns the nodes made (to stop later).
-export function buildChain(ctx, input, output, effects, chainOn = true) {
+// live(fx, controls): optional; for each effect built, its automatable controls:
+// {setting: [[AudioParam, value -> param value], ...], wet: [...]} (see liveOf).
+export function buildChain(ctx, input, output, effects, chainOn = true, live = null) {
   let at = input;
   const made = [];
   for (const fx of chainOn ? effects || [] : []) {
@@ -48,6 +59,7 @@ export function buildChain(ctx, input, output, effects, chainOn = true) {
     at.connect(g.input);
     g.output.connect(wetG).connect(mix);
     made.push(mix, dry, wetG, ...(g.nodes || []));
+    if (live) live(fx, { ...(g.live || {}), wet: [[wetG.gain, (v) => v], [dry.gain, (v) => 1 - v]] });
     at = mix;
   }
   at.connect(output);
@@ -92,6 +104,7 @@ function revsc(size, colour) {
 }
 
 registerEffect("reverbsc", {
+  live: ["input_gain", "output_gain"],
   label: "Reverb",
   params: { input_gain: p(-60, 15, 0, "Input", 0.5, "dB"), size: p(0, 1, 0.89, "Size", 0.01),
     color: p(100, 15000, 10000, "Colour", 50, "Hz"), output_gain: p(-60, 15, 0, "Output", 0.5, "dB") },
@@ -103,7 +116,8 @@ registerEffect("reverbsc", {
     conv.normalize = false;
     conv.buffer = impulse(ctx, q.size, q.color);
     pre.connect(conv).connect(post);
-    return { input: pre, output: post, nodes: [pre, post, conv] };
+    return { input: pre, output: post, nodes: [pre, post, conv],
+      live: { input_gain: [[pre.gain, db]], output_gain: [[post.gain, db]] } };
   },
 });
 
@@ -193,6 +207,7 @@ function lfo(ctx, freq, depth, target) {
 }
 
 registerEffect("delay", {
+  live: ["DelayTimeSamples", "FeebackAmount", "OutGain"],
   label: "Delay",
   params: { DelayTimeSamples: p(0.01, 5, 0.5, "Time", 0.01, "s"), FeebackAmount: p(0, 1, 0, "Feedback", 0.01),
     LfoFrequency: p(0.01, 5, 2, "LFO rate", 0.01, "Hz"), LfoAmount: p(0, 0.5, 0, "LFO depth", 0.005, "s"),
@@ -206,11 +221,13 @@ registerEffect("delay", {
     input.connect(d).connect(fb).connect(d);
     d.connect(out);
     const mod = q.LfoAmount > 0 ? lfo(ctx, q.LfoFrequency, q.LfoAmount, d.delayTime) : [];
-    return { input, output: out, nodes: [input, out, fb, d, ...mod] };
+    return { input, output: out, nodes: [input, out, fb, d, ...mod],
+      live: { DelayTimeSamples: [[d.delayTime, (v) => v]], FeebackAmount: [[fb.gain, (v) => Math.min(0.98, v)]], OutGain: [[out.gain, db]] } };
   },
 });
 
 registerEffect("flanger", {
+  live: ["DelayTimeSamples", "Feedback"],
   label: "Flanger",
   params: { DelayTimeSamples: p(0.0001, 0.05, 0.001, "Delay", 0.0001, "s"), LfoFrequency: p(0.01, 60, 0.25, "LFO rate", 0.01, "Hz"),
     LfoAmount: p(0, 0.0025, 0, "LFO depth", 0.00005, "s"), Feedback: p(0, 1, 0, "Feedback", 0.01),
@@ -224,11 +241,14 @@ registerEffect("flanger", {
     input.connect(out);
     d.connect(out);
     const mod = q.LfoAmount > 0 ? lfo(ctx, q.LfoFrequency, q.LfoAmount, d.delayTime) : [];
-    return { input, output: out, nodes: [input, out, fb, d, ...mod] };
+    const sign = q.Invert >= 0.5 ? -1 : 1;
+    return { input, output: out, nodes: [input, out, fb, d, ...mod],
+      live: { DelayTimeSamples: [[d.delayTime, (v) => v]], Feedback: [[fb.gain, (v) => Math.min(0.95, v) * sign]] } };
   },
 });
 
 registerEffect("amplifier", {
+  live: ["volume", "pan"],
   label: "Amplifier",
   params: { volume: p(0, 200, 100, "Volume", 1, "%"), pan: p(-100, 100, 0, "Pan", 1),
     left: p(0, 200, 100, "Left", 1, "%"), right: p(0, 200, 100, "Right", 1, "%") },
@@ -242,19 +262,25 @@ registerEffect("amplifier", {
     input.connect(split);
     split.connect(l, 0).connect(merge, 0, 0);
     split.connect(r, 1).connect(merge, 0, 1);
-    return { input, output: merge, nodes: [input, split, merge, l, r] };
+    const lg = (vol, pan) => (vol / 100) * (q.left / 100) * (pan > 0 ? 1 - pan / 100 : 1);
+    const rg = (vol, pan) => (vol / 100) * (q.right / 100) * (pan < 0 ? 1 + pan / 100 : 1);
+    return { input, output: merge, nodes: [input, split, merge, l, r],
+      live: { volume: [[l.gain, (v) => lg(v, q.pan)], [r.gain, (v) => rg(v, q.pan)]],
+        pan: [[l.gain, (v) => lg(q.volume, v)], [r.gain, (v) => rg(q.volume, v)]] } };
   },
 });
 
 registerEffect("bassbooster", {
+  live: ["freq", "gain"],
   label: "Bass booster",
   params: { freq: p(50, 200, 100, "Frequency", 1, "Hz"), gain: p(0.1, 5, 1, "Gain", 0.05), ratio: p(0.1, 10, 2, "Ratio", 0.1) },
   build(ctx, q) {
     const f = ctx.createBiquadFilter();
     f.type = "lowshelf";
     f.frequency.value = q.freq;
-    f.gain.value = 20 * Math.log10(1 + q.gain * Math.min(q.ratio, 4) / 2);
-    return { input: f, output: f, nodes: [f] };
+    const boost = (gain) => 20 * Math.log10(1 + gain * Math.min(q.ratio, 4) / 2);
+    f.gain.value = boost(q.gain);
+    return { input: f, output: f, nodes: [f], live: { freq: [[f.frequency, (v) => v]], gain: [[f.gain, boost]] } };
   },
 });
 
@@ -283,6 +309,7 @@ export function filterNodes(ctx, type, cut, res) {
 }
 
 registerEffect("dualfilter", {
+  live: ["cut1", "gain1", "mix", "cut2", "gain2"],
   label: "Dual filter",
   params: { enabled1: { ...ON, def: 1, label: "Filter 1" }, filter1: p(0, 21, 0, "Type 1", 1), cut1: p(1, 20000, 7000, "Cutoff 1", 10, "Hz"),
     res1: p(0.01, 10, 0.5, "Resonance 1", 0.01), gain1: p(0, 200, 100, "Gain 1", 1, "%"), mix: p(-1, 1, 0, "Mix", 0.01),
@@ -292,23 +319,29 @@ registerEffect("dualfilter", {
     const input = ctx.createGain(), out = ctx.createGain();
     const nodes = [input, out];
     const mix = (q.mix + 1) / 2;   // -1: filter 1 only, 1: filter 2 only
+    const live = { mix: [] };
     for (const [i, share] of [[1, 1 - mix], [2, mix]]) {
       const g = ctx.createGain();
       g.gain.value = share * (q[`gain${i}`] / 100);
       nodes.push(g);
+      const part = (m) => (i === 1 ? 1 - (m + 1) / 2 : (m + 1) / 2);
+      live[`gain${i}`] = [[g.gain, (v) => share * (v / 100)]];
+      live.mix.push([g.gain, (m) => part(m) * (q[`gain${i}`] / 100)]);
       if (q[`enabled${i}`] >= 0.5) {
         const f = filterNodes(ctx, Math.round(q[`filter${i}`]), q[`cut${i}`], q[`res${i}`]);
         input.connect(f.input);
         f.output.connect(g);
         nodes.push(...f.nodes);
+        live[`cut${i}`] = f.nodes.map((n) => [n.frequency, (v) => Math.min(ctx.sampleRate / 2.1, Math.max(10, v))]);
       } else input.connect(g);
       g.connect(out);
     }
-    return { input, output: out, nodes };
+    return { input, output: out, nodes, live };
   },
 });
 
 registerEffect("eq", {
+  live: ["Inputgain", "Outputgain", "HPfreq", "LowShelffreq", "Lowshelfgain", "Peak1freq", "Peak1gain", "Peak2freq", "Peak2gain", "Peak3freq", "Peak3gain", "Peak4freq", "Peak4gain", "Highshelffreq", "HighShelfgain", "LPfreq"],
   label: "Equaliser",
   params: Object.fromEntries([
     ["Inputgain", p(-60, 20, 0, "Input", 0.5, "dB")], ["Outputgain", p(-60, 20, 0, "Output", 0.5, "dB")],
@@ -325,31 +358,36 @@ registerEffect("eq", {
     input.gain.value = db(q.Inputgain);
     out.gain.value = db(q.Outputgain);
     const chain = [];
-    const band = (type, freq, gain = 0, Q = 0.707) => {
+    const live = { Inputgain: [[input.gain, db]], Outputgain: [[out.gain, db]] };
+    const same = (v) => v;
+    const band = (type, freq, gain = 0, Q = 0.707, keys = {}) => {
       const f = ctx.createBiquadFilter();
       Object.assign(f, { type });
       f.frequency.value = freq;
       f.gain.value = gain;
       f.Q.value = Q;
       chain.push(f);
+      if (keys.freq) live[keys.freq] = [[f.frequency, same]];
+      if (keys.gain) live[keys.gain] = [[f.gain, same]];
     };
-    if (q.HPactive >= 0.5) band("highpass", q.HPfreq);
-    if (q.Lowshelfactive >= 0.5) band("lowshelf", q.LowShelffreq, q.Lowshelfgain);
+    if (q.HPactive >= 0.5) band("highpass", q.HPfreq, 0, 0.707, { freq: "HPfreq" });
+    if (q.Lowshelfactive >= 0.5) band("lowshelf", q.LowShelffreq, q.Lowshelfgain, 0.707, { freq: "LowShelffreq", gain: "Lowshelfgain" });
     for (const i of [1, 2, 3, 4]) {
-      if (q[`Peak${i}active`] >= 0.5) band("peaking", q[`Peak${i}freq`], q[`Peak${i}gain`], 1 / Math.max(0.05, q[`Peak${i}bw`]));
+      if (q[`Peak${i}active`] >= 0.5) band("peaking", q[`Peak${i}freq`], q[`Peak${i}gain`], 1 / Math.max(0.05, q[`Peak${i}bw`]), { freq: `Peak${i}freq`, gain: `Peak${i}gain` });
     }
-    if (q.Highshelfactive >= 0.5) band("highshelf", q.Highshelffreq, q.HighShelfgain);
-    if (q.LPactive >= 0.5) band("lowpass", q.LPfreq);
+    if (q.Highshelfactive >= 0.5) band("highshelf", q.Highshelffreq, q.HighShelfgain, 0.707, { freq: "Highshelffreq", gain: "HighShelfgain" });
+    if (q.LPactive >= 0.5) band("lowpass", q.LPfreq, 0, 0.707, { freq: "LPfreq" });
     let at = input;
     for (const f of chain) at = at.connect(f);
     at.connect(out);
-    return { input, output: out, nodes: [input, out, ...chain] };
+    return { input, output: out, nodes: [input, out, ...chain], live };
   },
 });
 
 // ---- the editor's own (LMMS 1.2 gets them as the LADSPA plugin they came from) ---------------
 
 registerEffect("chorus", {
+  live: ["rate", "depth", "delay"],
   label: "Chorus",
   params: { rate: p(0.05, 5, 0.8, "Rate", 0.05, "Hz"), depth: p(0, 0.01, 0.003, "Depth", 0.0001, "s"),
     delay: p(0.005, 0.04, 0.015, "Delay", 0.001, "s"), voices: p(1, 4, 3, "Voices", 1) },
@@ -357,18 +395,24 @@ registerEffect("chorus", {
     const input = ctx.createGain(), out = ctx.createGain();
     const nodes = [input, out];
     const n = Math.max(1, Math.round(q.voices));
+    const live = { rate: [], depth: [], delay: [] };
     for (let i = 0; i < n; i++) {
       const d = ctx.createDelay(0.1), g = ctx.createGain();
       d.delayTime.value = q.delay * (1 + i * 0.3);
       g.gain.value = 1 / n;
       input.connect(d).connect(g).connect(out);
-      nodes.push(d, g, ...lfo(ctx, q.rate * (1 + i * 0.17), q.depth, d.delayTime));
+      const [osc, depth] = lfo(ctx, q.rate * (1 + i * 0.17), q.depth, d.delayTime);
+      nodes.push(d, g, osc, depth);
+      live.rate.push([osc.frequency, (v) => v * (1 + i * 0.17)]);
+      live.depth.push([depth.gain, (v) => v]);
+      live.delay.push([d.delayTime, (v) => v * (1 + i * 0.3)]);
     }
-    return { input, output: out, nodes };
+    return { input, output: out, nodes, live };
   },
 });
 
 registerEffect("compressor", {
+  live: ["threshold", "ratio", "attack", "release", "makeup"],
   label: "Compressor",
   params: { threshold: p(-60, 0, -18, "Threshold", 0.5, "dB"), ratio: p(1, 20, 4, "Ratio", 0.1),
     attack: p(0, 1, 0.01, "Attack", 0.001, "s"), release: p(0, 1, 0.2, "Release", 0.01, "s"), makeup: p(0, 24, 3, "Make-up", 0.5, "dB") },
@@ -380,11 +424,14 @@ registerEffect("compressor", {
     c.release.value = q.release;
     g.gain.value = db(q.makeup);
     c.connect(g);
-    return { input: c, output: g, nodes: [c, g] };
+    const same = (v) => v;
+    return { input: c, output: g, nodes: [c, g], live: { threshold: [[c.threshold, same]], ratio: [[c.ratio, same]],
+      attack: [[c.attack, same]], release: [[c.release, same]], makeup: [[g.gain, db]] } };
   },
 });
 
 registerEffect("distortion", {
+  live: ["tone"],
   label: "Distortion",
   params: { drive: p(1, 50, 4, "Drive", 0.5), tone: p(500, 20000, 6000, "Tone", 50, "Hz") },
   build(ctx, q) {
@@ -399,7 +446,7 @@ registerEffect("distortion", {
     f.type = "lowpass";
     f.frequency.value = q.tone;
     ws.connect(f);
-    return { input: ws, output: f, nodes: [ws, f] };
+    return { input: ws, output: f, nodes: [ws, f], live: { tone: [[f.frequency, (v) => v]] } };
   },
 });
 

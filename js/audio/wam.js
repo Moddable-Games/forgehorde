@@ -29,7 +29,12 @@ addEventListener("message", (e) => {
   const m = e.data || {};
   const t = f.ctx.track();
   if (m.wam === "hello" && t?.wam) e.source.postMessage({ wam: "state", state: t.wam.state || null }, "*");
-  else if (m.wam === "ready") { f.ready = true; f.ctx.status(""); }
+  else if (m.wam === "ready") {
+    f.ready = true;
+    f.params = Array.isArray(m.params) ? m.params : [];
+    f.ctx.status("");
+    f.full?.refresh?.();   // the track panel can now list the instrument's settings as lanes
+  }
   else if (m.wam === "size" && m.height > 0) f.iframe.style.height = `${Math.min(460, Math.max(120, m.height + 2))}px`;
   else if (m.wam === "state" && t?.wam && m.state && typeof m.state === "object") {
     if (JSON.stringify(m.state) !== JSON.stringify(t.wam.state)) {
@@ -135,11 +140,30 @@ async function recordKeys(f, t, doc) {
     : `Recorded ${pitches.length} keys from ${t.wam.label || "the instrument"}.`, !!(t2?.stem?.on && t2.stem.from === "wam"));
 }
 
+// The instrument's setting lanes ("wam:<id>") as timed setting changes for the render: each
+// point, and ramps between points as steps of 0.1 s (a held point jumps at the next).
+function settingEvents(t, doc) {
+  const out = [];
+  for (const [key, lane] of Object.entries(t.automation || {})) {
+    if (!key.startsWith("wam:")) continue;
+    const id = key.slice(4), pts = lane.points || [];
+    pts.forEach((a, i) => {
+      out.push({ t: D.sec(a.t, doc.bpm), param: id, value: a.v });
+      const b = pts[i + 1];
+      if (!b || a.c === "step") return;
+      const t0 = D.sec(a.t, doc.bpm), t1 = D.sec(b.t, doc.bpm);
+      for (let x = t0 + 0.1; x < t1 - 0.05; x += 0.1) out.push({ t: x, param: id, value: a.v + ((b.v - a.v) * (x - t0)) / (t1 - t0) });
+    });
+  }
+  return out;
+}
+
 async function renderTrack(f, t, doc) {
   if (!t.notes?.length) throw new Error("this track has no notes to render");
   const events = t.notes.flatMap((n) => [
     { t: D.sec(n.t, doc.bpm), p: n.p, v: velocity(n.v), on: true },
     { t: D.sec(n.t + n.d, doc.bpm), p: n.p, on: false }]);
+  events.push(...settingEvents(t, doc));
   const seconds = Math.max(...events.map((e) => e.t)) + 4;
   if (seconds > 900) throw new Error("the track is longer than 15 minutes");
   f.ctx.status(`Rendering ${t.notes.length} notes (${Math.round(seconds)} s)...`);
@@ -159,6 +183,12 @@ async function renderTrack(f, t, doc) {
   f.ctx.status("Rendered: the track now plays the render (untick it in the stem section to hear the keys).");
 }
 
+// The instrument's settings automation can move (WAM 2), once its frame has loaded for this
+// track: [{id, label, min, max, def, type, units}], else [].
+export function paramInfo(t) {
+  return current && t && current.track === t.id && current.ready ? (current.params || []).map((q) => ({ ...q, plugin: current.name })) : [];
+}
+
 // ---- the track panel's section ----------------------------------------------------------
 
 function dropFrame(box) {
@@ -175,7 +205,7 @@ function frameFor(box, t, p, ctx) {
   dropFrame(box);
   const iframe = el("iframe.audio-wam-frame", { sandbox: "allow-scripts", allow: "autoplay",
     title: `${p.name}: presets and a keyboard`, src: p.frame });
-  current = { track: t.id, plugin: p.id, iframe, ready: false, jobs: new Map(), ctx: null, box, full: ctx };
+  current = { track: t.id, plugin: p.id, name: p.name, iframe, ready: false, jobs: new Map(), ctx: null, box, full: ctx };
   box.holder.replaceChildren(iframe);
   frames.set(iframe.contentWindow, current);
   current.ctx = { track: ctx.track, doc: ctx.doc, change: ctx.change,

@@ -233,59 +233,70 @@ export function pianoRoll(canvas, st, c, track) {
   heads(g, st, c, h);
 }
 
-// An automation lane (the chosen track's volume or pan over time) in the piano roll's
-// place: points joined as they play (held for a step, ramped otherwise), the track's own
-// knob value as a dashed line before the first point.
-export const LANES = { gain: { min: 0, max: 2, label: (v) => `${Math.round(v * 100)}%` },
-  pan: { min: -1, max: 1, label: (v) => (Math.abs(v) < 0.005 ? "C" : `${v < 0 ? "L" : "R"}${Math.round(Math.abs(v) * 100)}`) } };
+// An automation lane (the chosen track's volume, pan, an effect's or a WAM instrument's
+// setting over time) in the piano roll's place: points joined as they play (held for a
+// step, ramped otherwise), the setting's own value as a dashed line before the first point.
+// A range: {key, min, max, base, label(v), ticks: [v...], mid (the line drawn stronger)}.
 const PAD = 12;   // px above and below the lane's range
 
-export const laneY = (h, kind, v) => PAD + (1 - (v - LANES[kind].min) / (LANES[kind].max - LANES[kind].min)) * (h - 2 * PAD);
-export const laneV = (h, kind, y) => {
-  const r = LANES[kind], f = 1 - (y - PAD) / Math.max(1, h - 2 * PAD);
+export function laneRange(key, track, extra = null) {
+  if (key === "gain") return { key, min: 0, max: 2, base: track.gain, mid: 1, ticks: [0, 0.5, 1, 1.5, 2], label: (v) => `${Math.round(v * 100)}%` };
+  if (key === "pan") {
+    return { key, min: -1, max: 1, base: track.pan, mid: 0, ticks: [-1, -0.5, 0, 0.5, 1],
+      label: (v) => (Math.abs(v) < 0.005 ? "C" : `${v < 0 ? "L" : "R"}${Math.round(Math.abs(v) * 100)}`) };
+  }
+  if (!extra) return null;
+  const { min, max, base, unit = "" } = extra;
+  const span = max - min, digits = span >= 100 ? 0 : span >= 2 ? 1 : span >= 0.1 ? 2 : 4;
+  return { key, min, max, base, mid: min < 0 && max > 0 ? 0 : null, ticks: [0, 0.25, 0.5, 0.75, 1].map((f) => min + f * span),
+    label: (v) => `${(+v).toFixed(digits)}${unit ? " " + unit : ""}` };
+}
+
+export const laneY = (h, r, v) => PAD + (1 - (v - r.min) / (r.max - r.min)) * (h - 2 * PAD);
+export const laneV = (h, r, y) => {
+  const f = 1 - (y - PAD) / Math.max(1, h - 2 * PAD);
   return Math.min(r.max, Math.max(r.min, r.min + f * (r.max - r.min)));
 };
 
-export function lane(canvas, st, c, track, kind) {
+export function lane(canvas, st, c, track, r) {
   const [g, w, h] = context(canvas);
   g.fillStyle = c.bg; g.fillRect(0, 0, w, h);
   g.fillStyle = c.panel; g.fillRect(0, 0, KEYS, h);
   g.font = "10px " + getComputedStyle(canvas).fontFamily;
   g.textBaseline = "middle";
-  const r = LANES[kind];
-  for (const v of kind === "gain" ? [0, 0.5, 1, 1.5, 2] : [-1, -0.5, 0, 0.5, 1]) {
-    const y = Math.round(laneY(h, kind, v)) + 0.5;
-    g.strokeStyle = v === (kind === "gain" ? 1 : 0) ? c.strong : c.line;
+  for (const v of r.ticks) {
+    const y = Math.round(laneY(h, r, v)) + 0.5;
+    g.strokeStyle = v === r.mid ? c.strong : c.line;
     g.beginPath(); g.moveTo(KEYS, y); g.lineTo(w, y); g.stroke();
     g.fillStyle = c.muted; g.fillText(r.label(v), 4, y);
   }
   grid(g, st, c, 0, h, w);
-  const pts = track.automation?.[kind]?.points || [];
-  const base = kind === "gain" ? track.gain : track.pan;
+  const pts = track.automation?.[r.key]?.points || [];
+  const base = r.base;
   const colour = c.series[st.doc.tracks.indexOf(track) % c.series.length];
   g.lineWidth = 2;
   g.strokeStyle = colour;
   g.setLineDash(pts.length ? [4, 4] : []);
   g.beginPath();
-  g.moveTo(KEYS, laneY(h, kind, base));
-  g.lineTo(pts.length ? xOf(st, pts[0].t) : w, laneY(h, kind, base));
+  g.moveTo(KEYS, laneY(h, r, base));
+  g.lineTo(pts.length ? xOf(st, pts[0].t) : w, laneY(h, r, base));
   g.stroke();
   g.setLineDash([]);
   if (pts.length) {
     g.beginPath();
-    g.moveTo(xOf(st, pts[0].t), laneY(h, kind, pts[0].v));
+    g.moveTo(xOf(st, pts[0].t), laneY(h, r, pts[0].v));
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i];
-      if (a.c === "step") g.lineTo(xOf(st, b.t), laneY(h, kind, a.v));
-      g.lineTo(xOf(st, b.t), laneY(h, kind, b.v));
+      if (a.c === "step") g.lineTo(xOf(st, b.t), laneY(h, r, a.v));
+      g.lineTo(xOf(st, b.t), laneY(h, r, b.v));
     }
-    g.lineTo(w, laneY(h, kind, pts[pts.length - 1].v));
+    g.lineTo(w, laneY(h, r, pts[pts.length - 1].v));
     g.stroke();
     for (const p of pts) {
       const x = xOf(st, p.t);
       if (x < KEYS - 4 || x > w + 4) continue;
       g.fillStyle = st.point === p ? c.accent : colour;
-      g.beginPath(); g.arc(x, laneY(h, kind, p.v), 4, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(x, laneY(h, r, p.v), 4, 0, Math.PI * 2); g.fill();
     }
   }
   g.lineWidth = 1;

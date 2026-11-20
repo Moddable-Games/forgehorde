@@ -5,12 +5,12 @@
 // sandbox="allow-scripts" and no same-origin, so the plug-in's code cannot reach the
 // ForgeHorde API (no cookie, and the frame's Content-Security-Policy only allows /wam/).
 // It talks to the editor by messages only:
-//   frame -> editor  {wam: "ready", id, api, banks, params} once loaded
+//   frame -> editor  {wam: "ready", id, api, label, params: [{id, label, min, max, def, type, units}]} once loaded
 //                    {wam: "state", state, label} when the preset or a setting changes
 //                    {wam: "rendered", job, rate, channels: [Float32Array...]}
 //                    {wam: "error", job?, message}
 //   editor -> frame  {wam: "state", state}   the track's saved choice
-//                    {wam: "render", job, events: [{t, p, v, on}], seconds}
+//                    {wam: "render", job, events: [{t, p, v, on} | {t, param, value}], seconds}
 // state: {bank, patch} for WAM 1 synths (bank name, patch index), {params} for WAM 2.
 "use strict";
 
@@ -78,7 +78,7 @@
       const L = LEGACY[ID], Cls = L.cls();
       await Cls.importScripts(ctx);
       const n = new Cls(ctx);
-      const inst = { node: n, timed: false, midi: (bytes) => n.onMidi(bytes) };
+      const inst = { node: n, timed: false, midi: (bytes) => n.onMidi(bytes), param: () => {} };   // WAM 1: no automation
       if (state.bank) {
         inst.names = await L.load(n, state.bank);
         await L.pick(n, state.patch || 0);
@@ -90,7 +90,9 @@
     const [group] = await sdk.initializeWamHost(ctx);
     const w = await Plugin.createInstance(group, ctx);
     const inst = { node: w.audioNode, timed: true,
-      midi: (bytes, time) => w.audioNode.scheduleEvents({ type: "wam-midi", time: time ?? ctx.currentTime, data: { bytes } }) };
+      midi: (bytes, time) => w.audioNode.scheduleEvents({ type: "wam-midi", time: time ?? ctx.currentTime, data: { bytes } }),
+      // a setting at a moment (automation lanes in the editor)
+      param: (id, value, time) => w.audioNode.scheduleEvents({ type: "wam-automation", time: time ?? ctx.currentTime, data: { id, value, normalized: false } }) };
     await applyParams(inst);
     return inst;
   }
@@ -114,6 +116,8 @@
 
   // ---- rendering notes to sound (OfflineAudioContext, faster than real time) ----------
 
+  // settings first at a moment, then note-offs, then note-ons
+  const byTime = (a, b) => a.t - b.t || (b.param ? 1 : 0) - (a.param ? 1 : 0) || (a.on ? 1 : 0) - (b.on ? 1 : 0);
   const midiOf = (e) => (e.on ? [0x90, e.p, Math.max(1, Math.min(127, Math.round(e.v ?? 100)))] : [0x80, e.p, 0]);
 
   // Firefox's OfflineAudioContext has no suspend(), which the offline render needs to hand
@@ -145,10 +149,11 @@
     };
     live.inst.node.connect(tap);
     tap.connect(hush).connect(ctx.destination);
-    const sorted = [...events].sort((a, b) => a.t - b.t || a.on - b.on);   // note-offs first
-    const pitches = new Set(sorted.map((e) => e.p));
+    const sorted = [...events].sort(byTime);
+    const pitches = new Set(sorted.filter((e) => !e.param).map((e) => e.p));
     const timers = sorted.map((e) => {
       const at = start + LEAD + e.t;
+      if (e.param) { live.inst.param(e.param, +e.value, at); return null; }
       if (live.inst.timed) { live.inst.midi(midiOf(e), at); return null; }
       return setTimeout(() => live.inst.midi(midiOf(e)), Math.max(0, (at - ctx.currentTime) * 1000));
     });
@@ -168,7 +173,7 @@
     const ctx = new OfflineAudioContext(2, Math.ceil((seconds + LEAD) * RATE), RATE);
     const inst = await instance(ctx);
     inst.node.connect(ctx.destination);
-    const sorted = events.map((e) => ({ ...e, t: e.t + LEAD })).sort((a, b) => a.t - b.t || a.on - b.on);   // note-offs first
+    const sorted = events.map((e) => ({ ...e, t: e.t + LEAD })).sort(byTime);
     // Offline rendering runs far ahead of messages to the audio thread, and an instrument's
     // processor only starts with the render. So the render stops once just after it starts
     // (the instrument takes its patch and settings) and then at every event: each is sent
@@ -181,7 +186,7 @@
     }
     for (const [at, list] of groups) {
       ctx.suspend(at).then(async () => {
-        for (const e of list) inst.midi(midiOf(e), ctx.currentTime);
+        for (const e of list) e.param ? inst.param(e.param, +e.value, ctx.currentTime) : inst.midi(midiOf(e), ctx.currentTime);
         await sleep(list.length ? 15 : 400);
         ctx.resume();
       });
@@ -334,7 +339,14 @@
     patchNames = live.inst.names || [];
     const controls = API === "wam1" ? presetControls(banks) : await settingControls();
     root.replaceChildren(...controls, ...keyboard());
-    post({ wam: "ready", id: ID, api: API, label: label() });
+    // the settings automation can move (WAM 2 only: its parameters take timed events)
+    let params = [];
+    if (API === "wam2") {
+      const info = await live.inst.node.getParameterInfo();
+      params = Object.entries(info).map(([pid, q]) => ({ id: pid, label: q.label || pid, min: q.minValue, max: q.maxValue,
+        def: q.defaultValue, type: q.type, units: q.units || "" })).filter((q) => Number.isFinite(q.min) && Number.isFinite(q.max) && q.max > q.min);
+    }
+    post({ wam: "ready", id: ID, api: API, label: label(), params });
     new ResizeObserver(() => post({ wam: "size", height: Math.ceil(root.getBoundingClientRect().height) })).observe(root);
     if (!saved) announce();   // the editor learns the default preset
   }

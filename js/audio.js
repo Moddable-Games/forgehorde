@@ -7,6 +7,7 @@
 // saves made elsewhere. The mix renders to a WAV in the browser.
 import { el, get, send } from "./api.js";
 import * as D from "./audio/doc.js";
+import * as FX from "./audio/effects.js";
 import * as P from "./audio/draw.js";
 import { Engine } from "./audio/engine.js";
 import * as Panels from "./audio/panels.js";
@@ -347,6 +348,8 @@ function drawSide() {
     el("button.small.audio-toggle", { type: "button", "aria-pressed": String((s.lane || "") === k),
       title: k ? `Draw this track's ${label.toLowerCase()} over time (automation) below` : undefined,
       onclick: () => { s.lane = k || null; s.point = null; drawSide(); drawCanvases(); } }, label));
+  const more = moreLanes(t);
+  if (more) views.push(more);
   const hint = s.lane
     ? "Click to add a point, drag to move it, right-click to delete, shift-click to hold its value (step) until the next."
     : t.kind === "notes" ? "Click to add a note, drag to move, drag its right end to lengthen, right-click to delete. Shift-click adds to the selection; Delete removes it."
@@ -377,7 +380,7 @@ function drawSide() {
 
 // What the WAM instrument section needs from the editor.
 function wamCtx() {
-  return { track: selectedTrack, doc: () => s.doc, change };
+  return { track: selectedTrack, doc: () => s.doc, change, refresh: () => { if (s) drawSide(); } };
 }
 
 // What the LMMS dialog needs from the editor.
@@ -407,7 +410,9 @@ function drawCanvases() {
   if (!s?.c) return;
   P.arrange(s.ui.arrange, s, s.c);
   const t = selectedTrack();
-  if (s.lane && t) P.lane(s.ui.piano, s, s.c, t, s.lane);
+  const range = s.lane && t ? laneRange(t) : null;
+  if (s.lane && !range) s.lane = null;   // its effect is gone, or another track has no such setting
+  if (range) P.lane(s.ui.piano, s, s.c, t, range);
   else P.pianoRoll(s.ui.piano, s, s.c, t?.kind === "notes" ? t : null);
   const at = s.playhead ?? s.cursor;
   const bar = Math.floor(at / D.BEATS_PER_BAR) + 1, beat = Math.floor(at % D.BEATS_PER_BAR) + 1;
@@ -616,6 +621,48 @@ function bindPiano() {
 
 // ---- automation lane (volume or pan over time), in the piano roll's place -------------------
 
+// Every setting of the track that a lane can move besides volume and pan: each effect's
+// automatable settings ("fx:<effect id>:<setting>", js/audio/effects.js) and, for a WAM 2
+// instrument whose frame has loaded, its parameters ("wam:<id>", played into its render).
+function laneChoices(t) {
+  const out = [];
+  for (const fx of t.effects || []) {
+    if (!fx.id) continue;
+    const name = FX.effectDef(fx.type)?.label || fx.type;
+    for (const [key, q] of FX.automatable(fx.type)) {
+      out.push({ key: `fx:${fx.id}:${key}`, label: `${name}: ${q.label}${q.unit ? ` (${q.unit})` : ""}`,
+        min: q.min, max: q.max, unit: q.unit, base: key === "wet" ? (fx.wet ?? 1) : { ...FX.defaults(fx.type), ...(fx.params || {}) }[key] });
+    }
+  }
+  for (const q of Wam.paramInfo(t)) {
+    out.push({ key: `wam:${q.id}`, label: `${q.plugin || "Instrument"}: ${q.label}`, min: q.min, max: q.max, unit: q.units,
+      base: t.wam?.state?.params?.[q.id] ?? q.def });
+  }
+  return out;
+}
+
+// The chosen lane's range, or null (its effect was taken out, or its instrument is not loaded).
+function laneRange(t = selectedTrack()) {
+  if (!t || !s.lane) return null;
+  if (s.lane === "gain" || s.lane === "pan") return P.laneRange(s.lane, t);
+  const c = laneChoices(t).find((x) => x.key === s.lane);
+  return c ? P.laneRange(s.lane, t, c) : null;
+}
+
+function moreLanes(t) {
+  const choices = laneChoices(t);
+  const kept = Object.keys(t.automation || {}).filter((k) => k !== "gain" && k !== "pan");
+  if (!choices.length && !kept.length) return null;
+  const has = (k) => (t.automation?.[k]?.points || []).length > 0;
+  const options = choices.map((c) => el("option", { value: c.key, selected: s.lane === c.key }, `${has(c.key) ? "\u2022 " : ""}${c.label}`));
+  for (const k of kept) {   // lanes whose effect or instrument is not here now (still kept in the song)
+    if (!choices.some((c) => c.key === k)) options.push(el("option", { value: k, disabled: true }, `\u2022 ${k} (${k.startsWith("wam:") ? "open the instrument to edit" : "its effect is gone"})`));
+  }
+  return el("select.audio-lane-pick", { "aria-label": "Automate another setting", title: "Draw an effect's or the instrument's setting over time",
+    onchange: (e) => { s.lane = e.target.value || null; s.point = null; drawSide(); drawCanvases(); } },
+    el("option", { value: "", selected: !choices.some((c) => c.key === s.lane) }, "Other settings..."), ...options);
+}
+
 function lanePoints(create = false) {
   const t = selectedTrack();
   if (!t) return null;
@@ -625,7 +672,7 @@ function lanePoints(create = false) {
 
 function pointAt(x, y) {
   const c = s.ui.piano, h = c.clientHeight;
-  return (lanePoints() || []).find((p) => Math.abs(P.xOf(s, p.t) - x) < 7 && Math.abs(P.laneY(h, s.lane, p.v) - y) < 7) || null;
+  return (lanePoints() || []).find((p) => Math.abs(P.xOf(s, p.t) - x) < 7 && Math.abs(P.laneY(h, laneRange(), p.v) - y) < 7) || null;
 }
 
 function laneDown(e) {
@@ -639,7 +686,7 @@ function laneDown(e) {
   if (!p) {
     const step = Math.min(1, P.gridStep(s.zoom));
     const beat = Math.max(0, e.altKey ? P.beatOf(s, x) : Math.round(P.beatOf(s, x) / step) * step);
-    p = { t: beat, v: Math.round(P.laneV(c.clientHeight, s.lane, y) * 100) / 100, c: "linear" };
+    p = { t: beat, v: Math.round(P.laneV(c.clientHeight, laneRange(), y) * 100) / 100, c: "linear" };
     const pts = lanePoints(true);
     pts.push(p);
     pts.sort((a, b) => a.t - b.t);
@@ -657,7 +704,7 @@ function laneMove(e) {
   const p = s.point, step = e.altKey ? 0 : Math.min(1, P.gridStep(s.zoom));
   const beat = Math.max(0, P.beatOf(s, x));
   p.t = step ? Math.round(beat / step) * step : beat;
-  p.v = Math.round(P.laneV(c.clientHeight, s.lane, y) * 100) / 100;
+  p.v = Math.round(P.laneV(c.clientHeight, laneRange(), y) * 100) / 100;
   lanePoints().sort((a, b) => a.t - b.t);
   touch();
   drawCanvases();

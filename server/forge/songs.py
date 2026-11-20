@@ -14,7 +14,9 @@ A track:
                  "loop", "oneshot"}                                 by samples (optional)
      "notes": [{"t", "d", "p", "v", "pan"?, "full"?}]},            notes tracks
      "effects": [effect, ...], "effectsOn": bool,                  see lmms_effects.py
-     "automation": {"gain"|"pan": {"points": [{"t", "v", "c"}]}},  c: step, linear, smooth
+     "automation": {"gain"|"pan"|"fx:<effect id>:<setting>"|"wam:<param id>": {"points": [{"t", "v", "c"}]}},
+                    c: step, linear, smooth; effect settings move live (js/audio/effects.js), a WAM
+                    instrument's settings are played into its render
      "chord": {"type", "range"}, "arp": {...},                    LMMS's chord and arpeggio
      "stem": {"src", "basis", "on"},                               LMMS's (or a WAM's) render of the track
      "wam": {"plugin", "state", "label"},                         a WAM instrument plays it (plugins/wam):
@@ -43,6 +45,7 @@ MAX_TRACKS = 64
 WAM_ID = re.compile(r"^[a-z0-9-]{1,40}$")
 MAX_EFFECTS = 16
 MAX_POINTS = 4000
+LANE_KEY = re.compile(r"^(fx:[A-Za-z0-9_-]{1,40}:[A-Za-z0-9_-]{1,40}|wam:[^\s]{1,80})$")
 EFFECT_TYPES = ("reverbsc", "delay", "flanger", "amplifier", "bassbooster", "dualfilter", "eq",
                 "chorus", "compressor", "distortion", "lmms")
 MAX_NOTES = 20000
@@ -121,14 +124,15 @@ def _check(doc):
             for k, v in (fx.get("params") or {}).items():
                 _num(v, -1e6, 1e6, f"effect setting {k}")
         for param, lane in (t.get("automation") or {}).items():
-            if param not in ("gain", "pan"):
-                raise ValueError("automation moves gain or pan")
+            if param not in ("gain", "pan") and not LANE_KEY.match(str(param)):
+                raise ValueError("automation moves gain, pan, an effect's setting (fx:<effect id>:<setting>) or a WAM setting (wam:<id>)")
             pts = lane.get("points") or []
             if len(pts) > MAX_POINTS:
                 raise ValueError(f"at most {MAX_POINTS} automation points per lane")
             for pt in pts:
                 _num(pt["t"], 0, 1e5, "an automation point's beat")
-                _num(pt["v"], -1 if param == "pan" else 0, 2 if param == "gain" else 1, f"a {param} point")
+                lo, hi = {"gain": (0, 2), "pan": (-1, 1)}.get(param, (-1e6, 1e6))
+                _num(pt["v"], lo, hi, f"a {param} point")
                 if pt.get("c", "linear") not in ("step", "linear", "smooth"):
                     raise ValueError("an automation point's curve is step, linear or smooth")
         w = t.get("wam")
