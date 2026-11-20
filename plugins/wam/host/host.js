@@ -116,8 +116,55 @@
 
   const midiOf = (e) => (e.on ? [0x90, e.p, Math.max(1, Math.min(127, Math.round(e.v ?? 100)))] : [0x80, e.p, 0]);
 
+  // Firefox's OfflineAudioContext has no suspend(), which the offline render needs to hand
+  // each note to the instrument at its moment. There the notes are played through the live
+  // instrument in real time (heard as they record) and its output is captured.
+  async function renderLive(job, events, seconds) {
+    if (!live) throw new Error("the instrument is still loading");
+    const ctx = live.ctx;
+    if (ctx.state !== "running") {
+      await Promise.race([ctx.resume(), sleep(800)]);
+      if (ctx.state !== "running") throw new Error("the browser has not let the instrument play yet: press a key on its keyboard once, then try again");
+    }
+    const total = Math.ceil((seconds + LEAD) * ctx.sampleRate);
+    post({ wam: "progress", job, text: `This browser records in real time: ${Math.ceil(seconds)} s, playing as it records...` });
+    const tap = ctx.createScriptProcessor(4096, 2, 2), hush = ctx.createGain();
+    hush.gain.value = 0;
+    const left = new Float32Array(total), right = new Float32Array(total);
+    const start = ctx.currentTime + 0.3;
+    let filled = 0, done;
+    const finished = new Promise((r) => { done = r; });
+    tap.onaudioprocess = (e) => {
+      const from = Math.round((e.playbackTime - start) * ctx.sampleRate);
+      const a = e.inputBuffer.getChannelData(0), b = e.inputBuffer.getChannelData(Math.min(1, e.inputBuffer.numberOfChannels - 1));
+      for (let i = 0; i < a.length; i++) {
+        const at = from + i;
+        if (at >= 0 && at < total) { left[at] = a[i]; right[at] = b[i]; filled = Math.max(filled, at + 1); }
+      }
+      if (from + a.length >= total) done();
+    };
+    live.inst.node.connect(tap);
+    tap.connect(hush).connect(ctx.destination);
+    const sorted = [...events].sort((a, b) => a.t - b.t || a.on - b.on);   // note-offs first
+    const pitches = new Set(sorted.map((e) => e.p));
+    const timers = sorted.map((e) => {
+      const at = start + LEAD + e.t;
+      if (live.inst.timed) { live.inst.midi(midiOf(e), at); return null; }
+      return setTimeout(() => live.inst.midi(midiOf(e)), Math.max(0, (at - ctx.currentTime) * 1000));
+    });
+    await finished;
+    timers.forEach((t) => t && clearTimeout(t));
+    pitches.forEach((p) => live.inst.midi([0x80, p, 0]));
+    live.inst.node.disconnect(tap);
+    tap.disconnect();
+    const skip = Math.round(LEAD * ctx.sampleRate);
+    const channels = [left.slice(skip, filled), right.slice(skip, filled)];
+    post({ wam: "rendered", job, rate: ctx.sampleRate, channels }, channels.map((c) => c.buffer));
+  }
+
   async function render(job, events, seconds) {
     if (!(seconds > 0 && seconds <= 900)) throw new Error("a render is 0 to 900 seconds long");
+    if (typeof OfflineAudioContext.prototype.suspend !== "function") return renderLive(job, events, seconds);
     const ctx = new OfflineAudioContext(2, Math.ceil((seconds + LEAD) * RATE), RATE);
     const inst = await instance(ctx);
     inst.node.connect(ctx.destination);

@@ -41,7 +41,7 @@ export function playing(t, change) {
       check(sm.reverse, "Reversed", (v) => change(() => { sm.reverse = v; }, false)),
       sm.env ? el("p.audio-hint", {}, "Shaped by its LMMS volume envelope.") : null);
   } else if (sm?.baked && t.wam && Object.keys(sm.keys || {}).length) {
-    out.push(el("p.audio-hint", {}, `Played by ${Object.keys(sm.keys).length} keys recorded from ${t.wam.label || t.wam.plugin} (WAM instrument below). `
+    out.push(el("p.audio-hint", {}, `Played by ${Object.keys(sm.keys).length} keys recorded from ${t.wam.keysLabel || t.wam.label || t.wam.plugin} (WAM instrument below). `
       + "Notes on other keys are pitched from the nearest."));
   } else if (sm?.baked && Object.keys(sm.keys || {}).length) {
     out.push(el("p.audio-hint", {}, `Played by samples LMMS made of its ${t.lmms?.instrument || "instrument"}: `

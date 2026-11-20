@@ -35,7 +35,10 @@ addEventListener("message", (e) => {
     if (JSON.stringify(m.state) !== JSON.stringify(t.wam.state)) {
       const name = list?.find((x) => x.id === t.wam.plugin)?.name || t.wam.plugin;
       f.ctx.change(() => { t.wam.state = m.state; t.wam.label = (m.label ? `${name} ${m.label}` : name).slice(0, 200); }, false);
+      section(f.box, f.full.track(), f.full);   // shows "Use ... on the track" (the frame is kept)
     }
+  } else if (m.wam === "progress" && f.jobs.has(m.job)) {
+    f.ctx.status(String(m.text || "").slice(0, 200));
   } else if (m.wam === "rendered") {
     const job = f.jobs.get(m.job);
     if (job && Array.isArray(m.channels)) { f.jobs.delete(m.job); job.resolve(m); }
@@ -123,8 +126,12 @@ async function recordKeys(f, t, doc) {
   f.ctx.change(() => {
     t.sampler = { keys, baked: true, hold, rel: 0.12, oneshot: false, amp: 1 };
     t.wam.keysFrom = madeFrom(t);
+    t.wam.keysLabel = t.wam.label;
   });
-  f.ctx.status(`Recorded ${pitches.length} keys from ${t.wam.label || "the instrument"}.`);
+  const t2 = f.ctx.track();
+  f.ctx.status(t2?.stem?.on && t2.stem.from === "wam"
+    ? `Recorded ${pitches.length} keys from ${t.wam.label || "the instrument"}, but the track still plays its render: render the track again, or untick the render in the stem section to hear the keys.`
+    : `Recorded ${pitches.length} keys from ${t.wam.label || "the instrument"}.`, !!(t2?.stem?.on && t2.stem.from === "wam"));
 }
 
 async function renderTrack(f, t, doc) {
@@ -143,7 +150,10 @@ async function renderTrack(f, t, doc) {
   const k = peak > 0.89 ? 0.89 / peak : 1;
   if (k < 1) for (const c of out.channels) for (let i = 0; i < c.length; i++) c[i] *= k;
   const src = await upload(wav(out.channels, out.rate, 0, soundEnd(out.channels, 0, out.channels[0].length)));
-  f.ctx.change(() => { t.stem = { src, on: true, gain: t.gain * k, from: "wam" }; t.stem.basis = D.soundOf(t); });
+  f.ctx.change(() => {
+    t.stem = { src, on: true, gain: t.gain * k, from: "wam" }; t.stem.basis = D.soundOf(t);
+    t.wam.renderFrom = madeFrom(t); t.wam.renderLabel = t.wam.label;
+  });
   f.ctx.status("Rendered: the track now plays the render (untick it in the stem section to hear the keys).");
 }
 
@@ -163,7 +173,7 @@ function frameFor(box, t, p, ctx) {
   dropFrame(box);
   const iframe = el("iframe.audio-wam-frame", { sandbox: "allow-scripts", allow: "autoplay",
     title: `${p.name}: presets and a keyboard`, src: p.frame });
-  current = { track: t.id, plugin: p.id, iframe, ready: false, jobs: new Map(), ctx: null };
+  current = { track: t.id, plugin: p.id, iframe, ready: false, jobs: new Map(), ctx: null, box, full: ctx };
   box.holder.replaceChildren(iframe);
   frames.set(iframe.contentWindow, current);
   current.ctx = { track: ctx.track, change: ctx.change,
@@ -203,13 +213,24 @@ export function section(box, t, ctx) {
   box.top.replaceChildren(...top.filter(Boolean));   // replaceChildren would write null as text
   if (!p?.installed) { dropFrame(box); box.bottom.replaceChildren(); box.status.textContent = ""; return; }
   const f = frameFor(box, t, p, ctx);
-  const stale = t.sampler?.keys && t.wam.keysFrom && t.wam.keysFrom !== madeFrom(t);
   const run = (fn) => async () => {
     if (!f.ready) { f.ctx.status("The instrument is still loading."); return; }
     try { await fn(f, ctx.track(), ctx.doc()); } catch (e) { f.ctx.status(`Not done: ${e.message || e}`, true); }
   };
+  // What the track plays now, and whether the sound picked in the frame differs from it
+  const rendered = t.stem?.from === "wam" && t.stem.on;
+  const playsFrom = rendered ? t.wam.renderFrom : t.sampler?.baked ? t.wam.keysFrom : null;
+  const playsLabel = rendered ? t.wam.renderLabel : t.wam.keysLabel;
+  const changed = playsFrom ? playsFrom !== madeFrom(t) : true;
+  const picked = t.wam.label || p.name;
+  const use = async (f2, t2, doc) => { if (rendered) await renderTrack(f2, t2, doc); else await recordKeys(f2, t2, doc); };
   box.bottom.replaceChildren(...[
-    stale ? el("p.audio-hint.bad", {}, "The preset changed since the keys were recorded: record them again to hear it.") : null,
+    el("p.audio-hint", {}, rendered && !playsFrom ? "The track plays an earlier render of this instrument (its stem); pick a sound above, then use it."
+      : playsFrom ? `The track plays: ${playsLabel || "an earlier sound of this instrument"} (${rendered ? "rendered" : "recorded keys"}).`
+      : "The track does not play this instrument yet: pick a sound above, then use it."),
+    changed ? el("button.small.primary", { type: "button", onclick: run(use),
+      title: rendered ? "Render the track again with the sound picked above" : "Record the keys again with the sound picked above" },
+      `Use ${picked.length > 40 ? "this sound" : picked} on the track`) : null,
     el("div.audio-head-row", {},
       el("button.small", { type: "button", onclick: run(recordKeys),
         title: "One sample per pitch the notes use, held for the longest note; the notes stay editable" }, "Record keys"),
