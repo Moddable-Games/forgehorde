@@ -49,6 +49,7 @@ The Design editor's print PDF needs Ghostscript (`brew install ghostscript`); ev
 ## Changelog
 
 #### 2026-11-20
+- Audio editor: Play uses a new WAM render or newly recorded keys straight away. It had kept the sounds loaded when the song was opened, so a changed instrument still played the old sound
 - WAM instruments work in Firefox: Record keys and Render the track play the notes through the instrument in real time and record them (Firefox cannot pause an offline render, which the fast way needs). The panel says what the track plays now, and a picked preset gets a Use ... on the track button
 - Turn an object: one picture of an object redrawn from a new angle (turn and camera height picked from a list), in the original's style or as a photo, to make references at exactly the angle another model needs. TripoSR draws the object turned, then FLUX.2 Klein redraws that view; the angle holds across seeds
 - Roadmap and research brought up to date: the editors, sandboxed tool pages and WAM marked done; TripoSR, the GLB coder, MOSS-TTS-Nano, pixelfx and four candidates (Z-Image ControlNet, MOSS-SoundEffect, MOSS-Audio, Qwen-Image-Layered) added with their licences

@@ -230,6 +230,22 @@ function change(fn, redrawTracks = true) {
   touch();
   drawHead();
   if (redrawTracks) drawTracks(); else drawCanvases();
+  loadNew();
+}
+
+// Sounds a change brought in (a WAM render, recorded keys, an LMMS stem) are fetched for
+// the player; without this Play kept using the sounds loaded when the song was opened.
+function loadNew() {
+  const missing = s.doc.tracks.some((t) => [...(t.clips || []).map((c) => c.src), ...D.samplerSrcs(t), t.stem?.src]
+    .some((src) => src && !engine.ready(src)));
+  if (!missing) return;
+  engine.loadAll(s.doc, (err) => {
+    if (err) note(err.message, true);
+    drawCanvases();
+    if (engine.play && !s.doc.tracks.some((t) => [...D.samplerSrcs(t), t.stem?.src].some((src) => src && !engine.ready(src)))) {
+      togglePlay(true);   // playing: restart where it is, now with the new sounds
+    }
+  });
 }
 
 function remember() {
@@ -245,6 +261,7 @@ function undo(back = true) {
   const keep = { id: s.doc.id, rev: s.doc.rev, by: s.doc.by };
   s.doc = Object.assign(D.fromJson(JSON.parse(from.pop())), keep);
   s.notes = new Set();
+  loadNew();
   touch();
   drawHead();
   drawTracks();

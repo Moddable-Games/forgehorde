@@ -123,6 +123,7 @@ async function recordKeys(f, t, doc) {
     const end = Math.max(from + Math.round(hold * out.rate), soundEnd(out.channels, from, to));
     keys[p] = await upload(wav(out.channels, out.rate, from, end));
   }
+  t = f.ctx.doc().tracks.find((x) => x.id === t.id) || t;
   f.ctx.change(() => {
     t.sampler = { keys, baked: true, hold, rel: 0.12, oneshot: false, amp: 1 };
     t.wam.keysFrom = madeFrom(t);
@@ -150,6 +151,7 @@ async function renderTrack(f, t, doc) {
   const k = peak > 0.89 ? 0.89 / peak : 1;
   if (k < 1) for (const c of out.channels) for (let i = 0; i < c.length; i++) c[i] *= k;
   const src = await upload(wav(out.channels, out.rate, 0, soundEnd(out.channels, 0, out.channels[0].length)));
+  t = f.ctx.doc().tracks.find((x) => x.id === t.id) || t;
   f.ctx.change(() => {
     t.stem = { src, on: true, gain: t.gain * k, from: "wam" }; t.stem.basis = D.soundOf(t);
     t.wam.renderFrom = madeFrom(t); t.wam.renderLabel = t.wam.label;
@@ -176,7 +178,7 @@ function frameFor(box, t, p, ctx) {
   current = { track: t.id, plugin: p.id, iframe, ready: false, jobs: new Map(), ctx: null, box, full: ctx };
   box.holder.replaceChildren(iframe);
   frames.set(iframe.contentWindow, current);
-  current.ctx = { track: ctx.track, change: ctx.change,
+  current.ctx = { track: ctx.track, doc: ctx.doc, change: ctx.change,
     status: (text, bad) => { box.status.textContent = text; box.status.classList.toggle("bad", !!bad); } };
   return current;
 }
