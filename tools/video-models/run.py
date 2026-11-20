@@ -39,11 +39,6 @@ MODELS = {
         "--vae": "models--Comfy-Org--Wan_2.2_ComfyUI_Repackaged/snapshots/*/split_files/vae/wan2.2_vae.safetensors",
         "--t5xxl": "models--city96--umt5-xxl-encoder-gguf/snapshots/*/umt5-xxl-encoder-Q4_K_M.gguf"},
         "args": ["--cfg-scale", "6.0", "--sampling-method", "euler", "--flow-shift", "3.0"]},
-    "wan21-t2v-1.3b": {"name": "Wan 2.1 T2V 1.3B", "fps": 16, "start_image": False, "tae": "taew2_1", "files": {
-        "--diffusion-model": "models--Comfy-Org--Wan_2.1_ComfyUI_repackaged/snapshots/*/split_files/diffusion_models/wan2.1_t2v_1.3B_fp16.safetensors",
-        "--vae": "models--Comfy-Org--Wan_2.1_ComfyUI_repackaged/snapshots/*/split_files/vae/wan_2.1_vae.safetensors",
-        "--t5xxl": "models--city96--umt5-xxl-encoder-gguf/snapshots/*/umt5-xxl-encoder-Q4_K_M.gguf"},
-        "args": ["--cfg-scale", "6.0", "--sampling-method", "euler", "--flow-shift", "3.0"]},
 }
 
 
