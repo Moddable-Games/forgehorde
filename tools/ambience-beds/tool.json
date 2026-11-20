@@ -1,7 +1,7 @@
 {
  "id": "ambience-beds",
- "name": "Ambience beds",
- "summary": "Describe a place and Stable Audio Open 1.0 makes a seamless loop of its sound (or a one-shot), then CLAP listens back and scores how well it matches your words against a set of other everyday sounds. The same models behind the Neon Knights street beds.",
+ "name": "Ambience and sound effects",
+ "summary": "Describe a place or a sound and a local model makes it: Stable Audio Open 1.0 (more varied, follows the words closely, good at one-off events) or MOSS-SoundEffect v2.0 (cleaner and more realistic, steadier), or both from the same prompt to compare. As a seamless loop or a one-shot; CLAP then listens back and scores how well each matches your words against a set of other everyday sounds.",
  "category": "audio",
  "runtime": "audio",
  "entry": "run.py",
@@ -16,6 +16,26 @@
    "default": "Rain on pavement, passing hover traffic, distant sirens, neon sign buzz, faint crowd murmur.",
    "help": "Name the sources, the space and the distance: what a microphone in that place would hear."
   },
+  "model": {
+   "type": "choice",
+   "label": "Model",
+   "default": "sao",
+   "choices": [
+    {
+     "value": "sao",
+     "label": "Stable Audio Open 1.0 (about 1 min)"
+    },
+    {
+     "value": "moss",
+     "label": "MOSS-SoundEffect v2.0 (Apache 2.0, about 5 min, up to 30 s)"
+    },
+    {
+     "value": "both",
+     "label": "Both, same prompt and seed (about 6 min)"
+    }
+   ],
+   "help": "In a blind test (2026-11-20) MOSS sounded cleaner and more real on hums, crowds and bells; Stable Audio was more varied and better at single events such as a door chime."
+  },
   "seconds": {
    "type": "number",
    "label": "Length in seconds",
@@ -23,7 +43,7 @@
    "min": 3,
    "max": 44,
    "step": 1,
-   "help": "Up to 44 s for a loop (the model makes 47 s at most, 3 s go into the crossfade)."
+   "help": "Up to 44 s for a Stable Audio loop and 27 s for a MOSS loop (3 s go into the crossfade); one-shots up to 47 s and 30 s."
   },
   "shape": {
    "type": "choice",
@@ -47,7 +67,7 @@
    "min": 10,
    "max": 150,
    "step": 1,
-   "help": "More steps, more detail and more time: about 1 s per step on this laptop."
+   "help": "More steps, more detail and more time: about 1 s per step for Stable Audio, about 5 s per step for MOSS on this laptop."
   },
   "seed": {
    "type": "number",
@@ -63,13 +83,29 @@
    "label": "Avoid",
    "max_length": 400,
    "default": "low quality, distorted, music, melody, vocals, speech, silence, fade in, fade out"
+  },
+  "check": {
+   "type": "choice",
+   "label": "Check with",
+   "default": "clap",
+   "choices": [
+    {
+     "value": "clap",
+     "label": "CLAP: a score and a pass (seconds)"
+    },
+    {
+     "value": "both",
+     "label": "CLAP and MOSS-Audio's notes on what it hears and what differs (about 1-2 min more per sound)"
+    }
+   ],
+   "help": "MOSS-Audio's notes are hints: often right about what is missing, sometimes mishearing. The Sound check tool checks any sound the same way."
   }
  },
  "outputs": [
   "audio"
  ],
- "model": "stabilityai/stable-audio-open-1.0 + laion/larger_clap_general",
- "model_name": "Stable Audio Open 1.0",
- "licence": "Stable Audio Open 1.0: Stability AI Community Licence (free under US $1M annual revenue; commercial use needs registration with Stability AI; distributing needs \"Powered by Stability AI\"; read from LICENSE.md 2026-11-12). CLAP: Apache 2.0",
- "source": "https://huggingface.co/stabilityai/stable-audio-open-1.0"
+ "model": "stabilityai/stable-audio-open-1.0 + OpenMOSS-Team/MOSS-SoundEffect-v2.0 + laion/larger_clap_general + OpenMOSS-Team/MOSS-Audio-4B-Thinking (optional check)",
+ "model_name": "Stable Audio Open 1.0, MOSS-SoundEffect v2.0",
+ "licence": "Stable Audio Open 1.0: Stability AI Community Licence (free under US $1M annual revenue; commercial use needs registration with Stability AI; distributing needs \"Powered by Stability AI\"; read from LICENSE.md 2026-11-12). MOSS-SoundEffect v2.0: Apache 2.0 (model card). CLAP: Apache 2.0. MOSS-Audio: see the Sound check tool",
+ "source": "https://huggingface.co/stabilityai/stable-audio-open-1.0, https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0"
 }

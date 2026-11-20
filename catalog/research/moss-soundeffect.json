@@ -4,13 +4,16 @@
  "url": "https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0",
  "area": "audio",
  "licence": "Apache 2.0 (model card)",
- "status": "idea",
+ "status": "tool",
  "what": "Sound effects from a text description.",
  "fit": 4,
- "fit_why": "Could replace Stable Audio Open for one-shot effects (doors, footsteps, machines) under a permissive licence.",
+ "fit_why": "Cleaner and more realistic than Stable Audio Open on steady sounds (hums, crowds, bells), steadier and more repetitive; Stable Audio stays better at varied and one-off events. Both kept, as a model choice.",
  "effort": 2,
- "effort_why": "Same family as MOSS-TTS-Nano; probably the moss venv.",
- "needs": "About 11 GB download.",
- "next": "Download with Mark's go-ahead, then compare with Stable Audio Open on the same prompts.",
- "checked": "2026-11-20: licence read on the Hugging Face model card"
+ "effort_why": "Own environment .cache/envs/moss-sfx (Python 3.12, torch 2.9); three runtime patches for the Mac's GPU (float64 time embedding on the CPU, complex64 rotary table, DiT read into bfloat16 so loading fits 16 GB).",
+ "needs": "21 GB in the Hugging Face cache (weights stored in float32). About 4.5 min per sound at 50 steps: it always denoises a 30 s latent, whatever the length asked for. Up to 30 s.",
+ "next": "Try max_inference_seconds = the length asked for (may be about 3x faster for short effects; check quality).",
+ "checked": "2026-11-20: run and compared; in the Ambience and sound effects tool",
+ "trials": [
+  "2026-11-20: 8 library prompts against the library's Stable Audio takes, blind and loudness-matched (scratchpad page): Mark picked MOSS 3 (neon hum, indoor crowd, temple bell), Stable Audio 2 (door chime, siren), about the same 3. Notes: MOSS clearer and more realistic but repeats; Stable Audio more varied, single-use events, follows the request. CLAP: MOSS's own prompt ranked first 6 of 8 (Stable Audio 4 of 8); MOSS missed the kitchen sizzle (heard as soldering). MOSS's sparks came out very quiet (-54 dB RMS)."
+ ]
 }

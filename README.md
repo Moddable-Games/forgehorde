@@ -49,6 +49,8 @@ The Design editor's print PDF needs Ghostscript (`brew install ghostscript`); ev
 ## Changelog
 
 #### 2026-11-20
+- Sound tool (now Ambience and sound effects): MOSS-SoundEffect v2.0 beside Stable Audio Open, or both from the same prompt and seed. In a blind test MOSS sounded cleaner on hums, crowds and bells; Stable Audio was more varied and better at one-off events
+- Sound check tool: CLAP's score and pass, MOSS-Audio's notes on what it hears and what differs from the words, or both; the sound tool can add the same notes
 - Click picker (SAM cut-out, parallax): the dots now sit where the picture was clicked. The click box stretched wider than a wide picture, so dots were drawn too far right (the clicks themselves were always read correctly)
 - Audio editor: automation lanes for effect settings (cutoffs, gains, delay time, feedback, wet/dry and more) and for a WAM 2 instrument's settings, picked from "Other settings..." beside Volume and Pan. Effect lanes play live; instrument lanes go into the track's render
 - Films refuse movement points at or past a clip's end, which the editor would ignore (the range check written by a local model through Aider, then reviewed)

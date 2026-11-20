@@ -182,7 +182,7 @@
     {
      "text": "Stable Audio Open ambience beds, checked by CLAP",
      "status": "done",
-     "result": "Ambience beds tool: seamless loop or one-shot up to 44 s, then CLAP ranks the prompt against 12 everyday sounds. A 12 s rain-and-traffic bed took 76 s at 40 steps; it peaked at 16.9 of 17.2 GB and grew swap by 8 GB, so run it with nothing else loaded."
+     "result": "Ambience beds tool: seamless loop or one-shot up to 44 s, then CLAP ranks the prompt against 12 everyday sounds. A 12 s rain-and-traffic bed took 76 s at 40 steps; it peaked at 16.9 of 17.2 GB and grew swap by 8 GB, so run it with nothing else loaded. 2026-11-20: MOSS-SoundEffect added as a model choice (or both from one prompt); MOSS-Audio's notes as an optional check, and a Sound check tool for any sound."
     },
     {
      "text": "ACE-Step 1.5 music sketches (MIT, MLX on Mac); MusicGen dropped (CC BY-NC weights); YuE2 for comparison (CC BY-NC) (music-sketch tool, 2026-11-16: 2B turbo + 1.7B MLX planner, sandboxed; 30 s of trip hop in 136 s, 75 s of it loading; asked for D minor, 143 of 144 notes Basic Pitch heard are in D minor. YuE2 left out: weights CC BY-NC.)",
