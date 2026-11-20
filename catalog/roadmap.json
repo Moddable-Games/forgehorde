@@ -417,7 +417,8 @@
     },
     {
      "text": "Video: drag keys along the timeline, copy and paste them, and the same keys for movement (paths with more than a start and an end)",
-     "status": "next"
+     "status": "done",
+     "result": "2026-11-20: a clip's movement has points between its start and end (each with its own ease; Add point here, change it, delete it); effect keys and movement points are diamonds on the clip that drag along the timeline (kept in order, snapping to edges and the play head); Copy and Paste here for one key or point, Copy all and Paste all onto another clip. Split and trimming keep them where they are in the film."
     },
     {
      "text": "Audio editor: automation lanes for WAM instrument settings (WAM 2 takes timed automation natively) and for effect settings, beside the volume and pan lanes",

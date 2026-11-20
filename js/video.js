@@ -463,7 +463,7 @@ function bindPreview() {
     const [track, clip] = findClip(hit.clip.id);
     choose(track, clip);
     remember();
-    s.drag = { kind: "frame", x, y, from: { ...clip.from }, to: { ...clip.to }, clip, moved: false };
+    s.drag = { kind: "frame", x, y, from: { ...clip.from }, to: { ...clip.to }, path: (clip.path || []).map((q) => ({ ...q })), clip, moved: false };
     c.setPointerCapture(e.pointerId);
   });
   c.addEventListener("pointermove", (e) => {
@@ -475,6 +475,7 @@ function bindPreview() {
     d.moved = true;
     d.clip.from.x = Math.round(d.from.x + dx); d.clip.from.y = Math.round(d.from.y + dy);
     d.clip.to.x = Math.round(d.to.x + dx); d.clip.to.y = Math.round(d.to.y + dy);
+    (d.clip.path || []).forEach((q, i) => { q.x = Math.round(d.path[i].x + dx); q.y = Math.round(d.path[i].y + dy); });
     touch();
     schedule();
   });
@@ -501,6 +502,16 @@ function clipAt(t, x) {
   return [...t.clips].reverse().find((c) => sec >= c.at && sec <= c.at + c.length) || null;
 }
 
+// The key or movement point under (x, y in the lane), as {list, i, path}: effect keys sit
+// along the bottom of a clip, movement points along the top (js/film/draw.js).
+function keyUnder(clip, x, y) {
+  const near = (list, ky) => list ? list.findIndex((q) => Math.abs(P.xOf(s, clip.at + q.t) - x) <= 5 && Math.abs(y - ky) <= 6) : -1;
+  let i = near(clip.path, 11);
+  if (i >= 0) return { list: clip.path, i, path: true };
+  i = near(clip.keys, P.LANE - 11);
+  return i >= 0 ? { list: clip.keys, i, path: false } : null;
+}
+
 // Times a moving edge snaps to: clip edges on every track, the play head, zero.
 function snap(sec, skip) {
   let best = null, gap = SNAP_PX / s.zoom;
@@ -523,6 +534,13 @@ function bindTimeline() {
     const clip = clipAt(t, x);
     if (!clip) { choose(t, null); seek(P.tOf(s, x)); s.drag = { kind: "seek" }; return; }
     choose(t, clip);
+    const top = P.RULER + s.doc.tracks.indexOf(t) * P.LANE;
+    const grab = keyUnder(clip, x, y - top);
+    if (grab) {
+      remember();
+      s.drag = { kind: "key", x, clip, track: t, ...grab, t0: grab.list[grab.i].t, moved: false };
+      return;
+    }
     const left = P.xOf(s, clip.at), right = P.xOf(s, clip.at + clip.length);
     const mode = x - left < 7 ? "trim-left" : right - x < 7 ? "trim-right" : "move";
     remember();
@@ -534,10 +552,26 @@ function bindTimeline() {
     if (!d) {
       const t = laneAt(y), clip = t && clipAt(t, x);
       const edge = clip && (x - P.xOf(s, clip.at) < 7 || P.xOf(s, clip.at + clip.length) - x < 7);
-      c.style.cursor = y < P.RULER ? "text" : edge ? "ew-resize" : clip ? "grab" : "default";
+      const onKey = clip && keyUnder(clip, x, y - (P.RULER + s.doc.tracks.indexOf(t) * P.LANE));
+      c.style.cursor = y < P.RULER ? "text" : onKey ? "col-resize" : edge ? "ew-resize" : clip ? "grab" : "default";
       return;
     }
     if (d.kind === "seek") { seek(P.tOf(s, x)); return; }
+    if (d.kind === "key") {
+      if (!d.moved && Math.abs(x - d.x) < 3) return;
+      d.moved = true;
+      // between its neighbours (a frame clear), so the keys stay in order
+      const frame = 1 / (s.doc.fps || 30), list = d.list, i = d.i;
+      const lo = i > 0 ? list[i - 1].t + frame : d.path ? frame : 0;
+      const hi = i < list.length - 1 ? list[i + 1].t - frame : d.path ? d.clip.length - frame : d.clip.length;
+      let t = d.t0 + (x - d.x) / s.zoom;
+      const sn = snap(d.clip.at + t, null);
+      if (sn !== null) { t = sn - d.clip.at; s.snapLine = sn; } else s.snapLine = null;
+      list[i].t = Math.round(Math.min(hi, Math.max(lo, t)) * 1000) / 1000;
+      touch();
+      schedule();
+      return;
+    }
     const dt = (x - d.x) / s.zoom;
     if (!d.moved && Math.abs(x - d.x) < 3 && laneAt(y) === d.track) return;
     d.moved = true;
@@ -563,6 +597,9 @@ function bindTimeline() {
       if ("offset" in o) at = Math.max(at, o.at - o.offset / rate);   // not before the media starts
       k.at = round(at);
       k.length = round(o.length - (at - o.at));
+      const shift = at - o.at;   // keys and points stay where they are in the film
+      if (o.keys) k.keys = o.keys.map((q) => ({ ...q, t: round(Math.max(0, q.t - shift)) })).filter((q, n, all) => n === all.length - 1 || all[n + 1].t > 0);
+      if (o.path) { k.path = o.path.map((q) => ({ ...q, t: round(q.t - shift) })).filter((q) => q.t > 0); if (!k.path.length) delete k.path; }
       if ("offset" in o) k.offset = round(o.offset + (at - o.at) * rate);
     } else {
       let end = Math.max(o.at + 0.1, o.at + o.length + dt);
@@ -580,6 +617,7 @@ function bindTimeline() {
     const d = s.drag;
     if (!d) return;
     if (d.kind !== "seek" && !d.moved) s.undo.pop();
+    if (d.kind === "key" && !d.moved) seek(d.clip.at + d.list[d.i].t);   // a click on a key goes to it
     s.drag = null;
     s.snapLine = null;
     drawInspector();
@@ -776,7 +814,8 @@ function keyControls(c, local, frame) {
   if (!K.keyed(c)) {
     return [el("div.video-row", {}, el("button.small", { type: "button",
       title: "Change the settings over the clip's length: keys at its start and end, then change them at any moment",
-      onclick: () => change(() => K.start(c, c.plugin, c.length), false) }, "Animate settings"))];
+      onclick: () => change(() => K.start(c, c.plugin, c.length), false) }, "Animate settings"),
+      pasteButton(c, "effect", local, true))];
   }
   const here = K.keyAt(c, local, frame);
   const rows = c.keys.map((k, i) => el("div.video-key" + (k === here ? ".on" : ""), {},
@@ -785,13 +824,18 @@ function keyControls(c, local, frame) {
       ? el("select", { "aria-label": "How it moves on to the next key", onchange: (e) => change(() => { k.ease = e.target.value; }, false) },
         K.EASES.map(([v, label]) => el("option", { value: v, selected: (k.ease || "linear") === v }, label)))
       : el("span.video-hint", {}, "Last key"),
+    copyButton("effect", i, () => ({ kind: "effect", plugin: c.plugin, one: { ...k.params } })),
     el("button.small", { type: "button", title: "Delete this key", onclick: () => change(() => { c.keys.splice(i, 1); if (!c.keys.length) delete c.keys; }, false) }, "Delete")));
   return [el("h4", {}, "Animation"),
+    el("p.video-hint", {}, "Drag a key's diamond along the clip on the timeline to change when it happens."),
     el("p.video-hint", {}, here ? `Changes go into the key at ${here.t.toFixed(2)} s.`
       : `Changes add a key at the play head, ${local.toFixed(2)} s into the clip.`),
     ...rows,
     el("div.video-row", {},
       el("button.small", { type: "button", disabled: !!here, onclick: () => change(() => K.setAt(c, c.plugin, local, {}, frame), false) }, "Add key here"),
+      pasteButton(c, "effect", local),
+      el("button.small", { type: "button", title: "Copy every key, to paste onto another clip with the same effect",
+        onclick: () => { s.keyCopy = { kind: "effect", plugin: c.plugin, all: JSON.parse(JSON.stringify(c.keys)) }; note("Copied the keys."); drawInspector(); } }, "Copy all"),
       el("button.small", { type: "button", title: "Keep the settings at the play head for the whole clip", onclick: () => change(() => K.stop(c, c.plugin, local), false) }, "Stop animating"))];
 }
 
@@ -810,11 +854,17 @@ function split() {
     const b = JSON.parse(JSON.stringify(c));
     b.id = D.uid();
     if (c.from) {
-      const k = cut / c.length, mid = {};
-      for (const key of Object.keys(D.MOVE)) mid[key] = round(c.from[key] + (c.to[key] - c.from[key]) * k);
+      // the movement carries on from where the first half leaves it; each half keeps its points
+      const pts = D.points(c), mid = D.moveAt(c, cut);
+      for (const key of Object.keys(mid)) mid[key] = round(mid[key]);
+      const before = (c.path || []).filter((q) => q.t < cut), after = (c.path || []).filter((q) => q.t > cut);
+      const through = pts.filter((q) => q.t < cut).at(-1);   // the stretch the cut falls in
+      if (through.ease !== "linear") { b.ease = "linear"; if (!before.length) c.ease = "linear"; else before.at(-1).ease = "linear"; }
+      else b.ease = "linear";
       c.to = { ...mid };
       b.from = { ...mid };
-      b.ease = c.ease = "linear";
+      if (before.length) c.path = before; else delete c.path;
+      if (after.length) b.path = after.map((q) => ({ ...q, t: round(q.t - cut) })); else delete b.path;
     }
     if ("offset" in c) b.offset = round(c.offset + cut * (c.type === "video" ? c.rate || 1 : 1));
     if (c.plugin) K.split(c, b, c.plugin, cut);
@@ -903,28 +953,105 @@ function drawInspector() {
   u.inspector.replaceChildren(...parts);
 }
 
-// Start and end of the clip's movement side by side, with presets.
+// The clip's movement: its start, any points in between and its end, one shown at a time
+// (the one at the play head, else the one picked), with presets.
 function movement(c) {
   const rows = [["x", "Across (px)", 1], ["y", "Down (px)", 1], ["scale", "Scale", 0.01], ["opacity", "Opacity", 0.05], ["rotate", "Turn (deg)", 1]];
+  const frame = 1 / (s.doc.fps || 30);
+  const local = Math.min(c.length, Math.max(0, s.time - c.at));
+  const pts = D.points(c);
+  // which point the panel shows: the one at the play head, else the last picked, else the start
+  const atHead = pts.findIndex((q) => Math.abs(q.t - local) <= frame / 2);
+  if (atHead >= 0) s.movePoint = { clip: c.id, i: atHead };
+  const pick = s.movePoint?.clip === c.id && s.movePoint.i < pts.length ? s.movePoint.i : 0;
+  const last = pts.length - 1;
+  const target = () => (pick === 0 ? c.from : pick === last ? c.to : c.path[pick - 1]);
+  const pt = pts[pick];
   const preset = el("select", { "aria-label": "Movement preset", onchange: (e) => {
     const make = MOVES[e.target.value];
     if (!make) return;
     const [a, b] = make(s.doc);
-    change(() => { c.from = { ...D.MOVE, ...a }; c.to = { ...D.MOVE, ...b }; }, false);
+    change(() => { c.from = { ...D.MOVE, ...a }; c.to = { ...D.MOVE, ...b }; delete c.path; }, false);
   } }, el("option", { value: "" }, "Movement preset..."), ...Object.keys(MOVES).map((k) => el("option", { value: k }, k[0].toUpperCase() + k.slice(1))));
+  const name = (i) => (i === 0 ? "Start" : i === last ? "End" : `${pts[i].t.toFixed(2)} s`);
+  const inside = local > frame / 2 && local < c.length - frame / 2 && atHead < 0;
+  const easeOf = pick === last ? null : choice(pick === 0 ? c.ease : pt.ease || "linear",
+    [["linear", "Steady"], ["in", "Speed up"], ["out", "Slow down"], ["in-out", "Smooth"]],
+    (v) => { if (pick === 0) c.ease = v; else target().ease = v; });
   return [
     el("h4", {}, "Movement over the clip"),
-    el("div.video-move", {},
-      el("span"), el("span.video-move-head", {}, "Start"), el("span.video-move-head", {}, "End"),
-      ...rows.flatMap(([k, label, st]) => [
-        el("span.video-move-label", {}, label),
-        num(c.from[k], (v) => { c.from[k] = v; }, { step: st }),
-        num(c.to[k], (v) => { c.to[k] = v; }, { step: st })])),
+    el("div.video-row.video-points", { role: "group", "aria-label": "Movement points" }, ...pts.map((q, i) =>
+      el("button.small" + (i === pick ? ".on" : ""), { type: "button", "aria-pressed": String(i === pick),
+        title: "Show this point and move the play head to it",
+        onclick: () => { s.movePoint = { clip: c.id, i }; seek(c.at + Math.min(q.t, c.length - frame)); drawInspector(); } }, name(i)))),
+    el("div.video-move.one", {},
+      ...rows.flatMap(([k, label, st]) => [el("span.video-move-label", {}, label), num(pt[k], (v) => { target()[k] = v; }, { step: st })])),
     el("div.video-row", {},
-      field("Ease", choice(c.ease, [["linear", "Steady"], ["in", "Speed up"], ["out", "Slow down"], ["in-out", "Smooth"]], (v) => { c.ease = v; })),
+      easeOf ? field("Ease to the next point", easeOf) : el("span.video-hint", {}, "The last point"),
+      pick > 0 && pick < last
+        ? el("button.small", { type: "button", onclick: () => change(() => { c.path.splice(pick - 1, 1); if (!c.path.length) delete c.path; s.movePoint = { clip: c.id, i: pick - 1 }; }, false) }, "Delete point")
+        : null,
+      copyButton("move", pick, () => ({ kind: "move", one: { ...pick_values(pt) } }))),
+    el("div.video-row", {},
+      el("button.small", { type: "button", disabled: !inside, title: "A point at the play head, where the clip is now: then change it",
+        onclick: () => change(() => { addPoint(c, local, D.moveAt(c, local)); }, false) }, "Add point here"),
+      pasteButton(c, "move", local, inside || atHead >= 0),
+      el("button.small", { type: "button", title: "Copy the whole movement, to paste onto another clip",
+        onclick: () => { s.keyCopy = { kind: "move", all: D.points(c).map((q) => ({ ...q })), length: c.length }; note("Copied the movement."); drawInspector(); } }, "Copy all"),
       preset,
-      el("button.small", { type: "button", title: "No movement: the end matches the start", onclick: () => change(() => { c.to = { ...c.from }; }, false) }, "Hold still")),
+      el("button.small", { type: "button", title: "No movement: the end matches the start", onclick: () => change(() => { c.to = { ...c.from }; delete c.path; }, false) }, "Hold still")),
+    el("p.video-hint", {}, "Drag a point's diamond along the clip on the timeline to change when it happens."),
   ];
+}
+
+const pick_values = (q) => Object.fromEntries(Object.keys(D.MOVE).map((k) => [k, q[k]]));
+
+function addPoint(c, local, values) {
+  const t = round3(local);
+  c.path = [...(c.path || []).filter((q) => Math.abs(q.t - t) > 1e-3), { t, ...pick_values(values), ease: "linear" }].sort((a, b) => a.t - b.t);
+  s.movePoint = { clip: c.id, i: c.path.findIndex((q) => q.t === t) + 1 };
+}
+
+const round3 = (v) => Math.round(v * 1000) / 1000;
+
+// ---- copying and pasting keys and points ------------------------------------------------
+// s.keyCopy: {kind: "move", one} | {kind: "move", all: path, length} | {kind: "effect", plugin, one: params} |
+// {kind: "effect", plugin, all: keys}. "one" pastes at the play head; "all" replaces the clip's.
+
+function copyButton(kind, i, make) {
+  return el("button.small", { type: "button", title: "Copy this key's values, to paste at the play head here or on another clip",
+    onclick: () => { s.keyCopy = make(); note(`Copied the ${kind === "move" ? "point" : "key"}'s values.`); drawInspector(); } }, "Copy");
+}
+
+function pasteButton(c, kind, local, room = true) {
+  const k = s.keyCopy;
+  if (!k || k.kind !== kind || (kind === "effect" && k.plugin !== c.plugin)) return null;
+  if (k.one) {
+    return el("button.small", { type: "button", disabled: !room && kind === "move", title: "The copied values at the play head",
+      onclick: () => change(() => {
+        if (kind === "move") {
+          if (local <= 1e-3) c.from = { ...c.from, ...k.one };
+          else if (local >= c.length - 1e-3) c.to = { ...c.to, ...k.one };
+          else addPoint(c, local, k.one);
+        } else {
+          if (!K.keyed(c)) K.start(c, c.plugin, c.length);
+          K.setAt(c, c.plugin, local, k.one, 1 / (s.doc.fps || 30));
+        }
+      }, false) }, "Paste here");
+  }
+  return el("button.small", { type: "button", title: "Replace this clip's keys with the copied ones (same times; any past its end are left out)",
+    onclick: () => change(() => {
+      if (kind === "move") {
+        c.from = { ...k.all[0] }; c.ease = k.all[0].ease;
+        const scale = c.length / k.length;   // the end stays the end
+        c.to = { ...k.all.at(-1) };
+        const mid = k.all.slice(1, -1).map((q) => ({ ...q, t: round3(q.t * scale) }));
+        if (mid.length) c.path = mid; else delete c.path;
+      } else {
+        const keys = k.all.filter((q) => q.t <= c.length + 1e-3).map((q) => JSON.parse(JSON.stringify(q)));
+        if (keys.length) c.keys = keys;
+      }
+    }, false) }, "Paste all");
 }
 
 // ---- keys ----------------------------------------------------------------------------

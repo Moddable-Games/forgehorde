@@ -779,7 +779,9 @@ ul.audio-folders code { color: var(--text); word-break: break-all; }
 .video-text { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; flex-shrink: 0; min-height: 4.5em; }
 .video-check { display: flex; align-items: center; gap: 6px; font-size: var(--fs-s); }
 .video-move { display: grid; grid-template-columns: auto 1fr 1fr; gap: 4px 6px; align-items: center; }
+.video-move.one { grid-template-columns: auto 1fr; }
 .video-move-head { font-size: var(--fs-xs); color: var(--muted); }
+.video-points button.on { border-color: var(--accent); background: var(--accent-soft); }
 .video-move-label { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
 .video-move input { width: 100%; box-sizing: border-box; min-width: 0; }
 .video-row { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; }

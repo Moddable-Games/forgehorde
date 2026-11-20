@@ -15,6 +15,9 @@ Visual clips ("image", "video", "text") also have
     "fade_in", "fade_out" (seconds)
 x and y are pixels from the frame's centre; the clip moves from `from` to `to` over its
 length (a still picture panned and zoomed: parallax, Ken Burns, a title rising).
+    "path" (optional): points in between, [{"t" (seconds into the clip), "x", "y", "scale",
+           "opacity", "rotate", "ease"}] sorted by t; each stretch eases by the point it starts
+           from ("ease" for the stretch from `from`) (js/film/doc.js points)
     image: "src", "fit": "cover" | "contain" | "none"
     video: "src", "fit", "offset" (seconds into the video), "loop", "rate"
     text:  "text", "font", "size", "weight", "colour", "align", "spacing", "shadow"
@@ -136,6 +139,21 @@ def _check(doc):
                 raise ValueError(f"{what}: ease is one of {', '.join(EASES)}")
             _move(c.get("from"), f"{what} from")
             _move(c.get("to"), f"{what} to")
+            path = c.get("path")
+            if path is not None:
+                if not isinstance(path, list) or len(path) > MAX_KEYS:
+                    raise ValueError(f"{what}: path is a list of at most {MAX_KEYS} points")
+                last = 0
+                for q in path:
+                    if not isinstance(q, dict):
+                        raise ValueError(f"{what}: a path point is {{t, x, y, scale, opacity, rotate, ease}}")
+                    _num(q.get("t", 0), 0, 3600, f"{what} path point time")
+                    if q["t"] < last:
+                        raise ValueError(f"{what}: path points are sorted by time")
+                    last = q["t"]
+                    _move(q, f"{what} path point")
+                    if q.get("ease", "linear") not in EASES:
+                        raise ValueError(f"{what}: a path point's ease is one of {', '.join(EASES)}")
             _num(c.get("gain", 1), 0, 4, f"{what} gain")
         clips += len(t.get("clips") or [])
     if clips > MAX_CLIPS:

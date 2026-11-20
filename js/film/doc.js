@@ -60,12 +60,32 @@ const EASE = {
   "in-out": (k) => (k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k)),
 };
 
+export const EASES = Object.keys(EASE);
+
+// A clip's movement as points along it: the start, any points in between (`path`:
+// [{t (seconds into the clip), x, y, scale, opacity, rotate, ease}], sorted by t), the end.
+// Each stretch moves along the ease of the point it starts from (the start's is c.ease).
+export function points(c) {
+  const mid = (c.path || []).filter((p) => p.t > 0 && p.t < c.length);
+  return [{ t: 0, ...c.from, ease: c.ease }, ...mid.map((p) => ({ ...MOVE, ...p })), { t: c.length, ...c.to, ease: "linear" }];
+}
+
+// The movement `local` seconds into the clip (no fades).
+export function moveAt(c, local) {
+  const pts = points(c);
+  let i = pts.findIndex((p) => p.t > local);
+  if (i <= 0) i = i === 0 ? 1 : pts.length - 1;
+  const a = pts[i - 1], b = pts[i];
+  const k = b.t > a.t ? Math.min(1, Math.max(0, (local - a.t) / (b.t - a.t))) : 1;
+  const e = (EASE[a.ease] || EASE.linear)(k);
+  const m = {};
+  for (const key of Object.keys(MOVE)) m[key] = a[key] + (b[key] - a[key]) * e;
+  return m;
+}
+
 // Where a visual clip is at film time t: its movement, eased, times its fades.
 export function stateAt(c, t) {
-  const k = Math.min(1, Math.max(0, (t - c.at) / c.length));
-  const e = (EASE[c.ease] || EASE.linear)(k);
-  const m = {};
-  for (const key of Object.keys(MOVE)) m[key] = c.from[key] + (c.to[key] - c.from[key]) * e;
+  const m = moveAt(c, Math.min(c.length, Math.max(0, t - c.at)));
   const into = t - c.at, left = c.at + c.length - t;
   if (c.fade_in > 0 && into < c.fade_in) m.opacity *= Math.max(0, into / c.fade_in);
   if (c.fade_out > 0 && left < c.fade_out) m.opacity *= Math.max(0, left / c.fade_out);

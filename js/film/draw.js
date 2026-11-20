@@ -113,6 +113,16 @@ function drawClip(g, st, c, clip, top, cw) {
       g.beginPath(); g.moveTo(kx, ky - 4); g.lineTo(kx + 4, ky); g.lineTo(kx, ky + 4); g.lineTo(kx - 4, ky); g.closePath(); g.fill();
     }
   }
+  // movement points in between, as hollow diamonds along the top
+  if (clip.path?.length) {
+    g.strokeStyle = c.text;
+    g.lineWidth = 1.5;
+    for (const q of clip.path) {
+      if (q.t <= 0 || q.t >= clip.length) continue;
+      const kx = x + q.t * st.zoom, ky = y + 7;
+      g.beginPath(); g.moveTo(kx, ky - 4); g.lineTo(kx + 4, ky); g.lineTo(kx, ky + 4); g.lineTo(kx - 4, ky); g.closePath(); g.stroke();
+    }
+  }
   // label
   const label = clip.type === "text" ? `T  ${clip.text.split("\n")[0]}` : clip.type === "effect" || clip.type === "transition" ? `${FX.KINDS[FX.kindOf(clip.plugin)].short}  ${clip.plugin.split("/").pop()}${clip.keys?.length ? "  (animated)" : ""}` : D.nameOf(clip.src);
   g.font = "11px " + getComputedStyle(g.canvas).fontFamily;
