@@ -49,6 +49,7 @@ The Design editor's print PDF needs Ghostscript (`brew install ghostscript`); ev
 ## Changelog
 
 #### 2026-11-20
+- Click picker (SAM cut-out, parallax): the dots now sit where the picture was clicked. The click box stretched wider than a wide picture, so dots were drawn too far right (the clicks themselves were always read correctly)
 - Audio editor: automation lanes for effect settings (cutoffs, gains, delay time, feedback, wet/dry and more) and for a WAM 2 instrument's settings, picked from "Other settings..." beside Volume and Pan. Effect lanes play live; instrument lanes go into the track's render
 - Films refuse movement points at or past a clip's end, which the editor would ignore (the range check written by a local model through Aider, then reviewed)
 - Video editor: movement can pass through points between a clip's start and end, each with its own ease. Keys and points show as diamonds on the timeline and drag along it, and can be copied and pasted at the play head or onto another clip
