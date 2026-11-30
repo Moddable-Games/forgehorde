@@ -1,0 +1,155 @@
+{
+ "id": "pbr-maps",
+ "name": "PBR maps",
+ "order": 10,
+ "model_name": "PBRify Remix / Marigold",
+ "summary": "One picture of a surface or object into the maps a PBR material needs: base colour, normal (OpenGL / glTF), roughness, metallic, height, ambient occlusion and glTF's packed ORM, plus a live preview on a sphere and a tile. PBRify Remix (small texture models, seconds, optional 4x upscale), Marigold (two diffusion models, about 40 s: takes lighting out, finds metal) or filters only. Add the result to a scene in the Scene editor.",
+ "category": "image",
+ "runtime": "audio",
+ "entry": "run.py",
+ "heavy": true,
+ "pages": "sandboxed",
+ "inputs": {
+  "image": {
+   "type": "image",
+   "label": "Picture",
+   "required": true
+  },
+  "method": {
+   "type": "choice",
+   "label": "Method",
+   "default": "pbrify",
+   "choices": [
+    {
+     "value": "pbrify",
+     "label": "PBRify Remix (texture models: crisp normals, roughness, height; seconds)"
+    },
+    {
+     "value": "marigold",
+     "label": "Marigold (scene models: lighting taken out, metal found; about 40 s)"
+    },
+    {
+     "value": "filters",
+     "label": "Filters only (no model)"
+    },
+    {
+     "value": "stablematerials",
+     "label": "StableMaterials (new material in the picture's spirit; 512 px, seconds)"
+    },
+    {
+     "value": "matfuse",
+     "label": "MatFuse (new material following the picture's edges and colours; 256 px)"
+    }
+   ],
+   "help": "Compared on four game textures (2026-11-29): PBRify is the most faithful and fastest; Marigold for photos with uneven light or metal."
+  },
+  "upscale": {
+   "type": "choice",
+   "label": "PBRify: upscale 4x first",
+   "default": "no",
+   "choices": [
+    {
+     "value": "no",
+     "label": "No"
+    },
+    {
+     "value": "yes",
+     "label": "Yes (small or pixel textures; only when the map size allows)"
+    }
+   ],
+   "help": "PBRify's own texture upscaler (removes compression and dithering), then the maps at the larger size."
+  },
+  "seamless": {
+   "type": "choice",
+   "label": "Make the maps tile",
+   "default": "no",
+   "choices": [
+    {
+     "value": "no",
+     "label": "No"
+    },
+    {
+     "value": "yes",
+     "label": "Yes (ground and wall textures)"
+    }
+   ],
+   "help": "Every map blended with itself shifted by half so its edges meet."
+  },
+  "size": {
+   "type": "choice",
+   "label": "Map size",
+   "default": "1024",
+   "choices": [
+    {
+     "value": "512",
+     "label": "512 px"
+    },
+    {
+     "value": "1024",
+     "label": "1024 px"
+    },
+    {
+     "value": "2048",
+     "label": "2048 px"
+    }
+   ],
+   "help": "The longest side of the maps (the picture is only made smaller, never larger)."
+  },
+  "resolution": {
+   "type": "choice",
+   "label": "Marigold: working size",
+   "default": "768",
+   "choices": [
+    {
+     "value": "512",
+     "label": "512 px (faster)"
+    },
+    {
+     "value": "768",
+     "label": "768 px (the models' own)"
+    },
+    {
+     "value": "1024",
+     "label": "1024 px (finer, slower)"
+    }
+   ]
+  },
+  "steps": {
+   "type": "number",
+   "label": "Marigold: steps",
+   "default": 4,
+   "min": 1,
+   "max": 50,
+   "step": 1,
+   "help": "The v1-1 models are made for few steps; more rarely helps."
+  },
+  "seed": {
+   "type": "number",
+   "label": "Seed",
+   "default": 0,
+   "min": 0,
+   "max": 2147483647,
+   "step": 1
+  },
+  "strength": {
+   "type": "number",
+   "label": "Filters: bump strength",
+   "default": 2,
+   "min": 0.2,
+   "max": 10,
+   "step": 0.1
+  }
+ },
+ "outputs": [
+  "image"
+ ],
+ "results": [
+  "maps.jpg",
+  "scene.html"
+ ],
+ "model": "PBRify Remix 1.7.2 (Kim2091; SPAN models via spandrel), prs-eth/marigold-iid-appearance-v1-1 and prs-eth/marigold-normals-v1-1 (fp16, diffusers), gvecchio/StableMaterials (LCM U-Net), gvecchio/MatFuse",
+ "licence": "PBRify Remix: CC0-1.0 (repository LICENSE, read 2026-11-29; trained only on ambientCG CC0 textures). Marigold v1-1 models: OpenRAIL++ (Hugging Face licence tags, read 2026-11-28; use restrictions apply, commercial use allowed). Filters: our own code. StableMaterials: OpenRAIL (Hugging Face card, read 2026-11-29). MatFuse: MIT (Hugging Face card, read 2026-11-29); its CLIP encoders loaded from openai/clip-vit-base-patch16 (MIT).",
+ "source": "https://github.com/Kim2091/PBRify_Remix, https://github.com/prs-eth/Marigold",
+ "group": "Materials",
+ "pick": "PBR maps"
+}

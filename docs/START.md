@@ -49,5 +49,6 @@ Copy `forge.example.json` to `forge.json` and change only what differs. Keys:
 - `server/forge/`: the server (one module per concern: auth, keys, audit, jobs, backends, tools, bench, routes, MCP).
 - `index.html`, `css/`, `js/`: the UI, no build step.
 - `tools/<id>/`: tool plug-ins.
-- `catalog/`: research cards, roadmap, bench tasks, saved prompts (all JSON, all in git).
+- `catalog/`: bench tasks, evaluation sets, corpus sources, saved prompts (all JSON, all in git).
+- `docs/ROADMAP.md` and `docs/RESEARCH.md`: what has been built and what has been tried; open work is in GitHub issues.
 - `data/`: everything ForgeHorde writes (not in git).

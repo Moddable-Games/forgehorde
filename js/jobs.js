@@ -1,8 +1,9 @@
 // Jobs: everything queued, running or finished, with its files.
-import { el, get, pageHead, send } from "./api.js";
+import { el, get, pageHead, send, tabs } from "./api.js";
 import { render as md } from "./md.js";
+import { reviewsPanel } from "./reviews.js";
 
-// The filters in the nav's second row: #jobs/<filter>. Anything else after
+// The filters, as tabs on the page: #jobs/<filter>. Anything else after
 // #jobs/ is a job id to open on.
 export const FILTERS = [["", "All"], ["active", "Active"], ["tools", "Tools"], ["evals", "Evals"],
   ["bench", "Bench"], ["downloads", "Downloads"], ["failed", "Failed"]];
@@ -20,13 +21,21 @@ export async function render(view, [arg] = []) {
   const keep = KEEP[arg] || (() => true);
   const focus = KEEP[arg] ? null : arg;
   const list = el("div.job-list", {});
-  view.append(pageHead("Jobs", "Tool runs, bench runs, evaluations and model downloads, newest first. Two lanes: one heavy job (a big model) and one light job (image checks, small models) run at a time; the rest wait in line. Each finished job records its memory peak."), list);
+  const bar = el("div.queue-bar", {});
+  view.append(pageHead("Jobs", "Tool runs, bench runs, evaluations and model downloads, newest first. Two lanes: one heavy job (a big model) and one light job (image checks, small models) run at a time; the rest wait in line, urgent first, overnight last. Each finished job records its memory peak."),
+    await reviewsPanel(),
+    tabs(FILTERS.map(([f, label]) => [f ? `#jobs/${f}` : "#jobs", label]), KEEP[arg] ? `#jobs/${arg}` : "#jobs"), bar, list);
+  let barSig = "";
   // Only cards whose job changed are rebuilt; the rest keep their DOM, so an open
   // details section, a scrolled report or a playing audio player is left alone.
   const shown = new Map();   // job id -> {sig, node}
   const draw = async () => {
-    const every = await get("/api/jobs");
-    const places = linePlaces(every);   // places in line count every waiting job
+    const [every, queue] = await Promise.all([get("/api/jobs"), get("/api/queue").catch(() => null)]);
+    const places = queue ? queuePlaces(queue) : linePlaces(every);   // places in line count every waiting job
+    if (queue) {
+      const sig = JSON.stringify(queue);
+      if (sig !== barSig) { barSig = sig; bar.replaceChildren(...queueBar(queue, () => draw())); }
+    }
     const jobs = every.filter(keep);
     if (!jobs.length) {
       shown.clear();
@@ -34,10 +43,10 @@ export async function render(view, [arg] = []) {
       return every.some((j) => j.status === "running" || j.status === "queued");
     }
     const nodes = jobs.map((j) => {
-      const sig = JSON.stringify([j.status, j.log.length, j.finished, j.error, places[j.id]]);
+      const sig = JSON.stringify([j.status, j.log.length, j.finished, j.error, places[j.id], j.priority]);
       const was = shown.get(j.id);
       if (was && was.sig === sig) return was.node;
-      const node = card(j, places[j.id]);
+      const node = card(j, places[j.id], () => draw());
       if (was) was.node.replaceWith(node);
       shown.set(j.id, { sig, node });
       return node;
@@ -64,6 +73,56 @@ export async function render(view, [arg] = []) {
   return () => clearInterval(timer);
 }
 
+// The lanes at the top of the page: what runs, how many wait and for how long, pause and
+// resume, and cancelling every waiting job of one collection.
+const LANE_NAMES = { heavy: "Heavy lane", light: "Light lane" };
+
+function queueBar(queue, redraw) {
+  const rows = Object.entries(queue).map(([lane, q]) => {
+    const running = q.running ? `running ${q.running.label || q.running.tool || q.running.kind}` : "idle";
+    const waiting = q.waiting.length ? `${q.waiting.length} waiting, about ${duration(q.total_s)}` : "nothing waiting";
+    const toggle = el("button.small", { onclick: async (e) => {
+      e.target.disabled = true;
+      await send("POST", `/api/queue/${lane}/pause`, { paused: !q.paused });
+      redraw();
+    } }, q.paused ? "Resume" : "Pause");
+    return el("div.queue-lane" + (q.paused ? ".paused" : ""), {},
+      el("strong", {}, LANE_NAMES[lane] || lane),
+      el("span", {}, q.paused ? (q.running ? `paused: ${running} finishes, then nothing new starts` : "paused") : running),
+      el("span.muted", {}, waiting), toggle);
+  });
+  const collections = [...new Set(Object.values(queue).flatMap((q) => q.waiting.map((w) => w.collection)).filter(Boolean))];
+  if (collections.length) {
+    const pick = el("select", { "aria-label": "Collection to cancel" },
+      ...collections.map((c) => el("option", { value: c }, `${c} (${Object.values(queue).flatMap((q) => q.waiting).filter((w) => w.collection === c).length})`)));
+    const go = el("button.small.danger", { onclick: async (e) => {
+      e.target.disabled = true;
+      await send("POST", "/api/jobs/cancel", { collection: pick.value });
+      redraw();
+    } }, "Cancel waiting jobs");
+    rows.push(el("div.queue-lane", {}, el("strong", {}, "Collection"), pick, go));
+  }
+  return rows;
+}
+
+function duration(s) {
+  if (!s) return "unknown time";
+  const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
+  return h ? `${h} h ${m} min` : `${Math.max(m, 1)} min`;
+}
+
+// Places in line from the server's real run order (priority, then place), with a start estimate.
+function queuePlaces(queue) {
+  const places = {};
+  for (const [lane, q] of Object.entries(queue)) {
+    q.waiting.forEach((w, i) => {
+      const when = w.starts_in_s ? `, starts in about ${duration(w.starts_in_s)}` : "";
+      places[w.id] = `${lane} lane, ${i === 0 ? "next" : `${ordinal(i + 1)} in line`}${when}`;
+    });
+  }
+  return places;
+}
+
 // Each waiting job's place in its lane's line: oldest queued runs first.
 // Jobs from before the two lanes have no lane and count as heavy.
 function linePlaces(jobs) {
@@ -81,7 +140,7 @@ function ordinal(n) {
   return n + (teen ? "th" : { 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th");
 }
 
-function card(job, place) {
+function card(job, place, redraw) {
   const when = new Date(job.queued * 1000).toLocaleString();
   const took = job.finished && job.started ? `${(job.finished - job.started).toFixed(1)} s` : "";
   const status = { done: ".ok", failed: ".bad", running: ".warn", queued: "" }[job.status] ?? "";
@@ -94,17 +153,65 @@ function card(job, place) {
     await send("POST", `/api/jobs/${job.id}/cancel`);
     e.target.textContent = "Cancelling";
   } }, "Cancel");
+  // A waiting tool run opens in its tool's form with its inputs; Save changes puts them back
+  // on this job (same place in line) instead of queueing a new one.
+  const edit = job.status === "queued" && job.kind === "tool" ? el("button.small", { type: "button", title: "Change its prompt or settings before it starts", onclick: () => {
+    sessionStorage.setItem("forge-rerun", JSON.stringify({ tool: job.params.tool, inputs: job.params.inputs,
+      collection: job.params.collection, label: job.params.label, edit: job.id }));
+    location.hash = `#tools/${job.params.tool}`;
+  } }, "Edit") : null;
+  // A failed or cancelled tool run opens in its form with the same inputs, to fix and run again.
+  const again = (job.status === "failed" || job.status === "cancelled") && job.kind === "tool" ? el("button.small", { type: "button", title: "Open its tool with the same inputs; change anything, then Run", onclick: () => {
+    sessionStorage.setItem("forge-rerun", JSON.stringify({ tool: job.params.tool, inputs: job.params.inputs,
+      collection: job.params.collection, label: job.params.label }));
+    location.hash = `#tools/${job.params.tool}`;
+  } }, "Run again") : null;
   const open = job.status === "running" || job.status === "queued";
   return el(`section.panel.job.${job.status}`, {},
     el("div.panel-head", {}, el("h3", {}, title(job)), el("span.pill" + status, {}, job.status),
-      open ? stop : remove),
+      edit, again, open ? stop : remove),
     el("div.meta", {}, el("span", {}, when), took ? el("span", {}, took) : null, el("span", {}, `by ${job.who}`),
+      el("a.job-id", { href: `#jobs/${job.id}`, title: "This job's own link; quote the id when asking about it" }, job.id),
       place ? el("span.line-place", {}, place) : null),
+    job.status === "queued" ? lineControls(job, redraw) : null,
     job.kind === "tool" ? el("p.params", {}, Object.entries(job.params.inputs).map(([k, v]) => `${k}: ${String(v).slice(0, 80)}`).join("; ")) : null,
     job.status === "running" && job.log.length ? el("div.log", {}, job.log.slice(-3).join("\n")) : null,
-    job.error ? el("p.error", {}, job.error.split("\n")[0], " ", el("a", { href: "#logs" }, "Full log")) : null,
+    job.error ? el("p.error", {}, job.error.split("\n")[0]) : null,
+    job.status === "failed" ? whyFailed(job) : null,
     job.memory ? el("p.machine.small", { title: "Peak while the job ran: the whole machine, then ForgeHorde and its tool processes, Ollama and the MLX model" }, memoryLine(job.memory)) : null,
     job.status === "done" ? outputs(job) : null);
+}
+
+// Signals a tool can end with: what they mean for whoever reads the card.
+const SIGNALS = {
+  "-15": "It was stopped from outside (a stop signal) a moment after it began, not by a mistake in its inputs. ForgeHorde records no cancel, so the likeliest cause is the Mac running short of memory. Run again once the machine has room.",
+  "-9": "It was killed outright, usually because the Mac ran out of memory. Nothing in its inputs caused it. Run again once the machine has room.",
+};
+// A failed job's own record: plain words for a known cause, then its last log lines and the trace.
+function whyFailed(job) {
+  const code = /exit code (-?\d+)/.exec(job.error || "")?.[1];
+  const tail = job.log.slice(-20).join("\n");
+  return el("details.why-failed", {},
+    el("summary", {}, "What went wrong"),
+    SIGNALS[code] ? el("p", {}, SIGNALS[code]) : null,
+    tail ? [el("h4", {}, "Last lines of its log"), el("div.log", {}, tail)] : null,
+    job.trace ? [el("h4", {}, "Where ForgeHorde stopped"), el("div.log", {}, job.trace)] : null);
+}
+
+// A waiting job's priority and its place within that priority.
+function lineControls(job, redraw) {
+  const priority = el("select", { "aria-label": "Priority", title: "Urgent runs before everything else; overnight waits until nothing else is waiting", onchange: async (e) => {
+    await send("POST", `/api/jobs/${job.id}/priority`, { priority: e.target.value });
+    redraw();
+  } }, ...[["urgent", "Urgent"], ["normal", "Normal"], ["overnight", "Overnight"]]
+    .map(([v, label]) => el("option", { value: v, selected: (job.priority || "normal") === v }, label)));
+  const move = (where, label) => el("button.small", { onclick: async (e) => {
+    e.target.disabled = true;
+    await send("POST", `/api/jobs/${job.id}/move`, { where });
+    redraw();
+  } }, label);
+  priority.classList.add("priority");
+  return el("div.line-controls", {}, priority, move("top", "To the top"), move("up", "Up"), move("down", "Down"), move("bottom", "To the bottom"));
 }
 
 function memoryLine(m) {
@@ -118,7 +225,7 @@ function memoryLine(m) {
 }
 
 function title(job) {
-  if (job.kind === "tool") return job.params.tool;
+  if (job.kind === "tool") return [job.params.label, job.params.collection].filter(Boolean).join(", ") || job.params.tool;
   if (job.kind === "bench") return `bench: ${job.params.task}`;
   if (job.kind === "download") return `download: ${job.params.name || job.params.repo}${job.params.files ? `, ${job.params.files.join(", ")}` : ""}${job.params.backend === "ollama" ? " (Ollama)" : ""}`;
   if (job.kind === "eval") return `eval: ${job.params.set}, ${job.params.models.length} models`;

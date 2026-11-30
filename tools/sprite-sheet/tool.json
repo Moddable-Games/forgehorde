@@ -1,6 +1,7 @@
 {
  "id": "sprite-sheet",
- "name": "Sprite sheet",
+ "name": "Sprites",
+ "order": 11,
  "model_name": "No model (baseline)",
  "summary": "A character picture into a game-ready sprite sheet: background cut out, shrunk to the art's true pixel size on one palette, and either animated from its own pixels (idle, walk, hop, hurt: the baseline other animation tools are compared to) or, for a board of frames or a video clip from a model, split into frames, aligned on the feet and packed. Sheet, GIFs and a manifest. Seconds.",
  "category": "image",
@@ -96,5 +97,7 @@
  ],
  "model": "none",
  "licence": "Our own code (MIT, with ForgeHorde). Flow ideas from velteyn/pixel-art-studio (GPL-3.0; no code used).",
- "source": "https://github.com/velteyn/pixel-art-studio"
+ "source": "https://github.com/velteyn/pixel-art-studio",
+ "group": "Characters",
+ "pick": "Sprites"
 }

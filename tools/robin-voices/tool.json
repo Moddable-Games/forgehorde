@@ -1,0 +1,91 @@
+{
+ "id": "robin-voices",
+ "name": "Robin voices",
+ "group": "Voices",
+ "pick": "Described in words (Robin)",
+ "order": 5,
+ "summary": "Speak a line in a voice you describe in words (\"a deep, gravelly older man, slow and tired\"), in English, Japanese or both, with tags like [sigh] or [laughs] inline. More natural than Kokoro, and every description makes a new voice; slow on this Mac: about a minute a line, 10 GB of memory while it runs.",
+ "category": "audio",
+ "runtime": "audio",
+ "entry": "run.py",
+ "heavy": true,
+ "inputs": {
+  "text": {
+   "type": "text",
+   "label": "Line",
+   "required": true,
+   "multiline": true,
+   "max_length": 2000,
+   "default": "Members only tonight. [sigh] Fine. Go on in."
+  },
+  "speaker": {
+   "type": "choice",
+   "label": "Speaker",
+   "default": "described",
+   "choices": [
+    {
+     "value": "described",
+     "label": "The voice described below"
+    },
+    {
+     "value": "robin",
+     "label": "Robin's own voice (its LoRA; the description only shades it)"
+    }
+   ]
+  },
+  "voice": {
+   "type": "text",
+   "label": "Voice, in words",
+   "max_length": 400,
+   "default": "a deep, gravelly older man, slow and tired"
+  },
+  "lang": {
+   "type": "choice",
+   "label": "Language",
+   "default": "en",
+   "choices": [
+    {
+     "value": "en",
+     "label": "English"
+    },
+    {
+     "value": "ja",
+     "label": "Japanese"
+    },
+    {
+     "value": "mix",
+     "label": "English and Japanese in one line"
+    }
+   ]
+  },
+  "cfg": {
+   "type": "number",
+   "label": "Follow the description (1 = loosely, 3 = closely)",
+   "default": 1.0,
+   "min": 1.0,
+   "max": 5.0,
+   "step": 0.5
+  },
+  "seed": {
+   "type": "number",
+   "label": "Take (seed)",
+   "default": 1,
+   "min": 0,
+   "max": 99999,
+   "step": 1
+  },
+  "treatment": {
+   "type": "choice",
+   "label": "Treatment",
+   "default": "none",
+   "choices_from": "treatments.json"
+  }
+ },
+ "outputs": [
+  "audio"
+ ],
+ "model": "FixedSeed/Robin",
+ "model_name": "Robin 3.6B",
+ "licence": "Fixed Seed Open License 1.0 (Apache 2.0 base; free commercial use under US$2M a year of attributable revenue; output is yours); treatments use pedalboard (GPL 3, run locally)",
+ "source": "https://huggingface.co/FixedSeed/Robin"
+}

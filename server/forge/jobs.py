@@ -12,23 +12,43 @@ queue.
 
 Each job is a JSON file in data/jobs/<id>.json; its files go to
 data/outputs/<id>/.
+
+Queue control: each lane takes its next job by priority ("urgent", "normal", "overnight":
+overnight jobs run only when nothing else waits), then by its place in the line ("order",
+changed by move()). A lane can be paused: the running job finishes, nothing new starts;
+a pause holds across restarts.
+The queue survives a restart: queued jobs stay queued, and a job that was running goes
+back to the front to run again (once; a second interruption fails it). Before a heavy job
+starts, idle Ollama models are unloaded so two big models never share the memory.
 """
 import asyncio
 import json
+import statistics
 import os
 import re
 import subprocess
+import threading
 import time
 import traceback
 import uuid
 from pathlib import Path
 
+import httpx
+
 from . import events, memory
-from .config import DATA
+from .config import DATA, SETTINGS
 
 JOBS = DATA / "jobs"
 OUTPUTS = DATA / "outputs"
-_queues: dict[str, asyncio.Queue] = {}   # "heavy" and "light"
+LANES = ("heavy", "light")
+PRIORITIES = {"urgent": 0, "normal": 1, "overnight": 2}
+OWN_OLLAMA = ("bench", "eval", "embed-index", "download")   # job kinds that use Ollama themselves
+_waiting: dict[str, set] = {lane: set() for lane in LANES}  # queued job ids per lane
+_wake: dict[str, asyncio.Event] = {}
+PAUSED = DATA / "queue-paused.json"   # paused lanes, kept across restarts
+_paused = {lane: False for lane in LANES}
+_running: dict[str, str | None] = {lane: None for lane in LANES}
+_start_lock = threading.Lock()   # an edit and the worker starting that job never cross
 _runners = {}   # kind -> async function(job, outdir) returning a result dict
 _stoppers = {}  # running job id -> function that stops its work (set by the runner)
 _cancelled = {}  # job id -> who cancelled it
@@ -89,17 +109,146 @@ def listing(limit=50):
     return [json.loads(p.read_text()) for p in files]
 
 
-def submit(kind, params, who, heavy=True):
+def _signal(lane):
+    if lane in _wake:
+        _wake[lane].set()
+
+
+def submit(kind, params, who, heavy=True, priority="normal"):
     if kind not in _runners:
         raise ValueError(f"unknown job kind {kind}")
+    if priority not in PRIORITIES:
+        raise ValueError(f"priority is one of {', '.join(PRIORITIES)}")
     lane = "heavy" if heavy else "light"
+    now = time.time()
     job = {"id": time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6], "kind": kind, "params": params,
-           "who": who, "lane": lane, "status": "queued", "queued": time.time(), "started": None, "finished": None,
-           "result": None, "error": None, "log": []}
+           "who": who, "lane": lane, "status": "queued", "queued": now, "started": None, "finished": None,
+           "result": None, "error": None, "log": [], "priority": priority, "order": now}
     _write(job)
-    _queues[lane].put_nowait(job["id"])
-    events.record("info", kind, f"queued by {who}", job=job["id"])
+    _waiting[lane].add(job["id"])
+    _signal(lane)
+    events.record("info", kind, f"queued by {who}" + (f" ({priority})" if priority != "normal" else ""), job=job["id"])
     return job
+
+
+def _line(lane):
+    """The lane's queued jobs in the order they will run."""
+    jobs = [j for j in (get(i) for i in list(_waiting[lane])) if j and j["status"] == "queued"]
+    _waiting[lane] = {j["id"] for j in jobs}
+    return sorted(jobs, key=lambda j: (PRIORITIES.get(j.get("priority", "normal"), 1), j.get("order", j["queued"])))
+
+
+def set_priority(job_id, priority, who):
+    job = get(job_id)
+    if not job or job["status"] != "queued" or priority not in PRIORITIES:
+        return None
+    job["priority"] = priority
+    _write(job)
+    events.record("info", job["kind"], f"priority {priority} by {who}", job=job_id)
+    return job
+
+
+def move(job_id, where, who):
+    """Move a queued job within its priority: "top", "bottom", "up" or "down"."""
+    job = get(job_id)
+    if not job or job["status"] != "queued" or where not in ("top", "bottom", "up", "down"):
+        return None
+    same = [j for j in _line(job["lane"]) if j.get("priority", "normal") == job.get("priority", "normal")]
+    ids = [j["id"] for j in same]
+    i = ids.index(job_id)
+    orders = [j.get("order", j["queued"]) for j in same]
+    if where == "top":
+        job["order"] = orders[0] - 1
+    elif where == "bottom":
+        job["order"] = orders[-1] + 1
+    elif where == "up" and i > 0:
+        job["order"] = (orders[i - 2] + orders[i - 1]) / 2 if i > 1 else orders[0] - 1
+    elif where == "down" and i < len(ids) - 1:
+        job["order"] = (orders[i + 1] + orders[i + 2]) / 2 if i < len(ids) - 2 else orders[-1] + 1
+    _write(job)
+    return job
+
+
+def edit(job_id, params, who):
+    """Replace a queued job's params (its inputs, collection, label) before it starts; it keeps
+    its place, lane and priority. None when it is no longer waiting (started, done, cancelled)."""
+    with _start_lock:
+        job = get(job_id)
+        if not job or job["status"] != "queued" or _running.get(job.get("lane", "heavy")) == job_id:
+            return None
+        job["params"] = params
+        job.setdefault("edits", []).append({"by": who, "at": time.time()})
+        _write(job)
+    events.record("info", job["kind"], f"edited by {who} while queued", job=job_id)
+    return job
+
+
+def pause(lane, paused, who):
+    if lane not in LANES:
+        raise ValueError(f"lane is one of {', '.join(LANES)}")
+    _paused[lane] = bool(paused)
+    PAUSED.write_text(json.dumps(_paused))
+    events.record("info", "queue", f"{lane} lane {'paused' if paused else 'resumed'} by {who}")
+    _signal(lane)
+    return queue()
+
+
+def cancel_many(who, collection=None, label=None):
+    """Cancel every queued job in a collection, or whose label starts with label."""
+    if not collection and not label:
+        raise ValueError("give a collection or a label")
+    done = []
+    for lane in LANES:
+        for j in _line(lane):
+            p = j.get("params") or {}
+            if (collection and p.get("collection") == collection) or (label and str(p.get("label", "")).startswith(label)):
+                cancel(j["id"], who)
+                done.append(j["id"])
+    return done
+
+
+def _durations():
+    """Typical seconds per job, by what it runs (tool and model), from recent finished jobs."""
+    seen = {}
+    for j in listing(limit=600):
+        if j["status"] == "done" and j.get("started") and j.get("finished"):
+            seen.setdefault(_what(j), []).append(j["finished"] - j["started"])
+    return {k: statistics.median(v) for k, v in seen.items()}
+
+
+def _what(job):
+    p = job.get("params") or {}
+    model = (p.get("inputs") or {}).get("model")
+    if isinstance(model, list):   # ticked models (Redraw): one run of them all
+        model = " + ".join(map(str, model))
+    return (job["kind"], p.get("tool"), model)
+
+
+def _summary(j):
+    p = j.get("params") or {}
+    return {"id": j["id"], "kind": j["kind"], "tool": p.get("tool"), "label": p.get("label"), "collection": p.get("collection"),
+            "who": j.get("who"), "priority": j.get("priority", "normal"), "status": j["status"], "queued": j["queued"],
+            "started": j.get("started")}
+
+
+def queue():
+    """Each lane: paused or not, the running job, the waiting line with estimated start and run times."""
+    typical = _durations()
+    out = {}
+    for lane in LANES:
+        running = get(_running[lane]) if _running[lane] else None
+        clock = 0.0
+        if running:
+            left = typical.get(_what(running))
+            clock = max(0.0, left - (time.time() - running["started"])) if left else 0.0
+        line = []
+        for j in _line(lane):
+            took = typical.get(_what(j))
+            line.append(_summary(j) | {"starts_in_s": round(clock), "takes_s": round(took) if took else None})
+            clock += took or 0
+        out[lane] = {"paused": _paused[lane], "running": _summary(running) if running else None,
+                     "waiting": line, "total_s": round(clock)}
+    return out
 
 
 def on_cancel(job_id, stop):
@@ -129,14 +278,38 @@ def log(job, line):
     _write(job)
 
 
-async def worker(queue):
+def _free_memory_for(job):
+    """Before a heavy job: unload Ollama models nobody is using, so two big models never share memory."""
+    if job["lane"] != "heavy" or job["kind"] in OWN_OLLAMA:
+        return
+    try:
+        url = SETTINGS["ollama_url"]
+        for m in httpx.get(f"{url}/api/ps", timeout=3).json().get("models", []):
+            httpx.post(f"{url}/api/generate", json={"model": m["name"], "keep_alive": 0}, timeout=30)
+            log(job, f"unloaded {m['name']} from Ollama to free memory")
+    except (httpx.HTTPError, ValueError, KeyError):
+        pass   # Ollama not running: nothing to free
+
+
+async def worker(lane):
     while True:
-        job_id = await queue.get()
-        job = get(job_id)
-        if not job or job["status"] != "queued":   # cancelled while it waited
+        _wake[lane].clear()   # before looking, so a job queued meanwhile is never missed
+        line = [] if _paused[lane] else _line(lane)
+        if not line:
+            await _wake[lane].wait()
             continue
-        job["status"], job["started"] = "running", time.time()
-        _write(job)
+        job_id = line[0]["id"]
+        _waiting[lane].discard(job_id)
+        _running[lane] = job_id
+        await asyncio.to_thread(_free_memory_for, line[0])
+        with _start_lock:   # an edit saved up to here runs as edited
+            job = get(job_id)
+            if job and job["status"] == "queued":
+                job["status"], job["started"] = "running", time.time()
+                _write(job)
+        if not job or job["status"] != "running":   # cancelled while memory was freed
+            _running[lane] = None
+            continue
         outdir = OUTPUTS / job_id
         outdir.mkdir(parents=True, exist_ok=True)
         events.record("info", job["kind"], "started", job=job_id)
@@ -154,6 +327,7 @@ async def worker(queue):
         if job_id in _cancelled:
             job["status"], job["error"] = "cancelled", f"cancelled by {_cancelled.pop(job_id)}"
         job["finished"] = time.time()
+        _running[lane] = None
         job["memory"] = await watch.result()
         _write(job)
         took = f"{job['finished'] - job['started']:.1f} s"
@@ -167,11 +341,24 @@ async def worker(queue):
 
 
 def start():
-    """Called once the event loop runs. Jobs left queued or running by a stop are marked failed."""
-    for lane in ("heavy", "light"):
-        _queues[lane] = asyncio.Queue()
+    """Called once the event loop runs. Queued jobs stay queued; a job that was running goes
+    back to the front of its line to run again, once (a second interruption fails it)."""
+    for lane in LANES:
+        _wake[lane] = asyncio.Event()
+    if PAUSED.exists():   # a lane paused before a restart stays paused
+        _paused.update({k: bool(v) for k, v in json.loads(PAUSED.read_text()).items() if k in LANES})
     for job in listing(limit=10_000):
-        if job["status"] in ("queued", "running"):
-            job["status"], job["error"] = "failed", "ForgeHorde stopped before this job finished"
+        if job["status"] == "running":
+            job["restarts"] = job.get("restarts", 0) + 1
+            if job["restarts"] > 1:
+                job["status"], job["error"] = "failed", "ForgeHorde stopped twice while this job ran"
+            else:
+                job["status"], job["started"] = "queued", None
+                job["order"] = job.get("order", job["queued"]) - 1e9   # first in its line
+                job["log"].append("ForgeHorde restarted while this ran: it runs again from the start")
             _write(job)
-    return [asyncio.create_task(worker(q)) for q in _queues.values()]
+        if job["status"] == "queued":
+            _waiting[job.get("lane", "heavy")].add(job["id"])
+    for lane in LANES:
+        _wake[lane].set()
+    return [asyncio.create_task(worker(lane)) for lane in LANES]

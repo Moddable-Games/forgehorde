@@ -1,4 +1,4 @@
-// Score history on the Overview: every eval and bench score by date, one small
+// Score history on the Bench page: every eval and bench score by date, one small
 // chart per measure (each with its own scale: never two measures on one axis),
 // models in fixed colours that follow the model, a legend, hover details on
 // every point, and a table view of the same numbers. Corpus size per build below.

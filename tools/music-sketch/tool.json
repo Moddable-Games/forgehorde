@@ -1,26 +1,196 @@
 {
  "id": "music-sketch",
- "name": "Music sketch",
- "model_name": "ACE-Step 1.5 turbo",
- "summary": "A song or a loop from a description, with lyrics or instrumental, made on this machine by ACE-Step 1.5 (MIT: the music can ship). Its planner model can work out tempo, key and structure from the description. The engine runs sandboxed: no network, writes only in a temporary folder. Heavy.",
+ "name": "Music",
+ "group": "Generate",
+ "pick": "Music (ACE-Step, Stable Audio 3)",
+ "order": 1,
+ "model_name": "ACE-Step 1.5 or Stable Audio 3",
+ "summary": "A song, a loop or a new take on a sound, made on this machine by ACE-Step 1.5 (MIT: lyrics and vocals, a planner that works out tempo, key and structure) or Stable Audio 3 Medium (Stability AI Community Licence: instrumentals, about 15 times faster, up to 380 s). Both can vary a sound, make one stretch of it again, or carry it on past its end. The engines run sandboxed: no network, writes only in a temporary folder. Heavy.",
  "category": "audio",
  "runtime": "forge",
  "entry": "run.py",
  "heavy": true,
  "inputs": {
-  "prompt": {"type": "text", "label": "Description", "required": true, "multiline": true, "max_length": 1500,
-             "help": "Genre, instruments, mood, tempo words: e.g. trip hop, dusty breakbeat, upright bass, dark strings, rainy night."},
-  "lyrics": {"type": "text", "label": "Lyrics", "multiline": true, "max_length": 4000, "default": "",
-             "help": "Empty for instrumental. Section tags such as [Verse] and [Chorus] help."},
-  "seconds": {"type": "number", "label": "Length (seconds)", "default": 30, "min": 10, "max": 240, "step": 5},
-  "bpm": {"type": "number", "label": "Tempo (BPM)", "default": 0, "min": 0, "max": 220, "step": 1, "help": "0 = let the planner choose."},
-  "planner": {"type": "choice", "label": "Planner", "default": "on",
-              "choices": [{"value": "on", "label": "On: plans tempo, key and structure (1.7B model, slower)"},
-                          {"value": "off", "label": "Off: music model only"}]},
-  "seed": {"type": "number", "label": "Seed", "default": 7, "min": 0, "max": 2147483647, "step": 1}
+  "engine": {
+   "type": "choice",
+   "label": "Engine",
+   "default": "ace-step",
+   "choices": [
+    {
+     "value": "ace-step",
+     "label": "ACE-Step 1.5: songs with lyrics, planner (about 2.5 min per 30 s)"
+    },
+    {
+     "value": "stable-audio-3",
+     "label": "Stable Audio 3 Medium: instrumentals, up to 380 s (about 10 s per 30 s)"
+    }
+   ]
+  },
+  "mode": {
+   "type": "choice",
+   "label": "Mode",
+   "default": "make",
+   "choices": [
+    {
+     "value": "make",
+     "label": "Make: from the description"
+    },
+    {
+     "value": "vary",
+     "label": "Vary: a new take on a source sound"
+    },
+    {
+     "value": "repaint",
+     "label": "Repaint: make one stretch of the source again"
+    },
+    {
+     "value": "extend",
+     "label": "Extend: carry the source on to a new length"
+    }
+   ]
+  },
+  "source": {
+   "type": "audio",
+   "label": "Source sound",
+   "show_when": {
+    "mode": [
+     "vary",
+     "repaint",
+     "extend"
+    ]
+   },
+   "help": "The sound to vary, repaint or extend."
+  },
+  "prompt": {
+   "type": "text",
+   "label": "Description",
+   "required": true,
+   "multiline": true,
+   "max_length": 1500,
+   "help": "Genre, instruments, mood, tempo words: e.g. trip hop, dusty breakbeat, upright bass, dark strings, rainy night."
+  },
+  "lyrics": {
+   "type": "text",
+   "label": "Lyrics",
+   "multiline": true,
+   "max_length": 4000,
+   "default": "",
+   "help": "Empty for instrumental. Section tags such as [Verse] and [Chorus] help.",
+   "show_when": {
+    "engine": [
+     "ace-step"
+    ]
+   }
+  },
+  "seconds": {
+   "type": "number",
+   "label": "Length (seconds)",
+   "default": 30,
+   "min": 10,
+   "max": 380,
+   "step": 5,
+   "show_when": {
+    "mode": [
+     "make",
+     "extend"
+    ]
+   },
+   "help": "For Extend: the length after extending. ACE-Step makes up to 240 s, Stable Audio 3 up to 380 s."
+  },
+  "strength": {
+   "type": "number",
+   "label": "How far from the source",
+   "default": 0.5,
+   "min": 0.1,
+   "max": 1,
+   "step": 0.05,
+   "show_when": {
+    "mode": [
+     "vary"
+    ]
+   },
+   "help": "Low keeps the source's shape, 1 makes a new piece. 0.4 to 0.8 is usual."
+  },
+  "start": {
+   "type": "number",
+   "label": "Repaint from (seconds)",
+   "default": 0,
+   "min": 0,
+   "max": 380,
+   "step": 0.5,
+   "show_when": {
+    "mode": [
+     "repaint"
+    ]
+   }
+  },
+  "end": {
+   "type": "number",
+   "label": "Repaint to (seconds)",
+   "default": 0,
+   "min": 0,
+   "max": 380,
+   "step": 0.5,
+   "show_when": {
+    "mode": [
+     "repaint"
+    ]
+   },
+   "help": "0 = to the end of the source."
+  },
+  "bpm": {
+   "type": "number",
+   "label": "Tempo (BPM)",
+   "default": 0,
+   "min": 0,
+   "max": 220,
+   "step": 1,
+   "help": "0 = let the planner choose.",
+   "show_when": {
+    "engine": [
+     "ace-step"
+    ],
+    "mode": [
+     "make"
+    ]
+   }
+  },
+  "planner": {
+   "type": "choice",
+   "label": "Planner",
+   "default": "on",
+   "choices": [
+    {
+     "value": "on",
+     "label": "On: plans tempo, key and structure (1.7B model, slower)"
+    },
+    {
+     "value": "off",
+     "label": "Off: music model only"
+    }
+   ],
+   "show_when": {
+    "engine": [
+     "ace-step"
+    ],
+    "mode": [
+     "make"
+    ]
+   }
+  },
+  "seed": {
+   "type": "number",
+   "label": "Seed",
+   "default": 7,
+   "min": 0,
+   "max": 2147483647,
+   "step": 1
+  }
  },
- "outputs": ["audio"],
- "model": "ACE-Step/Ace-Step1.5: acestep-v15-turbo (2B DiT), acestep-5Hz-lm-1.7B, Qwen3-Embedding-0.6B, VAE",
- "licence": "MIT: the code (GitHub API) and the weights (Hugging Face licence tag), read 2026-11-16.",
- "source": "https://github.com/ACE-Step/ACE-Step-1.5"
+ "outputs": [
+  "audio"
+ ],
+ "model": "ACE-Step/Ace-Step1.5: acestep-v15-turbo (2B DiT), acestep-5Hz-lm-1.7B, Qwen3-Embedding-0.6B, VAE; or Stable Audio 3 Medium (stabilityai/stable-audio-3-optimized, MLX: 1.4B DiT, SAME-L decoder and encoder, T5Gemma)",
+ "licence": "MIT: the code (GitHub API) and the weights (Hugging Face licence tag), read 2026-11-16. Stable Audio 3: Stability AI Community Licence (free for research, and for commercial use under USD 1,000,000 revenue a year; its outputs may not train other foundation models), read 2026-11-25.",
+ "source": "https://github.com/ACE-Step/ACE-Step-1.5 and https://github.com/Stability-AI/stable-audio-3"
 }

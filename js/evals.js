@@ -24,6 +24,7 @@ export async function render(view, [name]) {
     tabs([...sets].sort((a, b) => (a.name !== "moddable") - (b.name !== "moddable"))
       .map((s) => [`#evals/${s.name}`, `${s.title} (${s.items})`]), `#evals/${set.name}`),
     el("p.small.muted.eval-about", {}, d.about),
+    set.name === "moddable" ? ladder(await get("/api/ladder").catch(() => [])) : null,
     board(set, here),
     set.compare.length ? await qualityPanel(set.compare, set.items) : null,
     await runForm(set.name, problems, { ...set.embeddings, corpus: set.corpus }),
@@ -197,3 +198,15 @@ function split(r) {
 }
 
 const words = (t) => t.split(/\s+/).filter(Boolean).length;
+
+// The steps towards a model of a project's own, as one track.
+function ladder(steps) {
+  if (!steps.length) return null;
+  const done = steps.filter((s) => s.done).length;
+  return el("div.ladder", {},
+    el("h3.label", {}, "Progress", el("span.machine", {}, ` · ${done} of ${steps.length} steps`)),
+    el("ol.ladder-track", {}, steps.map((s) => el("li.rung" + (s.done ? ".done" : ""), {},
+      el("span.rung-mark", { "aria-hidden": "true" }),
+      el("strong", {}, s.step),
+      el("span.small.muted", {}, s.evidence)))));
+}

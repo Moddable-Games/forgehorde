@@ -1,6 +1,9 @@
 {
  "id": "ambience-beds",
- "name": "Ambience and sound effects",
+ "name": "Ambience",
+ "group": "Generate",
+ "pick": "Sound and ambience (Stable Audio Open, MOSS)",
+ "order": 2,
  "summary": "Describe a place or a sound and a local model makes it: Stable Audio Open 1.0 (more varied, follows the words closely, good at one-off events) or MOSS-SoundEffect v2.0 (cleaner and more realistic, steadier), or both from the same prompt to compare. As a seamless loop or a one-shot; CLAP then listens back and scores how well each matches your words against a set of other everyday sounds.",
  "category": "audio",
  "runtime": "audio",

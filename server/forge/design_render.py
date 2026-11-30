@@ -218,6 +218,11 @@ def _draw_text(c, layer):
     m = font.getMetrics()
     w = float(layer.get("w", 0))
     paint = fill_paint(layer.get("fill", "#000000"), w, len(lines) * lh)
+    sw = float(layer.get("stroke_width", 0) or 0)
+    outline = None
+    if layer.get("stroke") and sw > 0:   # drawn under the fill, as lettering outlines are (sound effects)
+        outline = skia.Paint(AntiAlias=True, Color=colour(layer["stroke"]), Style=skia.Paint.kStroke_Style,
+                             StrokeWidth=2 * sw, StrokeJoin=skia.Paint.kRound_Join)
     align = layer.get("align", "left")
     for k, (s, xs, lw) in enumerate(lines):
         if not s:
@@ -226,6 +231,8 @@ def _draw_text(c, layer):
         base = k * lh + (lh - (m.fDescent - m.fAscent)) / 2 - m.fAscent
         blob = skia.TextBlob.MakeFromPosTextH(s, [x0 + x for x in xs], base, font)
         if blob:
+            if outline:
+                c.drawTextBlob(blob, 0, 0, outline)
             c.drawTextBlob(blob, 0, 0, paint)
 
 
@@ -257,6 +264,60 @@ def image_rects(img_w, img_h, w, h, fit):
         dw, dh = img_w * k, img_h * k
         return skia.Rect.MakeWH(img_w, img_h), skia.Rect.MakeXYWH((w - dw) / 2, (h - dh) / 2, dw, dh)
     return skia.Rect.MakeWH(img_w, img_h), skia.Rect.MakeWH(w, h)
+
+
+def panel_rects(img_w, img_h, w, h, zoom=1.0, focus=(0.5, 0.5)):
+    """(source rect, destination rect) for a comic panel: the picture covers the w x h box,
+    zoomed about the point of the picture at focus, kept inside the picture."""
+    k = max(w / img_w, h / img_h) * max(1.0, float(zoom))
+    sw, sh = w / k, h / k
+    sx = min(max(float(focus[0]) * img_w - sw / 2, 0), img_w - sw)
+    sy = min(max(float(focus[1]) * img_h - sh / 2, 0), img_h - sh)
+    return skia.Rect.MakeXYWH(sx, sy, sw, sh), skia.Rect.MakeWH(w, h)
+
+
+def _draw_panel(c, layer):
+    """A comic panel: its fill, the picture clipped to the box, the border inside the box."""
+    w, h = float(layer["w"]), float(layer["h"])
+    box = skia.Rect.MakeWH(w, h)
+    if layer.get("fill"):
+        c.drawRect(box, skia.Paint(Color=colour(layer["fill"])))
+    if layer.get("src"):
+        img = picture(layer["src"])
+        src, dst = panel_rects(img.width(), img.height(), w, h, layer.get("zoom", 1), layer.get("focus") or (0.5, 0.5))
+        c.save()
+        c.clipRect(box, skia.ClipOp.kIntersect, True)
+        c.drawImageRect(img, src, dst, CUBIC, skia.Paint(AntiAlias=True), skia.Canvas.kStrict_SrcRectConstraint)
+        c.restore()
+    bw = float(layer.get("border_width", 4))
+    if layer.get("border", "#000000") and bw > 0:
+        c.drawRect(skia.Rect.MakeXYWH(bw / 2, bw / 2, w - bw, h - bw),
+                   skia.Paint(AntiAlias=True, Color=colour(layer.get("border", "#000000")), Style=skia.Paint.kStroke_Style, StrokeWidth=bw))
+
+
+def _draw_balloon(c, layer):
+    """A comic balloon or caption (design_balloon): every piece stroked at twice the edge
+    width, every piece filled on top (so only the outer edge shows, and linked parts read as
+    one shape), then the words of each lobe."""
+    from . import design_balloon as B
+    pieces = [svg_path(d) for d in B.outline(layer)]
+    ew = float(layer.get("edge_width", 1.5))
+    if layer.get("edge", "#111111") and ew > 0:
+        stroke = skia.Paint(AntiAlias=True, Color=colour(layer.get("edge", "#111111")), Style=skia.Paint.kStroke_Style,
+                            StrokeWidth=2 * ew, StrokeJoin=skia.Paint.kRound_Join)
+        if layer.get("shape") == "whisper":
+            stroke.setPathEffect(skia.DashPathEffect.Make([ew * 4, ew * 3], 0))
+        for pc in pieces:
+            c.drawPath(pc, stroke)
+    fill = fill_paint(layer.get("bg", "#ffffff"), float(layer.get("w", 0)), float(layer.get("h", 0)))
+    for pc in pieces:
+        c.drawPath(pc, fill)
+    for t in B.all_words(layer):   # its own words, then each linked part's
+        lines, lh = text_lines(t)
+        c.save()
+        c.translate(t["x"], t["y"] + max(0.0, (t["h"] - len(lines) * lh) / 2))
+        _draw_text(c, t)
+        c.restore()
 
 
 def _draw_image(c, layer):
@@ -319,7 +380,8 @@ def _draw_effect(c, layer):
         _draw_image(c, {"src": layer["baked"], "w": layer.get("w", 0), "h": layer.get("h", 0), "fit": "fill"})
 
 
-DRAW = {"text": _draw_text, "image": _draw_image, "shape": _draw_shape, "vector": _draw_vector, "effect": _draw_effect}
+DRAW = {"text": _draw_text, "image": _draw_image, "shape": _draw_shape, "vector": _draw_vector, "effect": _draw_effect,
+        "panel": _draw_panel, "balloon": _draw_balloon}
 
 
 # ---- layers and pages -------------------------------------------------------------------
@@ -424,6 +486,8 @@ def _plain(layer):
     if t == "text" and not _solid(layer.get("fill", "#000000")):
         return None
     if t == "shape" and not (_solid(layer.get("fill")) and _solid(layer.get("stroke"))):
+        return None
+    if t == "panel" and not (_solid(layer.get("fill")) and _solid(layer.get("border"))):
         return None
     if t == "vector" and not all(_solid(p.get("fill")) for p in layer.get("paths") or []):
         return None
@@ -669,13 +733,29 @@ def check(doc):
             say = lambda level, msg: out.append({"page": page.get("id"), "layer": layer.get("id"),
                                                  "name": layer.get("name"), "level": level, "message": msg})
             t = layer.get("type")
-            if t == "image":
+            if t == "balloon":
+                from . import design_balloon as B
+                ok, used, room = B.fits(layer, text_lines)
+                if not ok:
+                    say("warn", f"the words do not fit the balloon: {used} lines, room for {room} (or a word is too wide). "
+                                "Make the balloon bigger, the words smaller or fewer.")
+                for i, (ok, used, room) in enumerate(B.parts_fit(layer, text_lines)):
+                    if not ok:
+                        say("warn", f"the words of linked part {i + 2} do not fit: {used} lines, room for {room}. "
+                                    "Make that part bigger, or the words fewer.")
+            if t == "panel" and not layer.get("src"):
+                say("note", "an empty panel: it prints as its fill and border.")
+            elif t in ("image", "panel"):
                 try:
                     img = picture(layer["src"])
                 except ValueError as e:
                     say("bad", f"picture missing: {e}")
                     continue
-                src, dst = image_rects(img.width(), img.height(), float(layer["w"]) or 1, float(layer["h"]) or 1, layer.get("fit", "fill"))
+                if t == "panel":
+                    src, dst = panel_rects(img.width(), img.height(), float(layer["w"]) or 1, float(layer["h"]) or 1,
+                                           layer.get("zoom", 1), layer.get("focus") or (0.5, 0.5))
+                else:
+                    src, dst = image_rects(img.width(), img.height(), float(layer["w"]) or 1, float(layer["h"]) or 1, layer.get("fit", "fill"))
                 ppp = min(src.width() / max(dst.width(), 1e-6), src.height() / max(dst.height(), 1e-6))   # pixels per point
                 if pr:
                     dpi = ppp * 72
@@ -687,7 +767,7 @@ def check(doc):
                     say("warn", f"stretched to {1 / ppp:.1f} times its pixels: it will look soft.")
             elif t == "effect":
                 if not layer.get("baked"):
-                    say("bad", "this effect is drawn in the browser and has no saved picture yet, so exports leave it out. Open the design in the editor and save it.")
+                    say("bad", "this effect is drawn in the browser and has no saved picture yet, so exports leave it out. Save the design (editor, REST or MCP) or POST /api/designs/{id}/bake to make it.")
                 else:
                     say("note", "this effect is in exports as the picture the editor last saved; changes made outside the editor show after the next save there.")
             elif t == "text":

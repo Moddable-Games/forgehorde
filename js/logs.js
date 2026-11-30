@@ -30,7 +30,7 @@ async function eventsTab(box) {
         el("td.when.num", {}, e.at.replace("T", " ")),
         el("td", {}, el("span.pill" + ({ error: ".bad", warn: ".warn", info: "" }[e.level] ?? ""), {}, e.level)),
         el("td", {}, e.source),
-        el("td", {}, e.message, e.job ? el("span.muted", {}, " (job ", el("a", { href: "#jobs" }, e.job), ")") : null,
+        el("td", {}, e.message, e.job ? el("span.muted", {}, " (job ", el("a", { href: `#jobs/${e.job}` }, e.job), ")") : null,
           e.detail ? el("details", { "data-key": key, open: open.has(key) ? true : null },
             el("summary", {}, "Detail"), el("pre", {}, el("code", {}, e.detail))) : null));
     })));

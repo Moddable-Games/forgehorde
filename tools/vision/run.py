@@ -37,6 +37,19 @@ def call(path, body):
         return json.loads(r.read())
 
 
+def untangle(answer):
+    """qwen2.5vl can loop on a tag list, repeating the same block until it runs out of tokens
+    (250+ tags for 20 real ones): a comma list keeps each tag once, in order."""
+    if "\n" in answer.strip() or answer.count(",") < 20:
+        return answer
+    seen, tags = set(), []
+    for t in (x.strip() for x in answer.split(",")):
+        if t and t.lower() not in seen:
+            seen.add(t.lower())
+            tags.append(t)
+    return ", ".join(tags)
+
+
 def main():
     job = json.loads(sys.stdin.read())
     i, outdir = job["inputs"], Path(job["outdir"])
@@ -53,7 +66,7 @@ def main():
     say(f"{source.width} x {source.height} image, shown at {seen.width} x {seen.height}; asking {MODEL}")
     started = time.time()
     try:
-        r = call("/api/chat", {"model": MODEL, "stream": False, "options": {"temperature": 0.2, "num_predict": 600},
+        r = call("/api/chat", {"model": MODEL, "stream": False, "options": {"temperature": 0.2, "num_predict": 600, "repeat_penalty": 1.15},
                                "messages": [{"role": "user", "content": PROMPTS[task].format(text=text),
                                              "images": [base64.b64encode(buf.getvalue()).decode()]}]})
     finally:
@@ -61,7 +74,7 @@ def main():
             call("/api/generate", {"model": MODEL, "keep_alive": 0})   # give the memory back
         except OSError:
             pass
-    answer = r["message"]["content"].strip()
+    answer = untangle(r["message"]["content"].strip())
     (outdir / "answer.md").write_text(answer + "\n")
     tps = r.get("eval_count", 0) / max(r.get("eval_duration", 1) / 1e9, 1e-9)
     print(json.dumps({"files": ["answer.md"], "data": {"task": task, "model": MODEL,

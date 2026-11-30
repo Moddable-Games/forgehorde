@@ -1,13 +1,16 @@
 {
  "id": "glb-coder",
- "name": "3D model as code",
+ "name": "Model code",
+ "order": 1,
  "summary": "A small local model (Qwen3.5 4B tuned for 3D) writes a Three.js page that builds what you describe as a low-poly model, with an Export GLB button. The Gallery shows the page live, in a sandboxed frame: turn it, zoom, export. Slow (about 15 minutes for a detailed prop) but the result is code you can read and change.",
  "category": "3d",
  "runtime": "audio",
  "entry": "run.py",
  "heavy": true,
  "pages": "sandboxed",
- "results": ["scene.html"],
+ "results": [
+  "scene.html"
+ ],
  "inputs": {
   "prompt": {
    "type": "text",
@@ -28,12 +31,20 @@
    "label": "Thinking",
    "default": "on",
    "choices": [
-    {"value": "on", "label": "Think first (the model card's setting; slower, more complete)"},
-    {"value": "off", "label": "Write straight away (faster, rougher)"}
+    {
+     "value": "on",
+     "label": "Think first (the model card's setting; slower, more complete)"
+    },
+    {
+     "value": "off",
+     "label": "Write straight away (faster, rougher)"
+    }
    ]
   }
  },
- "outputs": ["scene"],
+ "outputs": [
+  "scene"
+ ],
  "model": "hf.co/ccore/Qwen3.5-4B-GLB-3D-Coder:Q8_0",
  "model_name": "GLB 3D Coder 4B",
  "licence": "Apache 2.0 (Qwen3.5-4B-GLB-3D-Coder); pages use three.js (MIT), served locally",

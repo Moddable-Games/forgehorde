@@ -178,7 +178,7 @@ def templates():
            for t in _starters()]
     for d in designs.listing():
         if d.get("template"):
-            out.append({"id": d["id"], "name": d["name"], "starter": False, "about": "", "pages": d["pages"]})
+            out.append({"id": d["id"], "name": d["name"], "starter": False, "about": (d.get("description") or "")[:60], "pages": d["pages"]})
     return out
 
 

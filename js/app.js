@@ -8,12 +8,9 @@ import * as compare from "./compare.js";
 import * as bench from "./bench.js";
 import * as tools from "./tools.js";
 import * as jobs from "./jobs.js";
-import * as research from "./research.js";
-import * as roadmap from "./roadmap.js";
 import * as keys from "./keys.js";
 import * as logs from "./logs.js";
 import * as docs from "./docs.js";
-import * as overview from "./overview.js";
 import * as corpus from "./corpus.js";
 import * as evals from "./evals.js";
 import * as search from "./search.js";
@@ -22,35 +19,34 @@ import * as sprite from "./sprite.js";
 import * as audio from "./audio.js";
 import * as video from "./video.js";
 import * as design from "./design.js";
+import * as scene from "./scene.js";
+import * as cast from "./cast.js";
+import * as places from "./places.js";
+import * as scripts from "./scripts.js";
 
-const PAGES = { overview, chat, compare, bench, tools, gallery, sprite, audio, video, design, jobs, research, corpus, evals, roadmap, keys, logs, docs, search };
+const PAGES = { chat, compare, bench, tools, gallery, cast, places, scripts, sprite, audio, video, design, scene, jobs, corpus, evals, keys, logs, docs, search };
 
-// section -> its pages, in tab order, with each page's tab label
+// section -> its pages, in tab order, with each page's tab label. Sections are named
+// for the work done there (Plan, Define, Ideate...; the Ideate section keeps its old key "design"); page addresses stay as they were.
 const SECTIONS = {
-  chat: [["chat", "Chat"], ["compare", "Compare"]],
-  tools: [["tools", "Tools"]],     // second row: tool types (toolTypes below)
-  gallery: [["gallery", "Gallery"]],
-  studio: [["sprite", "Sprite editor"], ["audio", "Audio editor"], ["video", "Video editor"], ["design", "Design editor"]],   // our own editors for tool outputs, agents edit the same documents (roadmap 7)
-  jobs: [["jobs", "Jobs"]],        // second row: filters (jobs.FILTERS)
-  tests: [["evals", "Evals"], ["bench", "Workbench"]],
-  notes: [["overview", "Overview"], ["roadmap", "Roadmap"], ["research", "Research"], ["corpus", "Corpus"]],
-  admin: [["keys", "Keys"], ["logs", "Logs"], ["docs", "Docs"]],
+  plan: [["chat", "Chat"], ["compare", "Compare"]],   // Chat is to become the guide to ForgeHorde, running its tools itself; for now Chat and Compare are also the model test bench
+  define: [["cast", "People"], ["places", "Places"], ["scripts", "Scripts"]],   // who, where and what happens: characters and locations as their own objects (roadmap 9), stories as Markdown
+  design: [["tools", "Tools"]],    // second row: tool types (toolTypes below)
+  edit: [["sprite", "Sprite"], ["audio", "Audio"], ["video", "Video"], ["design", "Design"], ["scene", "Scene"]],   // our own editors for tool outputs, agents edit the same documents (roadmap 7)
+  curate: [["gallery", "Gallery"]],
+  analyze: [["jobs", "Jobs"], ["evals", "Evals"], ["bench", "Bench"], ["corpus", "Corpus"]],   // Jobs keeps its filters on its own page and the reviews waiting on you; roadmap and research live in docs/ and GitHub issues
+  govern: [["keys", "Keys"], ["logs", "Logs"], ["docs", "Docs"]],
 };
 const HOME = "chat";   // the page ForgeHorde opens on
 const SECTION_OF = Object.fromEntries(Object.entries(SECTIONS).flatMap(([s, pages]) => pages.map(([p]) => [p, s])));
 
 // The second row for a page: [href, label, on]. Most sections list their pages;
-// Tools lists the tool types (one word each, so it scales as tools are added) and
-// Jobs its filters.
+// Design lists the tool types (one word each, so it scales as tools are added).
 async function secondRow(section, name, rest) {
-  if (section === "tools") {
+  if (section === "design") {
     const all = await toolList();
     const current = all.find((t) => t.id === rest[0])?.category || rest[0] || tools.types(all)[0];
     return tools.types(all).map((type) => [`#tools/${type}`, tools.typeLabel(type), type === current]);
-  }
-  if (section === "jobs") {
-    const current = jobs.FILTERS.some(([f]) => f === rest[0]) ? rest[0] : "";
-    return jobs.FILTERS.map(([f, label]) => [f ? `#jobs/${f}` : "#jobs", label, f === current]);
   }
   return SECTIONS[section].map(([p, label]) => [`#${p}`, label, p === name]);
 }
@@ -63,7 +59,7 @@ async function drawNav(name, rest) {
   document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("on", a.dataset.group === section));
   const sub = document.getElementById("subnav");
   const items = section ? await secondRow(section, name, rest) : [];
-  sub.hidden = items.length < 2 && section !== "studio";   // Studio shows its tab row from the first editor on
+  sub.hidden = items.length < 2 && section !== "edit";   // Edit shows its tab row from the first editor on
   sub.replaceChildren(...items.map(([href, label, on]) =>
     el("a" + (on ? ".on" : ""), { href, "aria-current": on ? "page" : null }, label)));
 }
@@ -73,6 +69,9 @@ let leave = null;
 async function route() {
   let [name, ...rest] = (location.hash.slice(1) || HOME).split("/");
   if (name === "studio") name = "sprite";   // the old Pixelorama tab's address
+  if (name === "people") name = "cast";     // Define's People page lives at #cast
+  if (name === "overview") name = "jobs";   // the old Overview: its reviews panel is on Jobs now
+  if (name === "roadmap" || name === "research") { rest = [name.toUpperCase() + ".md"]; name = "docs"; }   // now docs/ROADMAP.md, docs/RESEARCH.md
   const page = PAGES[name] || PAGES[HOME];
   drawNav(PAGES[name] ? name : HOME, PAGES[name] ? rest : []);
   const input = document.getElementById("search-input");
@@ -80,7 +79,7 @@ async function route() {
   if (leave) leave();
   leave = null;
   view.replaceChildren();
-  view.classList.toggle("full", page === chat || page === sprite || page === audio || page === video || page === design);
+  view.classList.toggle("full", page === chat || page === sprite || page === audio || page === video || page === design || page === scene);
   try {
     leave = (await page.render(view, rest)) || null;
   } catch (e) {

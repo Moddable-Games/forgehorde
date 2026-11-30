@@ -99,6 +99,21 @@ export function newLayer(type, page, extra = {}) {
     return { ...base, name: "Rain", plugin: "forgehorde/Rain", params: {}, time: 2, x: 0, y: 0, w: W, h: H, ...extra };
   }
   if (type === "image") return { ...base, name: "Picture", fit: "fill", flip: false, x: 0, y: 0, w: W, h: H, ...extra };
+  if (type === "balloon") {   // comic lettering (js/design/balloon.js)
+    const size = Math.max(8, Math.round(Math.min(W, H) / 40));
+    const w = size * 14, h = extra.shape === "caption" ? size * 3.2 : size * 8;
+    const x = (W - w) / 2, y = (H - h) / 2;
+    return { ...base, name: extra.shape === "caption" ? "Caption" : "Balloon", shape: "speech", text: "WORDS GO HERE.",
+      font: "ComicNeue-Bold", size, line: 1.15, ink: "#111111", bg: extra.shape === "caption" ? "#ffe98a" : "#ffffff",
+      edge: "#111111", edge_width: Math.max(1, size / 9), tail: extra.shape === "caption" ? null : [w * 0.3, h * 1.6],
+      tail_bend: 0.15, seed: Math.floor(Math.random() * 1e9), x, y, w, h, ...extra };
+  }
+  if (type === "panel") {   // a comic panel: a framed picture (js/design/comic.js)
+    const w = W * 0.4, h = H * 0.3;
+    return { ...base, name: "Panel", src: "", zoom: 1, focus: [0.5, 0.5], border: "#000000",
+      border_width: Math.max(2, Math.round(Math.min(W, H) / 160)), fill: "#e8e6ee", comic: {},
+      x: (W - w) / 2, y: (H - h) / 2, w, h, ...extra };
+  }
   return { ...base, ...extra };
 }
 

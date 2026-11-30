@@ -1,0 +1,3 @@
+/* Small additions to the editor's own look inside ForgeHorde. */
+#forge-busy { position: fixed; left: 50%; top: 40px; transform: translateX(-50%); z-index: 20;
+  padding: 6px 12px; border-radius: 4px; background: rgba(0, 0, 0, 0.75); color: #fff; font: 12px sans-serif; }

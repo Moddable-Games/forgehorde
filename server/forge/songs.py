@@ -23,6 +23,15 @@ A track:
                                                                    its recorded keys are the sampler's
      "lmms": {...}}                                                where it came from in LMMS
  "lmms": {"project", "file", "timesig", "master"}: the song came from LMMS (lmms_import.py)
+A track may duck under another: "duck": {"under": <track id>, "amount" dB, "threshold"
+(trigger level for the full drop, 0-1), "release" s}. "master": {"lufs"} normalises the render to
+that integrated loudness (BS.1770), its peak held at -1 dBFS.
+A loop clip adds "loop" (seconds of the sound from offset that repeat), "span" (beats it
+fills), "fit" (optional: beats one pass lasts at the song's tempo, stretched to it) and "pitch"
+("keep": stretched in time, "follow": played faster or slower). A drum machine track is a notes
+track with "drum": {"kit": [{"p", "name", "sound"}], "patterns": [{"id", "name", "bars",
+"hits": {"<p>": [velocity per 16th]}}], "clips": [{"id", "pattern", "at", "span"}], "current"};
+its notes are made from those by the editor (js/audio/doc.js drumNotes).
 Audio clip: src is "job:<job id>/<file>" (a tool's output) or "upload:<id>", or null with
 "orig" naming a sample not found yet; at is the beat it starts on; offset and length are
 seconds into the sound and of it.
@@ -99,6 +108,22 @@ def _check(doc):
             _num(c.get("at", 0), 0, 1e5, "a clip's start beat")
             _num(c.get("offset", 0), 0, 1e5, "a clip's offset")
             _num(c.get("length", 1), 0.01, 1e5, "a clip's length")
+            if c.get("loop") is not None:
+                _num(c["loop"], 0.01, 1e4, "a loop's length")
+                _num(c.get("span", 1), 0.01, 1e5, "a loop clip's span")
+                if c.get("fit") is not None:
+                    _num(c["fit"], 0.25, 256, "a loop's fit (beats)")
+                if c.get("pitch", "keep") not in ("keep", "follow"):
+                    raise ValueError("a loop's pitch is keep or follow")
+        _check_drum(t.get("drum"))
+        if t.get("duck"):
+            if not any(u.get("id") == t["duck"].get("under") and u is not t for u in tracks):
+                raise ValueError("a track ducks under another track of the song")
+            _num(t["duck"].get("amount", 9), 0, 40, "a duck's amount (dB)")
+            _num(t["duck"].get("threshold", 0.05), 0.001, 1, "a duck's threshold")
+            _num(t["duck"].get("release", 0.25), 0.03, 3, "a duck's release (s)")
+    if doc.get("master"):
+        _num(doc["master"].get("lufs", -14), -36, -6, "the loudness target (LUFS)")
         if t.get("synth") and t["synth"].get("wave", "sawtooth") not in WAVES:
             raise ValueError(f"a synth wave is one of {', '.join(WAVES)}")
         sampler = t.get("sampler") or {}
@@ -148,6 +173,32 @@ def _check(doc):
         raise ValueError(f"at most {MAX_NOTES} notes")
 
 
+def _check_drum(dr):
+    """A drum machine track's patterns and pattern clips (its notes are checked as notes)."""
+    if dr is None:
+        return
+    kit, patterns, clips = dr.get("kit") or [], dr.get("patterns") or [], dr.get("clips") or []
+    if len(kit) > 32 or len(patterns) > 64 or len(clips) > 2000:
+        raise ValueError("a drum track has at most 32 kit rows, 64 patterns and 2,000 pattern clips")
+    for k in kit:
+        _num(k.get("p", 36), 0, 127, "a kit row's key")
+    ids = set()
+    for pt in patterns:
+        bars = _num(pt.get("bars", 1), 1, 16, "a pattern's bars")
+        ids.add(pt.get("id"))
+        for p, row in (pt.get("hits") or {}).items():
+            _num(p, 0, 127, "a pattern row's key")
+            if len(row) > bars * 16:
+                raise ValueError("a pattern row has one step per 16th of its bars")
+            for v in row:
+                _num(v, 0, 2, "a step's velocity")
+    for c in clips:
+        if c.get("pattern") not in ids:
+            raise ValueError("a pattern clip names one of its track's patterns")
+        _num(c.get("at", 0), 0, 1e5, "a pattern clip's start beat")
+        _num(c.get("span", 4), 0.25, 1e5, "a pattern clip's span")
+
+
 def save(doc, who, base_rev=None):
     """Create (no id) or replace a song. base_rev: the rev the change was made on; an
     older one than stored raises Conflict with the stored song."""
@@ -156,7 +207,7 @@ def save(doc, who, base_rev=None):
     stored = get(sid) if doc.get("id") else None
     if stored and base_rev is not None and int(base_rev) != stored.get("rev", 0):
         raise Conflict(stored)
-    out = {k: doc[k] for k in ("bpm", "bars", "loop", "tracks", "lmms") if k in doc} | {
+    out = {k: doc[k] for k in ("bpm", "bars", "loop", "tracks", "lmms", "master") if k in doc} | {
         "id": sid, "name": (doc.get("name") or "Untitled song")[:80],
         "updated": round(time.time(), 3), "by": who, "rev": (stored or {}).get("rev", 0) + 1}
     tmp = _path(sid).with_suffix(".tmp")
@@ -223,4 +274,4 @@ def publish(sid, data, who):
     name = renders.stem(doc["name"], "song")
     return renders.keep("audio-editor", doc["name"], f"{name}.wav", data, ["-b:a", "192k"], "mp3",
                         {"song": sid, "rev": doc.get("rev")},
-                        {"song": sid, "rev": doc.get("rev"), "sources": sources(doc)}, who, "Songs")
+                        {"song": sid, "rev": doc.get("rev"), "bpm": doc.get("bpm"), "sources": sources(doc)}, who, "Songs")

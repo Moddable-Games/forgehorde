@@ -48,11 +48,29 @@ def _manifests():
 
 
 def listing():
-    return [{k: v for k, v in t.items() if k != "dir"} for t in _manifests().values()]
+    """Every tool, in each tab row's own order ("order" in tool.json), then by name."""
+    tools = sorted(_manifests().values(), key=lambda t: (t.get("order", 99), t["name"].lower()))
+    return [{k: v for k, v in t.items() if k != "dir"} for t in tools]
 
 
 def get(tool_id):
     return _manifests().get(tool_id)
+
+
+def _other(name, spec, value):
+    """A value typed in beside a multi field's choices ("other": {"type": "number"|"text", "min", "max"})."""
+    if spec.get("type") == "number":
+        try:
+            value = float(value)
+        except (TypeError, ValueError):
+            raise ValueError(f"{name}: {value!r} is not a number")
+        if "min" in spec and value < spec["min"] or "max" in spec and value > spec["max"]:
+            raise ValueError(f"{name}: {value:g} must be between {spec.get('min')} and {spec.get('max')}")
+        return value
+    value = str(value).strip()
+    if not value or len(value) > spec.get("max_length", 200):
+        raise ValueError(f"{name}: other values must be 1 to {spec.get('max_length', 200)} characters")
+    return value
 
 
 def validate(tool, inputs):
@@ -81,6 +99,19 @@ def validate(tool, inputs):
                 raise ValueError(f"{name}: each point is [x, y, 1 or 0]")
             if len(value) < spec.get("min", 0):
                 raise ValueError(f"{name} needs at least {spec['min']} point(s): click on the image")
+        elif spec["type"] == "multi":   # ticked choices: a list, or one value (older callers)
+            value = value if isinstance(value, list) else [value]
+            allowed = [c["value"] if isinstance(c, dict) else c for c in spec["choices"]]
+            # numbers match by value, so 0.55 sent as "0.55" or 0.550 is the same choice
+            norm = lambda v: float(v) if isinstance(v, (int, float)) or str(v).replace(".", "", 1).isdigit() else str(v)
+            pick = [next((a for a in allowed if norm(a) == norm(v)), None) for v in value]
+            if spec.get("other"):   # values of one's own are allowed: checked like a field of that type
+                pick = [a if a is not None else _other(name, spec["other"], v) for a, v in zip(pick, value)]
+            if not value or None in pick:
+                raise ValueError(f"{name}: tick at least one of the listed choices")
+            value = list(dict.fromkeys(pick))
+            clean[name] = value
+            continue
         elif spec["type"] in ("text", "choice"):
             value = str(value)
             if len(value) > spec.get("max_length", 5000):
@@ -96,7 +127,7 @@ def validate(tool, inputs):
     return clean
 
 
-def submit(tool_id, inputs, who, collection=None, label=None):
+def submit(tool_id, inputs, who, collection=None, label=None, priority="normal"):
     """Queue a run. `collection` groups runs in the gallery (a trial, a batch of title
     screens) and `label` names this run's place in it (the prompt it tried), so the
     gallery can lay a collection out as prompts against models."""
@@ -111,7 +142,26 @@ def submit(tool_id, inputs, who, collection=None, label=None):
             params[key] = str(value).strip()
     heavy = tool.get("heavy", True) or any(params["inputs"].get(name) in values
                                            for name, values in tool.get("heavy_when", {}).items())
-    return jobs.submit("tool", params, who, heavy=heavy)
+    return jobs.submit("tool", params, who, heavy=heavy, priority=priority or "normal")
+
+
+def edit(job_id, inputs, who, collection=None, label=None):
+    """Change a queued tool run's inputs, collection and label, checked as at submit."""
+    job = jobs.get(job_id)
+    if not job or job["kind"] != "tool":
+        raise ValueError("no such tool run")
+    tool = get(job["params"]["tool"])
+    if not tool:
+        raise ValueError(f"no tool {job['params']['tool']}")
+    params = {"tool": tool["id"], "inputs": validate(tool, inputs)}
+    for key, value in (("collection", collection), ("label", label)):
+        if value:
+            if len(str(value)) > 80:
+                raise ValueError(f"{key} is too long (80 characters at most)")
+            params[key] = str(value).strip()
+    if not jobs.edit(job_id, params, who):
+        raise ValueError("this run has already started or finished, so it can no longer be changed")
+    return jobs.get(job_id)
 
 
 async def _run(job, outdir):

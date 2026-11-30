@@ -1,6 +1,6 @@
 """Every output of a design in one place, for the REST routes and MCP: the file itself
 (download) or a finished Gallery job (keep), with notes on anything that will differ."""
-from . import design_psd, design_render, design_svg, designs, renders
+from . import curation, design_psd, design_render, design_svg, designs, renders
 
 FORMATS = {
     "png": ("PNG picture", "image/png", "png"),
@@ -42,7 +42,8 @@ def export(doc, fmt, page=None, scale=None, dpi=None, marks=True, all_pages=Fals
 
 
 def keep(doc, fmt, who, page=None, scale=None, dpi=None, marks=True, all_pages=False):
-    """The export kept in the Gallery as a finished job (collection Designs): pictures as
+    """The export kept in the Gallery as a finished job (in the design's set as its collection,
+    else Designs; titled, described and tagged from the design): pictures as
     themselves; PDF, SVG and PSD with a PNG of the page beside them to see in the Gallery."""
     data, name, _, notes = export(doc, fmt, page, scale, dpi, marks, all_pages)
     pg = designs.page_of(doc, page)
@@ -53,5 +54,11 @@ def keep(doc, fmt, who, page=None, scale=None, dpi=None, marks=True, all_pages=F
         preview = design_render.raster(pg, min(1.0, 1600 / max(float(pg["width"]), float(pg["height"]))) * (2 if pg.get("print") else 1))
         extra = {name: data}
         name, data = name.rsplit(".", 1)[0] + "-preview.png", preview
-    out = renders.keep("design-editor", doc["name"], name, data, None, None, inputs, result, who, "Designs", extra)
+    out = renders.keep("design-editor", doc["name"], name, data, None, None, inputs, result, who,
+                       doc.get("set") or "Designs", extra)
+    # the design's words go with it, so Curate starts filled in (still in the inbox)
+    title = doc["name"] if len(doc.get("pages") or []) < 2 or all_pages else f"{doc['name']}, {pg.get('name') or 'page'}"
+    for f in out["files"]:
+        curation.update([{"job": out["job"], "file": f}], who, title=title,
+                        description=doc.get("description") or "", tags=doc.get("tags") or [])
     return out | {"notes": notes}

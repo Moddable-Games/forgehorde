@@ -5,12 +5,14 @@ import os
 import re
 import shutil
 import time
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import audit, backends, brands, isf, bench, design_layers, design_out, design_trace, design_psd, design_render, designs, fonts, gallery, conversations, corpus, evals, films, events, history, jobs, keys, lmms, lmms_export, lmms_import, memory, overview, pages, pixelfx, places, retrieve, reviews, search, songs, sprites, tools, uploads, wam
+from . import bake as bake_fx
+from . import audit, backends, brands, cast, curation, drumkits, scripts, usage, locations, isf, bench, design_layers, design_out, design_trace, design_psd, design_render, designs, fonts, gallery, conversations, corpus, evals, films, events, history, jobs, keys, lmms, lmms_export, lmms_import, memory, ladder, pages, pixelfx, places, retrieve, reviews, scene_editor, scenes, search, song_from_audio, songs, sprites, tools, uploads, wam
 from .auth import Caller, caller, scoped
 from .config import CATALOG, DATA, VERSION
 
@@ -231,12 +233,13 @@ class ToolRun(BaseModel):
     inputs: dict = {}
     collection: str | None = None   # gallery grouping, e.g. "Image trial 2026-11-14"
     label: str | None = None        # this run's row in the collection, e.g. "title"
+    priority: str = "normal"        # urgent, normal or overnight (runs only when nothing else waits)
 
 
 @api.post("/tools/{tool_id}/run")
 def tool_run(tool_id: str, body: ToolRun, c: Caller = Depends(scoped("run-tools"))):
     try:
-        return tools.submit(tool_id, body.inputs, c.name, body.collection, body.label)
+        return tools.submit(tool_id, body.inputs, c.name, body.collection, body.label, body.priority)
     except ValueError as e:
         raise HTTPException(400, str(e))
 
@@ -290,12 +293,91 @@ def sprite_save(body: SpriteIn, c: Caller = Depends(scoped("run-tools"))):
         raise HTTPException(400, f"bad sprite: {e}")
 
 
+async def _render_here(kind, store, doc_id, request, c):
+    """A render made on the server (bake.py) when the caller sent no file: what the editor's
+    button makes, from the stored document."""
+    if c.via == "baker":   # the bake page sent an empty file: never render inside a render
+        raise HTTPException(400, f"the {kind} render came out empty")
+    doc = store.get(doc_id)
+    if not doc:
+        raise HTTPException(404, f"no such {kind}")
+    try:
+        return await asyncio.to_thread(bake_fx.render, kind, doc_id, str(request.base_url), float(doc.get("length") or 0))
+    except (RuntimeError, ValueError) as e:
+        raise HTTPException(500, f"the {kind} could not be rendered: {e}")
+
+
 @api.post("/sprites/{sid}/render")
 async def sprite_render(sid: str, request: Request, c: Caller = Depends(scoped("run-tools"))):
     """The sprite kept in the Gallery: its animation as a GIF (or its one frame as a PNG) in
-    the body, plus the stored sheet. Returns {job, files}."""
+    the body, plus the stored sheet. Returns {job, files}. No body: made on the server from
+    the stored sprite, as the Sprite editor makes it."""
+    body = await request.body()
+    if not body:
+        return await _render_here("sprite", sprites, sid, request, c)
     try:
-        return sprites.publish(sid, await request.body(), c.name)
+        return sprites.publish(sid, body, c.name)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+class SceneIn(BaseModel):
+    scene: dict
+    base_rev: int | None = None   # the rev your change started from; omit to overwrite
+
+
+@api.get("/scenes")
+def scene_list(c: Caller = Depends(scoped("read-outputs"))):
+    """Every Scene editor scene, newest first, without its project; plus the lighting choices
+    and whether the editor is installed (plugins/three/install.py)."""
+    return {"scenes": scenes.listing(), "lighting": scenes.lighting_choices(), "installed": scene_editor.installed()}
+
+
+@api.get("/scenes/{sid}")
+def scene_get(sid: str, c: Caller = Depends(scoped("read-outputs"))):
+    """One scene: the editor's project JSON and its lighting (server/forge/scenes.py)."""
+    try:
+        d = scenes.get(sid)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if not d:
+        raise HTTPException(404, "no such scene")
+    return d
+
+
+@api.put("/scenes")
+def scene_save(body: SceneIn, c: Caller = Depends(scoped("run-tools"))):
+    """Create (no id) or replace a scene; a base_rev older than stored is refused with 409."""
+    try:
+        return scenes.save(body.scene, c.name, body.base_rev)
+    except scenes.Conflict as e:
+        raise HTTPException(409, {"message": str(e), "rev": e.stored.get("rev"), "by": e.stored.get("by")})
+    except (ValueError, KeyError, TypeError) as e:
+        raise HTTPException(400, f"bad scene: {e}")
+
+
+@api.post("/scenes/{sid}/render")
+async def scene_render(sid: str, request: Request, c: Caller = Depends(scoped("run-tools"))):
+    """The scene kept in the Gallery. Body: a PNG picture, a GLB, or both as multipart fields
+    `picture` and `model` (both made in the editor's frame). Returns {job, files}."""
+    picture = model = None
+    if request.headers.get("content-type", "").startswith("multipart/"):
+        form = await request.form()
+        picture = await form["picture"].read() if "picture" in form else None
+        model = await form["model"].read() if "model" in form else None
+    else:
+        body = await request.body()
+        picture, model = (body, None) if body.startswith(b"\x89PNG") else (None, body)
+    try:
+        return scenes.publish(sid, picture, model, c.name)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@api.delete("/scenes/{sid}")
+def scene_delete(sid: str, c: Caller = Depends(scoped("run-tools"))):
+    try:
+        return {"deleted": scenes.delete(sid)}
     except ValueError as e:
         raise HTTPException(400, str(e))
 
@@ -304,6 +386,51 @@ async def sprite_render(sid: str, request: Request, c: Caller = Depends(scoped("
 def sprite_delete(sid: str, c: Caller = Depends(scoped("run-tools"))):
     try:
         return {"deleted": sprites.delete(sid)}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+# ---- scripts (Define: the stories in words, Markdown) --------------------------
+
+@api.get("/scripts")
+def script_list(c: Caller = Depends(scoped("read-outputs"))):
+    """Every script, newest change first, without its text."""
+    return scripts.listing()
+
+
+@api.get("/scripts/{sid}")
+def script_get(sid: str, c: Caller = Depends(scoped("read-outputs"))):
+    """One script with its Markdown text; see server/forge/scripts.py."""
+    try:
+        d = scripts.get(sid)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if not d:
+        raise HTTPException(404, "no such script")
+    return d
+
+
+class ScriptIn(BaseModel):
+    script: dict
+    base_rev: int | None = None   # the rev your change started from; omit to overwrite
+
+
+@api.put("/scripts")
+def script_save(body: ScriptIn, c: Caller = Depends(scoped("run-tools"))):
+    """Create (no id) or replace a script: {name, kind, text, source}. A base_rev older
+    than the stored one is refused with 409."""
+    try:
+        return scripts.save(body.script, c.name, body.base_rev)
+    except scripts.Conflict as e:
+        raise HTTPException(409, {"message": str(e), "rev": e.stored.get("rev"), "by": e.stored.get("by")})
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@api.delete("/scripts/{sid}")
+def script_delete(sid: str, c: Caller = Depends(scoped("run-tools"))):
+    try:
+        return {"deleted": scripts.delete(sid)}
     except ValueError as e:
         raise HTTPException(400, str(e))
 
@@ -370,11 +497,52 @@ async def song_import_lmms(request: Request, name: str = "", c: Caller = Depends
     return saved | {"warnings": warnings, "missing": missing}
 
 
+
+class FromSound(BaseModel):
+    src: str                  # job:<job>/<file> or an upload id: a finished song or loop
+    name: str = ""
+    stems: str = "4"          # 4: drums, bass, vocals, other; 6 adds guitar and piano
+    bpm: float | None = None  # leave out: the Music tool's tempo for its own sounds, else the drums' tempo
+
+
+@api.post("/songs/from-sound")
+def song_from_sound(body: FromSound, c: Caller = Depends(scoped("run-tools"))):
+    """A sound turned into an editable song (server/forge/song_from_audio.py): split into stems,
+    each stem's notes found and played by a sample of its own sound, the stem kept beside its
+    notes and the whole sound as a muted track. Queues a stem split and one To notes run per
+    stem; returns a task (GET /api/lmms/tasks/{id}) whose result names the song."""
+    if body.stems not in ("4", "6"):
+        raise HTTPException(400, "stems is 4 or 6")
+    try:
+        tools.validate(tools.get("stem-split"), {"audio": body.src})
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return song_from_audio.build(body.src, body.name, c.name, body.stems, body.bpm)
+
 def _song(sid):
     song = songs.get(sid) if re.fullmatch(r"[a-z0-9-]{4,40}", sid or "") else None
     if not song:
         raise HTTPException(404, "no such song")
     return song
+
+
+@api.get("/drumkits")
+def drumkit_list(c: Caller = Depends(scoped("read-outputs"))):
+    """Drum banks for the Audio editor's drum machine, from LMMS's factory drums and your sample
+    folders: [{id, name, from, sounds: {role: [{key, name}]}, default: {role: key}}] (server/forge/drumkits.py)."""
+    return {"roles": drumkits.ROLE_NAMES, "banks": drumkits.banks()}
+
+
+class KitKeys(BaseModel):
+    keys: list[str]
+
+
+@api.post("/drumkits/load")
+def drumkit_load(body: KitKeys, c: Caller = Depends(scoped("run-tools"))):
+    """Bank sounds (by key) as uploads the editor can play: {key: "upload:<id>"}."""
+    if len(body.keys) > 64:
+        raise HTTPException(400, "at most 64 sounds at a time")
+    return drumkits.load(body.keys)
 
 
 @api.get("/lmms")
@@ -515,9 +683,13 @@ def lmms_task(tid: str, c: Caller = Depends(scoped("read-outputs"))):
 @api.post("/songs/{sid}/render")
 async def song_render(sid: str, request: Request, c: Caller = Depends(scoped("run-tools"))):
     """A mix of the song made in the Audio editor (WAV bytes as the body) into the Gallery:
-    returns {job, files} (an MP3 and the WAV)."""
+    returns {job, files} (an MP3 and the WAV). No body: mixed on the server from the stored
+    song, as the Audio editor mixes it."""
+    body = await request.body()
+    if not body:
+        return await _render_here("song", songs, sid, request, c)
     try:
-        return songs.publish(sid, await request.body(), c.name)
+        return songs.publish(sid, body, c.name)
     except ValueError as e:
         raise HTTPException(400, str(e))
 
@@ -528,6 +700,108 @@ def song_delete(sid: str, c: Caller = Depends(scoped("run-tools"))):
         return {"deleted": songs.delete(sid)}
     except ValueError as e:
         raise HTTPException(400, str(e))
+
+
+# ---- books: the cast (characters, cast.py) and places (locations.py), book.py ---------
+
+class CharacterIn(BaseModel):
+    character: dict | None = None   # an entry of the cast
+    place: dict | None = None       # an entry of the places
+    base_rev: int | None = None     # the rev your change started from; omit to overwrite
+
+
+class MediaIn(BaseModel):
+    media: list[dict]   # each {src, type (image, audio, video), kind, label, tags, status, note}
+
+
+class MarkIn(BaseModel):
+    status: str | None = None   # waiting, kept, rejected
+    note: str | None = None
+    label: str | None = None
+    kind: str | None = None
+
+
+def book_routes(prefix, mod, noun, field):
+    """The same routes for each book: /<prefix> lists, /<prefix>-meta says what an entry can
+    hold, /<prefix>/<id> gets, PUT /<prefix> saves, media added and marked, deleted."""
+
+    @api.get(f"/{prefix}", name=f"{prefix}_list")
+    def listing(c: Caller = Depends(scoped("read-outputs"))):
+        f"""Every {noun} by name, with media counts by status (waiting, kept, rejected)."""
+        return mod.listing()
+
+    @api.get(f"/{prefix}-meta", name=f"{prefix}_meta")
+    def meta(c: Caller = Depends(scoped("read-outputs"))):
+        return mod.meta()
+
+    @api.get(f"/{prefix}/{{eid}}", name=f"{prefix}_get")
+    def get_one(eid: str, c: Caller = Depends(scoped("read-outputs"))):
+        try:
+            d = mod.get(eid)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        if not d:
+            raise HTTPException(404, f"no such {noun}")
+        return d
+
+    @api.get(f"/{prefix}/{{eid}}/reference", name=f"{prefix}_reference")
+    def reference(eid: str, pose: str = "", label: str = "", c: Caller = Depends(scoped("read-outputs"))):
+        """The kept picture to use as a reference (the kept pose or view asked for if there is
+        one): {picture} with its src, the value a tool's image input takes; null if nothing is kept."""
+        try:
+            return {"picture": mod.best(eid, pose or label or None)}
+        except ValueError as e:
+            raise HTTPException(404, str(e))
+
+    @api.put(f"/{prefix}", name=f"{prefix}_save")
+    def save(body: CharacterIn, c: Caller = Depends(scoped("run-tools"))):
+        """Create (no id) or replace an entry. A base_rev older than the stored one is refused with 409."""
+        doc = getattr(body, field) or body.character or body.place
+        if doc is None:
+            raise HTTPException(400, f"send the {noun} as \"{field}\"")
+        try:
+            return mod.save(doc, c.name, body.base_rev)
+        except mod.Conflict as e:
+            raise HTTPException(409, {"message": str(e), "rev": e.stored.get("rev"), "by": e.stored.get("by")})
+        except (ValueError, KeyError, TypeError) as e:
+            raise HTTPException(400, f"bad {noun}: {e}")
+
+    @api.get(f"/{prefix}/{{eid}}/prompt", name=f"{prefix}_prompt")
+    def prompt(eid: str, c: Caller = Depends(scoped("read-outputs"))):
+        """The entry in words for a picture prompt: description, decided traits, rules."""
+        d = mod.get(eid) if mod.ID.match(eid) else None
+        if not d:
+            raise HTTPException(404, f"no such {noun}")
+        return {"prompt": mod.prompt_words(d), "avoid": d.get("avoid", ""), "tags": d.get("tags", "")}
+
+    @api.post(f"/{prefix}/{{eid}}/media", name=f"{prefix}_add")
+    def add(eid: str, body: MediaIn, c: Caller = Depends(scoped("run-tools"))):
+        """Add media (a src already there is skipped); new items wait for review unless a status is given."""
+        try:
+            return mod.add_media(eid, body.media, c.name)
+        except (ValueError, KeyError, TypeError) as e:
+            raise HTTPException(400, str(e))
+
+    @api.post(f"/{prefix}/{{eid}}/media/{{pid}}", name=f"{prefix}_mark")
+    def mark(eid: str, pid: str, body: MarkIn, c: Caller = Depends(scoped("run-tools"))):
+        """Keep or reject an item, or change its note, label or kind."""
+        if body.status is not None and body.status not in mod.STATUSES:
+            raise HTTPException(400, f"status is one of {', '.join(mod.STATUSES)}")
+        try:
+            return mod.mark(eid, pid, c.name, body.status, body.note, body.label, body.kind)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+
+    @api.delete(f"/{prefix}/{{eid}}", name=f"{prefix}_delete")
+    def delete(eid: str, c: Caller = Depends(scoped("run-tools"))):
+        try:
+            return {"deleted": mod.delete(eid)}
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+
+
+book_routes("cast", cast, "character", "character")
+book_routes("locations", locations, "place", "place")
 
 
 # ---- films (Studio: the Video editor) ----------------------------------------
@@ -547,6 +821,27 @@ def film_get(fid: str, c: Caller = Depends(scoped("read-outputs"))):
         raise HTTPException(400, str(e))
     if not d:
         raise HTTPException(404, "no such film")
+    return d
+
+
+@api.get("/films/{fid}/versions")
+def film_versions(fid: str, c: Caller = Depends(scoped("read-outputs"))):
+    """Every earlier save of the film, newest first (the current one is GET /films/{fid})."""
+    try:
+        return films.versions(fid)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@api.get("/films/{fid}/versions/{rev}")
+def film_version(fid: str, rev: int, c: Caller = Depends(scoped("read-outputs"))):
+    """One earlier save as it was. To restore it, PUT it to /films with base_rev = the current rev."""
+    try:
+        d = films.version(fid, rev)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if not d:
+        raise HTTPException(404, "no such version")
     return d
 
 
@@ -570,11 +865,45 @@ def film_save(body: FilmIn, c: Caller = Depends(scoped("run-tools"))):
 @api.post("/films/{fid}/render")
 async def film_render(fid: str, request: Request, c: Caller = Depends(scoped("run-tools"))):
     """A render of the film made in the Video editor (WebM bytes as the body) into the
-    Gallery: returns {job, files} (the WebM and an MP4 copy)."""
+    Gallery: returns {job, files} (the WebM and an MP4 copy). No body: recorded on the
+    server from the stored film, as the Video editor renders it (frame by frame: up to about the film's
+    length for one full of video, much less for pictures)."""
+    body = await request.body()
+    if not body:
+        return await _render_here("film", films, fid, request, c)
     try:
-        return films.publish(fid, await request.body(), c.name)
+        return films.publish(fid, body, c.name)
     except ValueError as e:
         raise HTTPException(400, str(e))
+
+
+class FramesIn(BaseModel):
+    times: list[float] | None = None    # seconds to grab
+    count: int | None = None            # or this many, spread over the film (default 12)
+    sheet: str | None = None            # from the editor: the contact sheet (PNG, base64)...
+    frames: list[dict] | None = None    # ...and [{t, png}] (base64)
+
+
+@api.post("/films/{fid}/frames")
+async def film_frames(fid: str, body: FramesIn, request: Request, c: Caller = Depends(scoped("run-tools"))):
+    """Frames of a film as PNGs plus a contact sheet (every frame with its time, in a grid),
+    kept in the Gallery (collection Films): {job, files}. Send {times} or {count} and the
+    server draws them with the Video editor's own code; the editor sends the pictures."""
+    if body.frames:
+        try:
+            return films.keep_frames(fid, body.model_dump(), c.name)
+        except (ValueError, KeyError) as e:
+            raise HTTPException(400, str(e))
+    if c.via == "baker":
+        raise HTTPException(400, "the frames came out empty")
+    doc = films.get(fid)
+    if not doc:
+        raise HTTPException(404, "no such film")
+    times = films.frame_times(doc, body.times, body.count)
+    try:
+        return await asyncio.to_thread(bake_fx.frames, fid, times, str(request.base_url))
+    except (RuntimeError, ValueError) as e:
+        raise HTTPException(500, f"the frames could not be drawn: {e}")
 
 
 @api.delete("/films/{fid}")
@@ -599,6 +928,12 @@ def design_presets(c: Caller = Depends(scoped("read-outputs"))):
     return designs.presets() | {"formats": {k: v[0] for k, v in design_out.FORMATS.items()}}
 
 
+@api.get("/designs/sets")
+def design_sets(c: Caller = Depends(scoped("read-outputs"))):
+    """The sets designs are grouped in: [{set, designs}]."""
+    return designs.sets()
+
+
 @api.get("/designs/templates")
 def design_templates(c: Caller = Depends(scoped("read-outputs"))):
     """Starter templates and designs saved as templates: [{id, name, starter, about, pages}]."""
@@ -619,6 +954,25 @@ def design_from_template(body: FromTemplateIn, c: Caller = Depends(scoped("run-t
     except (ValueError, KeyError, TypeError) as e:
         raise HTTPException(400, str(e))
     return {"id": doc["id"], "rev": doc["rev"], "notes": notes}
+
+
+class FromScriptIn(BaseModel):
+    issue: dict                    # pages, panels and lines: see server/forge/comic_build.py
+    caps: bool = True              # letter dialogue in capitals, as comics usually are
+
+
+@api.post("/designs/from-script")
+def design_from_script(body: FromScriptIn, c: Caller = Depends(scoped("run-tools"))):
+    """A comic issue as a new design: pages laid out from the script, empty panels carrying
+    their descriptions, every line lettered and sized to its words: {id, rev, notes}."""
+    from . import comic_build
+    try:
+        doc, notes = comic_build.build(body.issue, caps=body.caps)
+        doc.setdefault("set", doc.get("name"))   # an issue's pages and their exports stay together
+        saved = designs.save(doc, c.name)
+    except (ValueError, KeyError, TypeError) as e:
+        raise HTTPException(400, f"bad script: {e}")
+    return {"id": saved["id"], "rev": saved["rev"], "notes": notes}
 
 
 # ---- brand kits (colours, fonts and logos applied to designs; server/forge/brands.py) ----
@@ -693,15 +1047,38 @@ class DesignIn(BaseModel):
 
 
 @api.put("/designs")
-def design_save(body: DesignIn, c: Caller = Depends(scoped("run-tools"))):
+def design_save(body: DesignIn, request: Request, bake: bool = True, c: Caller = Depends(scoped("run-tools"))):
     """Create (no id) or replace a design. A base_rev older than the stored one is refused
-    with 409, as for the other editors' documents."""
+    with 409, as for the other editors' documents. Effect layers left without an up-to-date
+    picture (a new effect, changed settings, or a change under one, saved without baking as
+    the editor does) are baked before this returns (bake.py), so an API save exports like an
+    editor save; the answer then carries "baked" (how many) and the later rev. bake=false
+    skips that (POST /designs/{id}/bake does it later)."""
     try:
-        return designs.save(body.design, c.name, body.base_rev)
+        old = designs.get(body.design["id"]) if body.design.get("id") else None
+        saved = designs.save(body.design, c.name, body.base_rev)
     except designs.Conflict as e:
         raise HTTPException(409, {"message": str(e), "rev": e.stored.get("rev"), "by": e.stored.get("by")})
     except (ValueError, KeyError, TypeError) as e:
         raise HTTPException(400, f"bad design: {e}")
+    if not bake or c.via == "baker" or not bake_fx.stale(saved, old):
+        return saved
+    try:
+        done = bake_fx.bake(saved["id"], str(request.base_url))
+    except RuntimeError as e:
+        raise HTTPException(500, f"saved as rev {saved['rev']}, but its effects could not be baked: {e}")
+    return (designs.get(saved["id"]) or saved) | {"baked": done["baked"]}
+
+
+@api.post("/designs/{did}/bake")
+def design_bake(did: str, request: Request, c: Caller = Depends(scoped("run-tools"))):
+    """Bakes every effect layer whose picture is out of date, as the editor does on Save:
+    {baked, rev}."""
+    _design(did)
+    try:
+        return bake_fx.bake(did, str(request.base_url))
+    except RuntimeError as e:
+        raise HTTPException(500, str(e))
 
 
 @api.delete("/designs/{did}")
@@ -724,12 +1101,20 @@ def _design(did):
 
 @api.get("/designs/{did}/export")
 def design_export(did: str, format: str = "png", page: str = "", scale: float | None = None, dpi: float | None = None,
-                  marks: bool = True, all: bool = False, c: Caller = Depends(scoped("read-outputs"))):
+                  marks: bool = True, all: bool = False, below: str = "", c: Caller = Depends(scoped("read-outputs"))):
     """The design as a file: format png, jpeg, webp, pdf, print (PDF/X-4 in CMYK), svg or psd;
-    page by id or index (default the first); all=true puts every page in one PDF.
+    page by id or index (default the first); all=true puts every page in one PDF; below=<layer
+    id> draws only the layers under that one (what an effect layer filters, for baking).
     Notes on what will differ come back in the X-Forge-Notes header (JSON)."""
+    doc = _design(did)
+    if below:
+        pg = designs.page_of(doc, page)
+        cut = next((i for i, l in enumerate(pg.get("layers") or []) if l.get("id") == below), None)
+        if cut is None:
+            raise HTTPException(400, f"no layer {below!r} on that page")
+        doc = doc | {"pages": [p if p is not pg else pg | {"layers": pg["layers"][:cut]} for p in doc["pages"]]}
     try:
-        data, name, mime, notes = design_out.export(_design(did), format, page, scale, dpi, marks, all)
+        data, name, mime, notes = design_out.export(doc, format, page, scale, dpi, marks, all)
     except ValueError as e:
         raise HTTPException(400, str(e))
     return Response(data, media_type=mime, headers={
@@ -868,8 +1253,104 @@ def font_file(ps: str, c: Caller = Depends(scoped("read-outputs"))):
 
 
 @api.get("/gallery")
-def gallery_list(c: Caller = Depends(scoped("read-outputs"))):
-    return gallery.listing()
+def gallery_list(job: str | None = None, c: Caller = Depends(scoped("read-outputs"))):
+    """Every Gallery item, or with ?job= only that run's (a People or Places picture's details)."""
+    return gallery.listing(job)
+
+
+class CurateFile(BaseModel):
+    job: str
+    file: str
+
+
+class Curate(BaseModel):
+    items: list[CurateFile]
+    title: str | None = None
+    description: str | None = None
+    tags: list[str] | None = None
+    add_tags: list[str] = []
+    remove_tags: list[str] = []
+    status: str | None = None
+
+
+@api.patch("/gallery/items")
+def gallery_curate(body: Curate, c: Caller = Depends(scoped("admin"))):
+    """Curate: title and description (one file), tags and status (one or many)."""
+    try:
+        return gallery.curated(curation.update([i.model_dump() for i in body.items], c.name, body.title, body.description,
+                               body.tags, body.add_tags, body.remove_tags, body.status))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@api.get("/gallery/tags")
+def gallery_tags(c: Caller = Depends(scoped("read-outputs"))):
+    return curation.tags()
+
+
+class FileWith(BaseModel):
+    items: list[CurateFile]
+    book: str              # "cast" (People) or "locations" (Places)
+    id: str = ""           # an existing person or place ...
+    new_name: str = ""     # ... or a new one, made with this name
+    role: str = ""
+    kind: str
+
+
+@api.post("/gallery/file")
+def gallery_file(body: FileWith, c: Caller = Depends(scoped("admin"))):
+    """File one or more Gallery files with a person or a place (kept there), and mark them kept here.
+    With new_name instead of an id, the person or place is made first (its first picture the portrait)."""
+    mod = {"cast": cast, "locations": locations}.get(body.book)
+    if not mod:
+        raise HTTPException(404, "People or Places only")
+    if body.new_name.strip():
+        first = next((i for i in body.items if Path(i.file).suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")), None)
+        try:
+            made = mod.BOOK.save({"name": body.new_name.strip(), "role": body.role.strip(),
+                                  "portrait": f"job:{first.job}/{first.file}" if first else ""}, c.name)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        body.id = made["id"]
+    if not mod.BOOK.get(body.id):
+        raise HTTPException(404, "no such person or place")
+    kinds = {".png": "image", ".jpg": "image", ".jpeg": "image", ".webp": "image", ".gif": "image", ".wav": "audio",
+             ".mp3": "audio", ".flac": "audio", ".ogg": "audio", ".mp4": "video", ".webm": "video", ".mov": "video"}
+    media = []
+    for i in body.items:
+        kind = kinds.get(Path(i.file).suffix.lower())
+        if not kind or not jobs.output_path(i.job, i.file):
+            raise HTTPException(400, f"not a picture, sound or video: {i.job}/{i.file}")
+        note = curation.record(i.job, i.file)
+        media.append({"src": f"job:{i.job}/{i.file}", "type": kind, "kind": body.kind, "label": (note["title"] or Path(i.file).stem)[:60],
+                      "tags": note["tags"], "status": "kept", "note": (note["description"] or "filed from Curate")[:400]})
+    try:
+        mod.BOOK.add_media(body.id, media, c.name)
+        return gallery.curated(curation.update([i.model_dump() for i in body.items], c.name, placed={"book": body.book, "id": body.id, "kind": body.kind}))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@api.post("/gallery/delete")
+def gallery_delete(body: Curate, c: Caller = Depends(scoped("admin"))):
+    """Delete archived files for good. Refused unless every one is archived, and refused
+    while any of them (or the run parts that would go with them) is used anywhere."""
+    rows = [i.model_dump() for i in body.items]
+    results, parts = gallery.delete_plan([curation.key(r["job"], r["file"]) for r in rows])
+    used = usage.uses(results + parts)
+    if used:
+        raise HTTPException(409, {"message": "still in use, so nothing was deleted", "uses": used})
+    try:
+        return {"deleted": curation.delete(rows, c.name, parts)}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@api.get("/gallery/uses")
+def gallery_uses(job: str, file: str, c: Caller = Depends(scoped("read-outputs"))):
+    """Where one file is used, and the run parts that would go with it if it were deleted."""
+    results, parts = gallery.delete_plan([curation.key(job, file)])
+    return {"uses": usage.uses(results + parts), "parts": parts}
 
 
 @api.get("/thumbs/{job_id}/{name:path}")
@@ -959,12 +1440,84 @@ def places_save(body: SaveTo, c: Caller = Depends(scoped("admin"))):
         raise HTTPException(400, str(e))
 
 
+# ---- queue control (server/forge/jobs.py) ------------------------------------------
+
+@api.get("/queue")
+def queue_view(c: Caller = Depends(scoped("read-outputs"))):
+    """Each lane (heavy, light): paused or not, the running job, and the waiting line in run
+    order with estimated start (starts_in_s) and run time (takes_s) from past runs."""
+    return jobs.queue()
+
+
+class PauseIn(BaseModel):
+    paused: bool
+
+
+@api.post("/queue/{lane}/pause")
+def queue_pause(lane: str, body: PauseIn, c: Caller = Depends(scoped("run-tools"))):
+    """Pause a lane (the running job finishes, nothing new starts) or resume it."""
+    try:
+        return jobs.pause(lane, body.paused, c.name)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+class PriorityIn(BaseModel):
+    priority: str   # urgent, normal, overnight
+
+
+@api.post("/jobs/{job_id}/priority")
+def job_priority(job_id: str, body: PriorityIn, c: Caller = Depends(scoped("run-tools"))):
+    job = jobs.set_priority(job_id, body.priority, c.name) if re.fullmatch(r"[0-9a-z-]+", job_id) else None
+    if not job:
+        raise HTTPException(400, "only a queued job's priority can change: urgent, normal or overnight")
+    return {"id": job_id, "priority": job["priority"]}
+
+
+class MoveIn(BaseModel):
+    where: str   # top, bottom, up, down (within its priority)
+
+
+@api.post("/jobs/{job_id}/move")
+def job_move(job_id: str, body: MoveIn, c: Caller = Depends(scoped("run-tools"))):
+    job = jobs.move(job_id, body.where, c.name) if re.fullmatch(r"[0-9a-z-]+", job_id) else None
+    if not job:
+        raise HTTPException(400, "only a queued job moves: top, bottom, up or down")
+    return {"id": job_id}
+
+
+class CancelManyIn(BaseModel):
+    collection: str | None = None
+    label: str | None = None   # cancels queued jobs whose label starts with this
+
+
+@api.post("/jobs/cancel")
+def jobs_cancel_many(body: CancelManyIn, c: Caller = Depends(scoped("run-tools"))):
+    """Cancel every queued job in a collection, or whose label starts with the given text."""
+    try:
+        return {"cancelled": jobs.cancel_many(c.name, body.collection, body.label)}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
 @api.post("/jobs/{job_id}/cancel")
 def job_cancel(job_id: str, c: Caller = Depends(scoped("run-tools"))):
     job = jobs.cancel(job_id, c.name) if re.fullmatch(r"[0-9a-z-]+", job_id) else None
     if not job:
         raise HTTPException(400, "only queued or running jobs can be cancelled")
     return {"cancelled": job_id}
+
+
+@api.put("/jobs/{job_id}")
+def job_edit(job_id: str, body: ToolRun, c: Caller = Depends(scoped("run-tools"))):
+    """Change a queued tool run before it starts (a typo in the prompt): inputs, collection and
+    label, checked as at submit. It keeps its place and priority (body.priority is ignored)."""
+    if not re.fullmatch(r"[0-9a-z-]+", job_id):
+        raise HTTPException(400, "bad job id")
+    try:
+        return tools.edit(job_id, body.inputs, c.name, body.collection, body.label)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
 
 @api.delete("/jobs/{job_id}")
@@ -1018,12 +1571,12 @@ def bench_run_get(run_id: str, c: Caller = Depends(scoped("read-outputs"))):
     return run
 
 
-# ---- overview, corpus and evaluations ----------------------------------------
+# ---- Moddable model ladder, corpus and evaluations ----------------------------------------
 
-@api.get("/overview")
-def overview_get(c: Caller = Depends(scoped("read-outputs"))):
-    """Every project with its tools, trials, roadmap steps, corpus, evaluation scores and open issues."""
-    return overview.build()
+@api.get("/ladder")
+def ladder_get(c: Caller = Depends(scoped("read-outputs"))):
+    """Steps towards a model on Moddable's own data, each done or not, with evidence."""
+    return ladder.ladder()
 
 
 @api.get("/corpus")
@@ -1141,14 +1694,6 @@ def search_all(q: str = "", c: Caller = Depends(scoped("read-outputs"))):
 
 # ---- research cards and roadmap ---------------------------------------------
 
-@api.get("/research")
-def research(c: Caller = Depends(caller)):
-    return [json.loads(p.read_text()) for p in sorted((CATALOG / "research").glob("*.json"))]
-
-
-@api.get("/roadmap")
-def roadmap(c: Caller = Depends(caller)):
-    return json.loads((CATALOG / "roadmap.json").read_text())
 
 
 # ---- keys and audit (admin) -------------------------------------------------

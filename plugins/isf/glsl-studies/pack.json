@@ -1,0 +1,7 @@
+{
+ "name": "GLSL studies",
+ "author": "gokayfem",
+ "licence": "MIT (LICENSE; helper notices in THIRD_PARTY_NOTICES.md and credit.md)",
+ "source": "https://github.com/gokayfem/glsl-studies (commit 14ad58d3f6b17afb032a954a7170a9e018e6a625)",
+ "about": "Procedural studies drawn entirely in the shader: metals, minerals, textiles, fur, leaves, terrain, ice, liquids, clouds and more, each a WebGL2 picture generator. Use them as backgrounds, or bake one to a texture and make PBR maps from it."
+}

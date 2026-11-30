@@ -1,6 +1,7 @@
 {
  "id": "vision",
- "name": "Look at an image",
+ "name": "Describe",
+ "order": 10,
  "summary": "A local vision model (Qwen2.5-VL 7B through Ollama) looks at a picture: a caption for the art library, a check of a generated image against the prompt that made it, or any question about it. The answer is text; nothing leaves this machine.",
  "category": "image",
  "runtime": "audio",
@@ -47,5 +48,7 @@
  "model": "qwen2.5vl:7b",
  "model_name": "Qwen2.5-VL 7B",
  "licence": "Apache 2.0 (Qwen2.5-VL-7B-Instruct)",
- "source": "https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct"
+ "source": "https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct",
+ "group": "Describe",
+ "pick": "Describe"
 }

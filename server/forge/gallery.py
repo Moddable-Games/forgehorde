@@ -20,12 +20,13 @@ data/thumbs/<job>/<file>.jpg.
 """
 import fnmatch
 import json
+import re
 import subprocess
 import tempfile
 import threading
 from pathlib import Path
 
-from . import pages, tools
+from . import cast, curation, locations, pages, tools
 from .config import DATA, SETTINGS
 from .jobs import JOBS, output_path
 
@@ -49,7 +50,8 @@ def _split(files, patterns):
 # the original a part. Not tools, so named here.
 EDITOR_RESULTS = {"video-editor": ("Video editor", ["*.mp4"]), "audio-editor": ("Audio editor", ["*.mp3"]),
                   "sprite-editor": ("Sprite editor", ["*.gif", "*-frame.png"]),
-                  "design-editor": ("Design editor", ["*.png", "*.jpg", "*.webp"])}
+                  "design-editor": ("Design editor", ["*.png", "*.jpg", "*.webp"]),
+                  "scene-editor": ("Scene editor", ["*.png", "*.glb"])}
 SDXL_STYLES = {"pixel-lora": "pixel-art LoRA", "pixel-party": "Pixel Party model"}
 
 
@@ -82,10 +84,37 @@ def _variant(job, data, name=None):
     return None
 
 
-def listing():
+def _filed():
+    """{"<job>/<file>": [{"book", "id", "kind"}]}: files already in a person's or place's media."""
+    out = {}
+    for book, mod in (("cast", cast), ("locations", locations)):
+        for e in mod.BOOK.listing(fields=("id", "name")):
+            for m in (mod.BOOK.get(e["id"]) or {}).get("media") or []:
+                src = m.get("src", "")
+                if src.startswith("job:") and m.get("status") != "rejected":
+                    out.setdefault(src[4:], []).append({"book": book, "id": e["id"], "kind": m.get("kind"),
+                                                        "status": m.get("status") or "waiting"})
+    return out
+
+
+def _items_and_parts(files, results):
+    """_split, then a result with no item kind of its own (a GLB kept beside a picture) moves
+    to the parts, so it is listed with that item and goes with it when the item is deleted."""
+    shown, extra = _split(files, results)
+    own = lambda f: KINDS.get(Path(f).suffix.lower()) or Path(f).suffix.lower() in pages.PAGE_TYPES \
+        or Path(f).suffix.lower() not in PART_KINDS
+    return [f for f in shown if own(f)], extra + [f for f in shown if not own(f)]
+
+
+def listing(job_id=None):
     names = {t["id"]: t for t in tools.listing()}
+    notes, filed = curation.records(), _filed()
     items = []
-    for path in JOBS.glob("*.json"):
+    if job_id and not re.fullmatch(r"\d{8}-\d{6}-[0-9a-f]{6}", job_id):
+        return items
+    for path in ([JOBS / f"{job_id}.json"] if job_id else JOBS.glob("*.json")):
+        if not path.exists():
+            continue
         job = json.loads(path.read_text())
         if job.get("kind") != "tool" or job.get("status") != "done":
             continue
@@ -97,7 +126,7 @@ def listing():
         editor = EDITOR_RESULTS.get(job["params"]["tool"])
         if editor and not tool:
             tool = {"id": job["params"]["tool"], "name": editor[0], "results": editor[1]}
-        shown, extra = _split(result.get("files", []), (tool or {}).get("results"))
+        shown, extra = _items_and_parts(result.get("files", []), (tool or {}).get("results"))
         parts = [{"file": f, "kind": PART_KINDS.get(Path(f).suffix.lower(), "file"), "url": f"/api/outputs/{job['id']}/{f}",
                   "thumb": f"/api/thumbs/{job['id']}/{f}" if KINDS.get(Path(f).suffix.lower()) == "image" else None}
                  for f in extra if output_path(job["id"], f)]
@@ -115,8 +144,9 @@ def listing():
                 "thumb": f"/api/thumbs/{job['id']}/{name}" if kind in ("image", "scene") else None,
                 "tool": job["params"]["tool"], "tool_name": tool["name"] if tool else job["params"]["tool"],
                 "checker": bool((tool or {}).get("checker")),   # check reports and repaired copies
-                "model": _model(job, tool, data),
-                "variant": _variant(job, data, name),
+                # a run of several models (Redraw's ticked models and strengths) names each file's own
+                "model": own.get("model") or _model(job, tool, data),
+                "variant": own.get("variant") or _variant(job, data, name),
                 "licence": data.get("model_licence") or (tool or {}).get("licence"),
                 "prompt": job["params"]["inputs"].get("prompt") or job["params"]["inputs"].get("text"),
                 "seed": own.get("seed", job["params"]["inputs"].get("seed")),
@@ -126,10 +156,56 @@ def listing():
                 "inputs": job["params"]["inputs"], "who": job.get("who"), "made": job.get("finished"),
                 "imported": job.get("imported"),
                 "parts": parts if first else [],   # the run's other files, on its first result only
+                **_curated(job["id"], name, notes, filed),
             })
             first = False
     items.sort(key=lambda i: (i["made"] or 0, i["file"]), reverse=True)
     return items
+
+
+def delete_plan(keys):
+    """What deleting these results really removes: the files themselves, plus a run's
+    parts (depth layers, the web page, an editor render's original) when no other result
+    of that run is left to carry them. Results of one run are curated one by one; parts
+    always go with the run's last result. Returns (results, parts) as "<job>/<file>" keys."""
+    names = {t["id"]: t for t in tools.listing()}
+    by_job = {}
+    for k in keys:
+        job_id, name = k.split("/", 1)
+        by_job.setdefault(job_id, set()).add(name)
+    parts = []
+    for job_id, going in by_job.items():
+        path = JOBS / f"{job_id}.json"
+        if not path.exists():
+            continue
+        job = json.loads(path.read_text())
+        tool = names.get(job["params"]["tool"])
+        editor = EDITOR_RESULTS.get(job["params"]["tool"])
+        if editor and not tool:
+            tool = {"results": editor[1]}
+        shown, extra = _items_and_parts((job.get("result") or {}).get("files", []), (tool or {}).get("results"))
+        if not [f for f in shown if f not in going and output_path(job_id, f)]:
+            parts += [f"{job_id}/{f}" for f in extra if output_path(job_id, f)]
+    return list(keys), parts
+
+
+def curated(rows):
+    """Curate's stored results with where each file is filed now (for the change routes)."""
+    filed = _filed()
+    return [{"job": r["job"], "file": r["file"], **_curated(r["job"], r["file"], None, filed)} for r in rows]
+
+
+def _curated(job, name, notes, filed):
+    """Title, description, tags and status (Curate). A file approved on a person or place
+    (kept there) counts as kept here; one only waiting there stays in the inbox, because
+    scripts file pictures for review and that is not the owner's decision. Where it is filed
+    comes from People and Places as they are now, so a deleted person or place (or a removed
+    media item) drops off the list."""
+    r = curation.record(job, name, notes)
+    placed = filed.get(curation.key(job, name), [])
+    approved = any(p.get("status") == "kept" for p in placed)
+    status = "kept" if not r["chosen"] and approved else r["status"]
+    return {**r, "placed": placed, "status": status}
 
 
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"

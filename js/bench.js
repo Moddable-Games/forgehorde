@@ -4,6 +4,7 @@ import { el, get, pageHead, send } from "./api.js";
 import { modelName } from "./message.js";
 import { gone } from "./evals.js";
 import { render as md } from "./md.js";
+import { historyPanel } from "./history.js";
 
 export async function render(view, [runId, suiteId]) {
   const [tasks, models, runs, suites] = await Promise.all([get("/api/bench/tasks"), get("/api/models"), get("/api/bench/runs"),
@@ -66,7 +67,7 @@ export async function render(view, [runId, suiteId]) {
 
   if (runId === "suite" && suiteId) view.append(showSuite(suites.find((x) => x.id === suiteId), tasks, models));
   else if (runId) view.append(await showRun(runId));
-  view.append(board, list);
+  view.append(board, list, await historyPanel());
 }
 
 async function showRun(runId) {

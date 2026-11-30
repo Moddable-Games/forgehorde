@@ -1,12 +1,17 @@
 {
  "id": "voice-clone",
- "name": "Voice from a voice",
+ "name": "Clone voice",
+ "group": "Voices",
+ "pick": "Clone variations (MOSS-TTS-Nano)",
+ "order": 6,
  "summary": "Give it a few seconds of someone speaking and a new line: MOSS-TTS-Nano (0.1B, 20 languages) speaks the line in a voice close to the reference but not the same. Each take is a slightly different voice, so one recording can seed a family of new characters. Only use recordings you have the rights to (our own Kokoro voices, your own voice).",
  "category": "audio",
  "runtime": "moss",
  "entry": "run.py",
  "heavy": false,
- "results": ["take-*.mp3"],
+ "results": [
+  "take-*.mp3"
+ ],
  "inputs": {
   "voice": {
    "type": "audio",
@@ -41,7 +46,9 @@
    "help": "Take n uses this seed + n - 1; the same seed gives the same take again."
   }
  },
- "outputs": ["audio"],
+ "outputs": [
+  "audio"
+ ],
  "model": "OpenMOSS-Team/MOSS-TTS-Nano",
  "model_name": "MOSS-TTS-Nano",
  "licence": "Apache 2.0 (MOSS-TTS-Nano and MOSS-Audio-Tokenizer-Nano)",

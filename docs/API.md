@@ -10,11 +10,11 @@ Send a key on every call:
 Authorization: Bearer forge_...
 ```
 
-Keys are made on the Keys page or with `bin/forge-key new <name> <scopes>`. A key is shown once and saved in the macOS Keychain as `forge-agent-<name>`. Read it back where it is used, never into a file:
+Keys are made on the Keys page or with `bin/forge-key new <name> <scopes>`. A key is shown once and saved in the macOS Keychain as `forge-agent-<name>`. Read it back where it is used, never into a file, and hand it to curl as a header file (`-H @<(...)`) rather than on the command line, so it never shows in the process list:
 
 ```
 KEY="$(security find-generic-password -s forge-agent-<name> -w)"
-curl -H "Authorization: Bearer $KEY" http://127.0.0.1:8765/api/models
+curl -H @<(printf 'Authorization: Bearer %s\n' "$KEY") http://127.0.0.1:8765/api/models
 ```
 
 Scopes:
@@ -56,12 +56,15 @@ No key: 401. Missing scope: 403 with the scope named. Every call, allowed or not
 | `GET /api/places/{place}/folders?path=` | admin | `{place, path, folders, files}`: the folders inside one (hidden and build folders left out) |
 | `POST /api/places/save` | admin | `{job, files, place, path, new_folder?, replace?}`: copy a run's files into that folder (and a new folder there), each with `<file>.provenance.json` beside it; same names get `-2`, `-3` unless `replace`. Returns `{folder, files}` |
 | `DELETE /api/sprites/{id}` | run-tools | delete a sprite |
-| `POST /api/sprites/{id}/render` | run-tools | body: the sprite's animation as a GIF (or one frame as a PNG), made by the editor; kept as a finished Gallery job (tool `sprite-editor`, collection Sprites) with the stored sheet PNG beside it. Returns `{job, files}` |
+| `POST /api/sprites/{id}/render` | run-tools | body: the sprite's animation as a GIF (or one frame as a PNG), made by the editor; kept as a finished Gallery job (tool `sprite-editor`, collection Sprites) with the stored sheet PNG beside it. No body: the server makes it from the stored sprite with the editor's own code (headless browser, about 2 s). Returns `{job, files}` |
 | `GET /api/songs` | read-outputs | Audio editor songs, newest first: `{id, name, bpm, bars, tracks, rev, by, updated}` |
 | `GET /api/songs/{id}` | read-outputs | one song: `bpm`, `bars`, `loop` (`[start beat, end beat]` or null), `tracks` (top to bottom: `{id, name, kind: audio|notes, gain 0-2, pan -1..1, mute, solo}`; audio tracks have `clips` `{id, src: "job:<job>/<file>"|"upload:<id>", at (beat), offset, length (seconds of the sound)}`, notes tracks have `synth` `{wave, attack, release, cutoff}` and `notes` `{t, d (beats), p (MIDI pitch), v 0-1}`; a notes track played by a WAM instrument has `wam` `{plugin, state, label}`, its recorded keys in `sampler.keys` and its render, if made, as `stem` with `from: "wam"`) |
 | `PUT /api/songs` | run-tools | `{song, base_rev?}`: create (no `id`) or replace; a `base_rev` older than the stored rev is refused with 409, as for sprites |
 | `DELETE /api/songs/{id}` | run-tools | delete a song |
 | `POST /api/songs/import-lmms?name=` | run-tools | an LMMS project (`.mmp` or `.mmpz` bytes as the body) saved as a new song: instrument tracks become notes tracks (beat and bassline tracks unrolled onto the timeline), with a `sampler` from their sample (`{src, orig, path, base, amp, loop, start, end, lstart, reverse, detune, step, env?, filter?}`, LMMS's sample player) or, for instruments the browser cannot play (soundfonts, ZynAddSubFX, LMMS's synths), `{keys: {"<pitch>": src}, baked: true}` from LMMS playing each used key once (cached); `chord` and `arp` as settings; `effects` (`{id, type, on, wet, params}`: LMMS's built-in effects and the closest match for LADSPA ones, others kept for LMMS as type `lmms`) and `automation` (`gain`, `pan`: points `{t, v, c: step|linear|smooth}`); sample tracks become audio tracks; `lmms` keeps the original project so it can be written back. Returns the song plus `warnings` and `missing` (`[{orig, tracks, blocked?}]`: samples not found; `blocked` = there but macOS refuses to let ForgeHorde read it) |
+| `POST /api/songs/from-sound` | run-tools | `{src, name?, stems?: "4"\|"6", bpm?}`: a finished sound (`job:<job>/<file>` or an upload id) as a new song to edit note by note: the stem split tool splits it, the To notes tool turns each stem into notes (Basic Pitch; the drum pass for drums) and cuts a sample of the stem's own sound (one clean note, or one hit per drum) that plays them; each stem stays on its track as `stem` (off), the whole sound as a muted audio track. Tempo: `bpm`, else the Music tool's own for its sounds, else the drums'. Returns a task (`GET /api/lmms/tasks/{id}`) whose result is `{song, name, tracks, bpm, stems_job, notes_jobs}` |
+| `GET /api/drumkits` | read-outputs | drum banks for the Audio editor's drum machine: `{roles, banks: [{id, name, from, sounds: {role: [{key, name}]}, default: {role: key}}]}`. LMMS's factory drums as four kits (Standard, Acoustic, Hip-hop, Electro) and every pack in the sample folders (`GET /api/lmms`) holding at least a kick, a snare and a hat, sorted by file name into kick, snare, clap, closed and open hat, low and high tom, ride, rim, percussion; loops and files over 4 s left out |
+| `POST /api/drumkits/load` | run-tools | `{keys: [...]}` (at most 64): those bank sounds as uploads, `{key: "upload:<id>"}`; a drum track's slots point at them (`sampler.keys`), with `pick: {key, name}` and the track's `drum.bank` saying where they came from |
 | `GET /api/lmms` | read-outputs | LMMS on this machine: `{binary, folders: [{path, from, removable}]}`: where samples are looked for, in order (folders added here, settings `lmms.sample_dirs`, LMMS's own settings in ~/.lmmsrc.xml, its factory samples, ~/Documents/lmms/samples); settings `lmms.binary` points at another LMMS |
 | `POST /api/lmms/folders` | admin | `{place, path}`: add a folder (in a save place) to look for samples in |
 | `DELETE /api/lmms/folders` | admin | `{path}`: stop looking in an added folder |
@@ -72,19 +75,25 @@ No key: 401. Missing scope: 403 with the scope named. Every call, allowed or not
 | `POST /api/songs/{id}/lmms/render` | run-tools | LMMS renders the song into the Gallery (collection Songs), the .mmp kept beside it; returns a task |
 | `POST /api/songs/{id}/lmms/stems` | run-tools | `{tracks?}`: LMMS renders each track on its own; each gets `stem {src, gain, on}`, which the editor plays in place of its notes when `on`; returns a task |
 | `GET /api/lmms/tasks/{id}` | read-outputs | a render or stems task: `{what, status: running|done|failed, message, result}` |
-| `POST /api/songs/{id}/render` | run-tools | a WAV mix of the song (body) kept in the Gallery as a finished job (collection Songs) with an MP3 copy; returns `{job, files}` |
+| `POST /api/songs/{id}/render` | run-tools | a WAV mix of the song (body) kept in the Gallery as a finished job (collection Songs) with an MP3 copy. No body: the server mixes the stored song as the Audio editor does (its effects and WAM stems included); returns `{job, files}`. The job's result keeps the song's id and `bpm`, so a film can take its tempo |
 | `GET /api/films` | read-outputs | Video editor films, newest first: `{id, name, width, height, length, tracks, rev, by, updated}` |
 | `GET /api/films/{id}` | read-outputs | one film: `width`, `height`, `fps`, `length` (seconds), `background`, `tracks` (top to bottom, the top visual track in front: `{id, name, kind: visual|audio, hidden, mute, clips}`). Clips: `{id, type, at, length}` in seconds. Visual (`image`, `video`, `text`) also `from`/`to` `{x, y (px from the frame centre), scale, opacity, rotate}`, `ease` (linear, in, out, in-out), `fade_in`, `fade_out`; `image`/`video` `src` and `fit` (cover, contain, none); `video` `offset`, `loop`, `rate`; `text` `text`, `font`, `size`, `weight`, `colour`, `align`, `spacing`, `shadow`; `effect` `plugin` (an ISF filter or generator id from `GET /api/plugins/isf`) and `params`, applied to every track below it, opacity as its strength. `transition` clips (`plugin` an ISF transition, `params`) span a cut on the tracks below: the picture before the clip's middle into the one after it over the clip's length. Effect and transition clips may animate their settings with `keys`: `[{t (seconds into the clip), params, ease: linear\|in\|out\|in-out\|hold}]` sorted by `t`, at most 64; numbers, colours and points move from key to key along the earlier key's ease, on/off and choices switch at the next key, and `params` holds whatever no key sets. Audio clips: `src`, `offset`, `gain`, `fade_in`, `fade_out`. `src` is `job:<job>/<file>` (parallax layers included) or `upload:<id>` |
-| `PUT /api/films` | run-tools | `{film, base_rev?}`: create (no `id`) or replace; a stale `base_rev` is refused with 409 |
-| `POST /api/films/{id}/render` | run-tools | a WebM recording of the film (body) kept in the Gallery as a finished job (collection Films) with an H.264 MP4 copy; the provenance lists every source; returns `{job, files}`. The Video editor's "Render to Gallery" records it in real time |
+| `PUT /api/films` | run-tools | `{film, base_rev?}`: create (no `id`) or replace; a stale `base_rev` is refused with 409. When an effect layer, or anything under one, changed, the effects are baked before this returns (as the editor's Save; a few seconds each) and the answer's `rev` and `baked` say so; `?bake=false` skips it. A film may carry a tempo, `bpm` (20-300) and `beat0` (the first beat, s), for beat lines, snapping and beat modulators. An effect or transition clip may carry `mods` (at most 8; js/fx/mods.js), each moving one number setting on top of its keys by `depth` (-1 to 1, a share of the setting's range): `{param, source: "beat", shape: pulse/saw/sine/square, every: beats 0.25-8, release: beats, depth}` or `{param, source: "sound", track: <sound track id>, band: all/low/mid/high, depth}` (the track's loudness in that band) |
+| `POST /api/designs/{id}/bake` | run-tools | bakes every effect layer whose picture is missing or out of date; returns `{baked, rev}` |
+| `POST /api/films/{id}/render` | run-tools | a WebM recording of the film (body) kept in the Gallery as a finished job (collection Films) with an H.264 MP4 copy; the provenance lists every source; returns `{job, files}`. The Video editor's "Render to Gallery" draws it frame by frame (WebCodecs: VP9 and Opus, faster than real time for pictures, about real time for films full of video; real-time recording only where WebCodecs is missing) and brings the sound to the film's loudness target (`master.lufs`). No body: the server renders the stored film the same way. Every render is checked with ffmpeg (frame count, black stretches, two seconds or more of silence where a sound clip plays, loudness against the target) and the answer carries `checks: [{check, ok, said}]`; a film with a caption track (a visual track with `captions: true`, its text clips) also gets `.srt` and `.vtt` subtitles. A sound track may duck under another: `duck: {under, amount, threshold, release}` |
+| `POST /api/films/{id}/frames` | run-tools | frames of the film as PNGs plus a contact sheet (every frame with its time in a grid), drawn as the render draws them, kept in the Gallery (collection Films): `{times: [s...]}` or `{count: n}` (default 12, spread over the film; at most 48); returns `{job, files}` (the sheet first) |
+| `GET /api/films/{id}/versions` | read-outputs | every earlier save of the film, newest first: `[{rev, by, updated, name, length, clips}]` (200 kept per film) |
+| `GET /api/films/{id}/versions/{rev}` | read-outputs | one earlier save as it was; to restore it, PUT it to `/api/films` with `base_rev` = the current rev |
 | `DELETE /api/films/{id}` | run-tools | delete a film |
 | `GET /api/design-presets` | read-outputs | page sizes for new designs (`presets`: `{id, group, name, width, height, print}` in points; screen sizes are pixels), `bleed` (8.504 pt = 3 mm), `dpi` (300) and export `formats` |
-| `GET /api/designs` | read-outputs | Design editor designs, newest first: `{id, name, pages, rev, by, updated}` |
+| `GET /api/designs` | read-outputs | Design editor designs, newest first: `{id, name, description, set, tags, pages, rev, by, updated}` |
+| `GET /api/designs/sets` | read-outputs | the sets designs are grouped in: `[{set, designs}]` |
 | `GET /api/designs/{id}` | read-outputs | one design: `pages` (`{id, name, width, height (points), print, bleed, background, layers}`), `colours` (brand swatches). Layers bottom to top, each `{id, type, name, hidden, locked, x, y, w, h, rotate, opacity, blend, effects}`; `image` adds `src` (`job:<job>/<file>` or `upload:<id>`), `fit` (fill, cover, contain), `flip`; `text` adds `text`, `font` (PostScript name, see `/api/fonts`), `size`, `fill`, `align` (left, centre, right), `line`, `spacing`; `shape` adds `shape` (rect, ellipse, line, path), `fill`, `stroke`, `stroke_width`, `radius`, `d` + `view` for paths; `vector` adds `paths` (`[{d, fill}]`) and `view`; `group` adds `layers` (page coordinates); `effect` (top level only) adds `plugin` (an ISF filter or generator), `params`, `time` (the moment shown) and covers the page: it filters everything under it. Effects are drawn in the browser, so exports use `baked` (the picture the editor saves of the page with the effect, `baked_key` naming what it was made from); the print check warns when an effect has none. A fill is a colour (`#rrggbb` or `#rrggbbaa`) or `{type: linear|radial, angle, stops: [[0-1, colour]...]}`; effects `{type: shadow|glow|blur, colour, size, x, y, opacity}`; blends are CSS's 16 |
-| `PUT /api/designs` | run-tools | `{design, base_rev?}`: create (no `id`) or replace; a stale `base_rev` is refused with 409 |
+| `PUT /api/designs` | run-tools | `{design, base_rev?}`: create (no `id`) or replace (`description`, `set` and `tags` are kept with it); a stale `base_rev` is refused with 409. When an effect layer, or anything under one, changed, the effects are baked before this returns (as the editor's Save; a few seconds each) and the answer's `rev` and `baked` say so; `?bake=false` skips it |
+| `POST /api/designs/{id}/bake` | run-tools | bakes every effect layer whose picture is missing or out of date; returns `{baked, rev}` |
 | `DELETE /api/designs/{id}` | run-tools | delete a design |
-| `GET /api/designs/{id}/export?format=&page=&scale=&dpi=&marks=&all=` | read-outputs | the file: `png`, `jpeg`, `webp` (scale pixels per point; print pages default to 300 dpi), `pdf` (vectors and text kept, screen colours), `print` (PDF/X-4, CMYK with the print profile, bleed, TrimBox/BleedBox, crop marks unless `marks=false`; transparent parts flattened at 300 dpi, text and shapes stay vector), `svg` (one page, fonts subset inline, effects as SVG filters), `psd` (one page, a pixel layer per layer with its opacity, blend and name). `all=true` puts every page in one PDF. Header `X-Forge-Notes` lists what will differ |
-| `POST /api/designs/{id}/keep` | run-tools | `{format, page?, scale?, dpi?, marks?, all?}`: the export kept in the Gallery (tool `design-editor`, collection Designs); PDF, SVG and PSD carry a PNG preview. Returns `{job, files, notes}` |
+| `GET /api/designs/{id}/export?format=&page=&scale=&dpi=&marks=&all=` | read-outputs | the file: `png`, `jpeg`, `webp` (scale pixels per point; print pages default to 300 dpi), `pdf` (vectors and text kept, screen colours), `print` (PDF/X-4, CMYK with the print profile, bleed, TrimBox/BleedBox, crop marks unless `marks=false`; transparent parts flattened at 300 dpi, text and shapes stay vector), `svg` (one page, fonts subset inline, effects as SVG filters), `psd` (one page, a pixel layer per layer with its opacity, blend and name). `all=true` puts every page in one PDF; `below=<layer id>` draws only the layers under that one (what an effect sees). Header `X-Forge-Notes` lists what will differ |
+| `POST /api/designs/{id}/keep` | run-tools | `{format, page?, scale?, dpi?, marks?, all?}`: the export kept in the Gallery (tool `design-editor`; collection: the design's `set`, else Designs; title, description and tags from the design, still in the inbox); PDF, SVG and PSD carry a PNG preview. Returns `{job, files, notes}` |
 | `GET /api/designs/{id}/proof?page=&scale=` | read-outputs | PNG of the page through the print profile and back (how CMYK printing will show it) |
 | `GET /api/designs/{id}/check` | read-outputs | `[{page, layer, name, level: bad|warn|note, message}]`: pictures under 150/300 dpi on print pages, stretched pictures, missing or non-embeddable fonts, effects that become pictures in print |
 | `POST /api/designs/import?name=` | run-tools | a Photoshop file (PSD bytes as the body, up to 400 MB) as a new design: pixel, shape and smart-object layers as pictures, groups, opacity, blends and visibility kept; type layers as text when the font is installed (else a picture). 150 dpi or more becomes a print page. Returns `{id, rev, warnings}` |
@@ -108,6 +117,7 @@ No key: 401. Missing scope: 403 with the scope named. Every call, allowed or not
 | `GET /pages/{job}/{token}/{file}` | none (token) | a model-made page (Gallery kind `scene`, url from `/api/gallery`), sandboxed: opaque origin, scripts only inline or from `/pages/lib/three/` (three.js, `plugins/three/install.py`) |
 | `GET /api/gallery` | read-outputs | every picture, sound and video from finished tool jobs: file, tool, model, prompt, seed, seconds, memory peak, licence, collection, label and the inputs that make it again |
 | `GET /api/thumbs/{job}/{file}` | read-outputs | a 480 px JPEG of an output picture (made once, kept in `data/thumbs`) |
+| `PUT /api/jobs/{id}` | run-tools | change a queued tool run before it starts: `{inputs, collection, label}` as for a run, checked the same way; it keeps its place and priority; 400 once it has started |
 | `POST /api/jobs/{id}/cancel` | run-tools | cancel a queued job (skipped when its turn comes) or a running one (its engine is stopped); it ends as `cancelled` |
 | `DELETE /api/jobs/{id}` | run-tools | delete a finished job and its files |
 | `GET /api/bench/tasks` | any | coding tasks with prompts and tests |
@@ -115,7 +125,7 @@ No key: 401. Missing scope: 403 with the scope named. Every call, allowed or not
 | `GET /api/bench/suites` | read-outputs | every-task runs: per model, tests passed, tok/s, time, failed tasks |
 | `GET /api/bench/runs` | read-outputs | past runs, summarised |
 | `GET /api/bench/runs/{id}` | read-outputs | a run with every answer and test output |
-| `GET /api/overview` | read-outputs | every project (catalog/projects.json) with its tools, trials, roadmap steps, evaluation scores, open GitHub issues and, for the Moddable model, its progress steps; what is running; the last bench suite |
+| `GET /api/ladder` | read-outputs | the steps towards a model on Moddable's own data, each done or not, with its evidence (shown on the Evals page) |
 | `GET /api/corpus` | read-outputs | corpora: sources and the last build's manifest (documents, characters, repositories, licences, flags) |
 | `GET /api/corpus/{name}/search?q=&repo=&kind=&flagged=&limit=` | read-outputs | documents containing every word of `q`, with a snippet |
 | `GET /api/corpus/{name}/doc?id=` | read-outputs | one document: text, licence, attribution, commit |
@@ -126,8 +136,6 @@ No key: 401. Missing scope: 403 with the scope named. Every call, allowed or not
 | `GET /api/reviews` | read-outputs | things waiting on the owner and decisions made (`?open=true`: waiting only) |
 | `POST /api/reviews` | run-tools | `{title, question, links: [{label, href}]}` -> ask the owner to review or decide something (links inside ForgeHorde) |
 | `POST /api/reviews/{id}` | admin | `{status: approved\|changes, note}`: the owner's decision; no agent key can make it |
-| `GET /api/research` | any | research cards (`trials`: comparison images served at `/trials/<file>`) |
-| `GET /api/roadmap` | any | the roadmap |
 | `GET /api/keys` | admin | keys (names, scopes, dates; never hashes) |
 | `POST /api/keys` | admin | `{name, scopes}` -> `{key}` once |
 | `DELETE /api/keys/{name}` | admin | revoke (also removes it from the Keychain) |
@@ -165,7 +173,7 @@ Pass the returned conversation id to continue. `save: false` keeps nothing. `opt
 Tool and bench runs are jobs on one queue: one heavy job runs at a time. Poll `GET /api/jobs/{id}` until `done` or `failed`; `result.files` lists the files to fetch from `/api/outputs/{id}/{file}`.
 
 ```
-curl -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
+curl -H @<(printf 'Authorization: Bearer %s\n' "$KEY") -H 'content-type: application/json' \
   -d '{"inputs": {"text": "Mind the trains.", "voice": "bf_emma", "treatment": "pa"}}' \
   http://127.0.0.1:8765/api/tools/kokoro-voices/run
 ```
@@ -181,7 +189,7 @@ Tools that speak the OpenAI API (Aider, Continue, Codex, Open WebUI, the `openai
 
 ```
 KEY="$(security find-generic-password -s forge-agent-<name> -w)"
-curl -H "Authorization: Bearer $KEY" -H 'content-type: application/json' http://127.0.0.1:8765/v1/chat/completions \
+curl -H @<(printf 'Authorization: Bearer %s\n' "$KEY") -H 'content-type: application/json' http://127.0.0.1:8765/v1/chat/completions \
   -d '{"model": "ollama:qwen3.5:9b", "messages": [{"role": "user", "content": "Hello"}]}'
 ```
 

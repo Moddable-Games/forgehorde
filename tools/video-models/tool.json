@@ -1,6 +1,7 @@
 {
  "id": "video-models",
- "name": "Video models",
+ "name": "Generate",
+ "order": 1,
  "summary": "Short video clips from a prompt, or from a start picture, run on this machine through stable-diffusion.cpp (Metal): Wan 2.2 TI2V 5B (text or picture to video). Expect minutes per second of video: keep clips short and small. The engine runs sandboxed: no network, writes only in a temporary folder. Heavy.",
  "category": "video",
  "runtime": "mflux",

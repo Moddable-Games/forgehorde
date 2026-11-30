@@ -11,7 +11,8 @@ export function types(tools) {
   return Object.keys(count).sort((a, b) => count[b] - count[a] || a.localeCompare(b));
 }
 
-export const typeLabel = (type) => type ? type[0].toUpperCase() + type.slice(1) : "Other";
+const LABELS = { "3d": "3D" };
+export const typeLabel = (type) => type ? LABELS[type] || type[0].toUpperCase() + type.slice(1) : "Other";
 
 export async function render(view, [arg]) {
   const [tools, recent] = await Promise.all([get("/api/tools"), get("/api/jobs").catch(() => [])]);
@@ -20,13 +21,29 @@ export async function render(view, [arg]) {
   const tool = ofType.find((t) => t.id === arg) || ofType[0];
   view.append(pageHead(type ? `${typeLabel(type)} tools` : "Tools", "Models wrapped as tools: fill in the form and run. Runs wait their turn on the one-at-a-time queue and stay on the Jobs page."));
   if (!tool) return view.append(el("p.empty", {}, "No tools installed. A tool is a folder in tools/ with a tool.json and a run.py (see Docs, Writing a tool)."));
-  view.append(tabs(ofType.map((t) => [`#tools/${t.id}`, t.name]), `#tools/${tool.id}`));
+  // Tools sharing a `group` (tool.json) sit under one tab, with a picker row for the ways in it
+  // (Generate: Z-Image and Klein, Anima, SDXL, RD Flow 64); a tool without one is its own tab.
+  const groupOf = (t) => t.group || t.name;
+  const groups = [];
+  for (const t of ofType) {
+    const g = groups.find((x) => x.name === groupOf(t));
+    if (g) g.tools.push(t); else groups.push({ name: groupOf(t), tools: [t] });
+  }
+  const mine = groups.find((g) => g.tools.includes(tool));
+  view.append(tabs(groups.map((g) => [`#tools/${g.tools[0].id}`, g.name]), `#tools/${mine.tools[0].id}`));
+  if (mine.tools.length > 1) {
+    view.append(el("nav.tool-picker", { "aria-label": `${mine.name}: choose how` },
+      mine.tools.map((t) => el("a" + (t === tool ? ".on" : ""), { href: `#tools/${t.id}`, title: t.model_name || "" }, t.pick || t.name))));
+  }
 
-  // "Run again" or "Use as reference" on the Gallery page leaves the inputs to start from.
+  // "Run again" or "Send to a tool" on the Gallery page, or Edit on a waiting job (Jobs page),
+  // leaves the inputs to start from.
   let pre = null;
   try { pre = JSON.parse(sessionStorage.getItem("forge-rerun") || "null"); } catch { /* ignore */ }
   if (pre?.tool === tool.id) sessionStorage.removeItem("forge-rerun"); else pre = null;
   const given = pre?.inputs || {};
+  const editing = pre?.edit || null;   // a queued job's id: Save changes edits it instead of running anew
+  if (editing) view.append(el("p.lede.tool-editing", {}, "Editing a run that is waiting in the queue. Save changes keeps its place; it can no longer change once it starts."));
 
   const fields = {};
   const form = el("div.tool-form", {});
@@ -35,15 +52,37 @@ export async function render(view, [arg]) {
     let input;
     if (spec.type === "image" || spec.type === "audio" || spec.type === "video") {
       const field = imageInput(spec, (url) => pickers[name]?.show(url), given[name]);
-      fields[name] = { spec, value: field.value };
+      fields[name] = { spec, value: field.value, node: field.node };
       form.append(field.node);
       continue;
     }
     if (spec.type === "points") {
       const stage = pointsInput(spec);
       pickers[spec.image] = stage;
-      fields[name] = { spec, value: stage.value };
+      fields[name] = { spec, value: stage.value, node: stage.node };
       form.append(stage.node);
+      continue;
+    }
+    if (spec.hidden) continue;   // kept for older callers, not shown
+    if (spec.type === "multi") {   // ticked choices: every ticked one is used
+      const start = [].concat(given[name] ?? spec.default ?? []).map(String);
+      const boxes = spec.choices.map((c) => {
+        const value = typeof c === "object" ? c.value : c;
+        const box = el("input", { type: "checkbox", value: String(value), checked: start.includes(String(value)) });
+        box.dataset.raw = JSON.stringify(value);
+        return el("label.multi-choice", {}, box, " ", typeof c === "object" ? c.label : String(c));
+      });
+      // spec.other: a box for values of one's own beside the listed ones (comma-separated)
+      const other = spec.other ? el("input.multi-other", { type: "text", inputmode: spec.other.type === "number" ? "decimal" : "text",
+        placeholder: spec.other.placeholder || "Other: type values, comma-separated", "aria-label": `${spec.label || name}: other values` }) : null;
+      const typed = () => (other?.value || "").split(",").map((v) => v.trim()).filter(Boolean)
+        .map((v) => (spec.other.type === "number" ? Number(v) : v));
+      const node = el("fieldset.field.multi", {}, el("legend.label", {}, spec.label || name),
+        el("div.multi-choices", {}, boxes, other ? el("label.multi-choice.multi-other-wrap", {}, other) : null),
+        spec.help ? el("span.hint", {}, spec.help) : null);
+      fields[name] = { spec, node, value: () => boxes.map((b) => b.querySelector("input")).filter((b) => b.checked)
+        .map((b) => JSON.parse(b.dataset.raw)).concat(typed()) };
+      form.append(node);
       continue;
     }
     if (spec.choices) {
@@ -58,10 +97,18 @@ export async function render(view, [arg]) {
     }
     if (given[name] !== undefined) input.value = given[name];
     else if (spec.default !== undefined) input.value = spec.default;
-    fields[name] = { spec, value: () => (spec.type === "number" ? Number(input.value) : input.value) };
-    form.append(el("label.field", {}, el("span.label", {}, spec.label || name), input,
-      spec.help ? el("span.hint", {}, spec.help) : null));
+    const node = el("label.field", {}, el("span.label", {}, spec.label || name), input,
+      spec.help ? el("span.hint", {}, spec.help) : null);
+    fields[name] = { spec, node, input, value: () => (spec.type === "number" ? Number(input.value) : input.value) };
+    form.append(node);
   }
+  // show_when: {"<choice input>": [values]} shows a field only while every named choice has one of
+  // those values (an engine's own settings, a mode's source sound); hidden fields are not sent.
+  const showing = (spec) => Object.entries(spec.show_when || {}).every(([other, values]) =>
+    !fields[other]?.input || values.map(String).includes(String(fields[other].input.value)));
+  const refresh = () => Object.values(fields).forEach((f) => { if (f.node) f.node.hidden = !showing(f.spec); });
+  Object.values(fields).forEach((f) => f.input?.addEventListener("change", refresh));
+  refresh();
   // Optional grouping for the Gallery page: a collection (a trial, a batch) and
   // this run's label in it, so a collection can be compared prompt by model.
   const collection = el("input", { type: "text", maxlength: 80, placeholder: "for example Title screens", value: pre?.collection || "" });
@@ -73,22 +120,31 @@ export async function render(view, [arg]) {
   const result = el("div.tool-result", {});
   const run = el("button.primary", { onclick: async () => {
     const inputs = {};
-    for (const [name, { value }] of Object.entries(fields)) {
+    for (const [name, { value, node }] of Object.entries(fields)) {
+      if (node?.hidden) continue;
       const v = value();
       if (v !== null && v !== undefined) inputs[name] = v;
     }
+    // Inputs the form does not show (hidden ones a script set) stay as the waiting job had them.
+    if (editing) Object.entries(given).forEach(([name, v]) => { if (!(name in fields)) inputs[name] = v; });
     run.disabled = true;
     result.replaceChildren(el("span.pill.warn", {}, "queued"));
     try {
-      const job = await send("POST", `/api/tools/${tool.id}/run`,
-        { inputs, collection: collection.value.trim() || null, label: label.value.trim() || null });
+      const body = { inputs, collection: collection.value.trim() || null, label: label.value.trim() || null };
+      const job = editing ? await send("PUT", `/api/jobs/${editing}`, body) : await send("POST", `/api/tools/${tool.id}/run`, body);
+      if (editing) {   // the same job, still waiting: say so and go back to the queue
+        sessionStorage.removeItem("forge-rerun");
+        result.replaceChildren(el("p", {}, "Changes saved. The run keeps its place in the queue. ", el("a", { href: "#jobs" }, "Back to the queue")));
+        run.disabled = false;
+        return;
+      }
       follow(job.id, result, () => (run.disabled = false));
     } catch (e) {
       result.replaceChildren(el("p.error", {}, e.message));
       run.disabled = false;
     }
-  } }, "Run");
-  form.append(el("div.row", {}, run));
+  } }, editing ? "Save changes" : "Run");
+  form.append(el("div.row", {}, run, editing ? el("a.small", { href: "#jobs" }, "Back to the queue, unchanged") : null));
 
   view.append(el("div.tool-layout", {},
     el("section.panel.stack", {}, form, result),
@@ -127,6 +183,17 @@ function imageInput(spec, onImage, preset) {
   if (preset && !sound && !video) setTimeout(() => onImage(preview.src));
   const file = el("input", { type: "file", accept: video ? "video/mp4,video/webm,.mp4,.webm" : sound ? "audio/wav,audio/x-wav,audio/mpeg,audio/flac,audio/ogg,.wav,.mp3,.flac,.ogg"
     : "image/png,image/jpeg,image/webp,image/gif" });
+  // Remove: the input goes back to empty (nothing is sent for it), as if never filled in.
+  const remove = el("button.small.ghost", { type: "button", hidden: !preset, onclick: () => {
+    id = null;
+    file.value = "";
+    preview.removeAttribute("src");
+    if (sound || video) preview.load();
+    preview.hidden = true;
+    remove.hidden = true;
+    status.textContent = spec.help || "";
+    if (!sound && !video) onImage(null);
+  } }, `Remove ${what}`);
   file.addEventListener("change", async () => {
     const f = file.files[0];
     if (!f) return;
@@ -142,12 +209,14 @@ function imageInput(spec, onImage, preset) {
       const url = URL.createObjectURL(f);
       preview.src = url;
       preview.hidden = false;
+      remove.hidden = false;
       if (!sound && !video) onImage(url);
     } catch (e) {
       status.textContent = `Upload failed: ${e.message}`;
     }
   });
-  return { node: el("label.field", {}, el("span.label", {}, spec.label || (sound ? "Sound" : video ? "Video" : "Image")), file, preview, status), value: () => id };
+  return { node: el("label.field", {}, el("span.label", {}, spec.label || (sound ? "Sound" : video ? "Video" : "Image")), file, preview,
+    el("div.row", {}, status, remove)), value: () => id };
 }
 
 // A points input: click the image to keep that part, shift-click to leave
@@ -180,9 +249,10 @@ function pointsInput(spec) {
     node: el("div.field", {}, el("span.label", {}, spec.label || "Points"), stage, el("div.row", {}, count, clear)),
     value: () => points.map((p) => [...p]),
     show(url) {
+      points.length = 0;
+      if (!url) { stage.hidden = true; img.removeAttribute("src"); count.textContent = "Pick an image first."; return; }
       img.src = url;
       stage.hidden = false;
-      points.length = 0;
       img.onload = draw;
     },
   };

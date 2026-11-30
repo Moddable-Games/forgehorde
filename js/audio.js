@@ -1,4 +1,4 @@
-// Audio editor (Studio section, #audio[/<id>|/import]): our own small DAW for the
+// Audio editor (Edit section, #audio[/<id>|/import]): our own small DAW for the
 // sounds the tools make. Audio tracks hold clips of tool outputs (moved and trimmed
 // on a bar grid), notes tracks hold notes played by a simple synth (edited in the
 // piano roll, or found in a sound by the audio notes tool). Songs are saved on the
@@ -13,6 +13,8 @@ import { Engine } from "./audio/engine.js";
 import * as Panels from "./audio/panels.js";
 import { openLmms } from "./audio/lmms-panel.js";
 import * as Wam from "./audio/wam.js";
+import * as Drums from "./audio/drums.js";
+import * as Loud from "./audio/loudness.js";
 
 const IMPORT_KEY = "forge-audio-import";   // the Gallery leaves {src, name} here
 const POLL_MS = 4000;
@@ -28,7 +30,7 @@ export async function render(view, [sid]) {
   const mine = ++gen;
   s = {
     doc: D.blank(), engine, x0: 0, zoom: 24, pitchTop: 84, cursor: 0, playhead: null,
-    track: null, clip: null, notes: new Set(), noteLen: 1, dirty: false, warned: false, lane: null, point: null, openFx: new Set(),
+    track: null, clip: null, clipboard: null, stepX0: 0, notes: new Set(), noteLen: 1, dirty: false, warned: false, lane: null, point: null, openFx: new Set(),
     undo: [], redo: [], drag: null, raf: 0, ui: {}, c: null,
   };
   view.append(layout());
@@ -190,6 +192,7 @@ function layout() {
   u.picker = el("dialog.audio-picker");
   u.file = el("input", { type: "file", hidden: true, accept: ".mmp,.mmpz,.wav,.mp3,.flac,.ogg", onchange: importFile });
   bindArrange();
+  Drums.bind(drumsCtx(), u.piano);
   bindPiano();
   return el("div.audio", {},
     el("div.audio-bar", {}, u.list, u.name,
@@ -202,6 +205,9 @@ function layout() {
       el("button.small", { type: "button", onclick: () => u.file.click(), title: "Open an LMMS project (.mmp, .mmpz) as a new song, or add a sound file (WAV, MP3, FLAC, Ogg)" }, "Import file"), u.file,
       el("button.small", { type: "button", onclick: openPicker }, "Add sound"),
       el("button.small", { type: "button", onclick: () => change(() => { s.track = D.addNotesTrack(s.doc, "Notes").id; }) }, "Add notes track"),
+      el("button.small", { type: "button", title: "A drum machine track: a step sequencer at the song's tempo, its patterns placed on the lane", onclick: addDrums }, "Add drums"),
+      el("button.small", { type: "button", title: "Copy everything in the loop region (shift-drag on the ruler) to just after it, moving what follows along", onclick: repeatLoop }, "Repeat loop"),
+      (u.loudness = loudnessPick()),
       el("button.small", { type: "button", onclick: renderToGallery, title: "Mix the song and keep it in the Gallery as MP3 and WAV, with download links" }, "Render to Gallery"),
       el("button.small", { type: "button", onclick: exportMix, title: "Mix the song and download it as a WAV now" }, "Download WAV"),
       el("button.small", { type: "button", onclick: () => openLmms(lmmsCtx()), title: "Save as an LMMS project, read it back after editing it in LMMS, LMMS's own render and stems, samples and their folders" }, "LMMS"),
@@ -274,6 +280,7 @@ function drawHead() {
   if (document.activeElement !== u.bpm) u.bpm.value = d.bpm;
   if (document.activeElement !== u.bars) u.bars.value = d.bars;
   u.loop.checked = !!d.loop;
+  if (u.loudness) u.loudness.value = String(d.master?.lufs || 0);
 }
 
 // Track headers (one per lane) and the piano roll's side panel follow the tracks.
@@ -304,6 +311,7 @@ function trackHead(t, i) {
     el("div.audio-head-row", {},
       t.kind === "audio"
         ? el("button.small", { type: "button", title: "The notes the audio notes tool finds in this sound, as a notes track below", onclick: () => notesOf(t) }, "Notes")
+        : t.drum ? el("span.audio-kind", { title: `${t.drum.patterns.length} pattern(s), ${t.notes.length} hits` }, "Drums")
         : el("span.audio-kind" + (D.sourceOf(t).kind === "missing" ? ".bad" : ""), { title: `${t.notes.length} notes, played by: ${D.sourceOf(t).label}` },
           D.sourceOf(t).short),
       el("button.small", { type: "button", title: "Move up", onclick: () => moveTrack(t, -1) }, "Up"),
@@ -344,7 +352,7 @@ function drawSide() {
     Wam.section(u.wamBox, null, wamCtx());
     return;
   }
-  const views = [["", t.kind === "notes" ? "Notes" : "Clips"], ["gain", "Volume"], ["pan", "Pan"]].map(([k, label]) =>
+  const views = [["", t.drum ? "Steps" : t.kind === "notes" ? "Notes" : "Clips"], ["gain", "Volume"], ["pan", "Pan"]].map(([k, label]) =>
     el("button.small.audio-toggle", { type: "button", "aria-pressed": String((s.lane || "") === k),
       title: k ? `Draw this track's ${label.toLowerCase()} over time (automation) below` : undefined,
       onclick: () => { s.lane = k || null; s.point = null; drawSide(); drawCanvases(); } }, label));
@@ -352,10 +360,14 @@ function drawSide() {
   if (more) views.push(more);
   const hint = s.lane
     ? "Click to add a point, drag to move it, right-click to delete, shift-click to hold its value (step) until the next."
+    : t.drum ? "The chosen pattern's steps are below."
     : t.kind === "notes" ? "Click to add a note, drag to move, drag its right end to lengthen, right-click to delete. Shift-click adds to the selection; Delete removes it."
       : "Clips are edited in the arrangement above.";
   const parts = [el("h3", {}, t.name), el("div.audio-head-row", {}, ...views), el("p.audio-hint", {}, hint)];
-  if (t.kind === "notes") {
+  if (t.drum && !s.lane) parts.push(...Drums.panel(drumsCtx(), t));
+  parts.push(...clipPanel(t));
+  if (!s.lane) parts.push(...duckPanel(t));
+  if (t.kind === "notes" && !t.drum) {
     parts.push(...Panels.playing(t, change),
       el("h4", {}, "Synth"),
       el("label.audio-field", {}, "Synth sound",
@@ -375,7 +387,7 @@ function drawSide() {
   const shown = parts.filter((p) => p != null);
   u.sideHead.replaceChildren(...shown.slice(0, 3));   // name, views, hint; then the instrument
   u.sideMain.replaceChildren(...shown.slice(3));
-  Wam.section(u.wamBox, t, wamCtx());
+  Wam.section(u.wamBox, t.drum ? null : t, wamCtx());
 }
 
 // What the WAM instrument section needs from the editor.
@@ -413,6 +425,7 @@ function drawCanvases() {
   const range = s.lane && t ? laneRange(t) : null;
   if (s.lane && !range) s.lane = null;   // its effect is gone, or another track has no such setting
   if (range) P.lane(s.ui.piano, s, s.c, t, range);
+  else if (t?.drum) P.steps(s.ui.piano, s, s.c, t);
   else P.pianoRoll(s.ui.piano, s, s.c, t?.kind === "notes" ? t : null);
   const at = s.playhead ?? s.cursor;
   const bar = Math.floor(at / D.BEATS_PER_BAR) + 1, beat = Math.floor(at % D.BEATS_PER_BAR) + 1;
@@ -470,14 +483,23 @@ function bindArrange() {
     if (!t) return;
     const changedTrack = s.track !== t.id;
     if (changedTrack) pick(t);
-    const clip = t.kind === "audio" && [...t.clips].reverse().find((k) => beat >= k.at && beat <= k.at + D.beats(k.length, s.doc.bpm));
+    let clip = laneClips(t).reverse().find((k) => beat >= k.at && beat <= k.at + clipSpan(k));
     if (clip) {
-      const x1 = P.xOf(s, clip.at), x2 = P.xOf(s, clip.at + D.beats(clip.length, s.doc.bpm));
+      const x1 = P.xOf(s, clip.at), x2 = P.xOf(s, clip.at + clipSpan(clip));
       const kind = x2 - x < 7 ? "trimR" : x - x1 < 7 ? "trimL" : "move";
+      let dup = false;
+      if (e.altKey && kind === "move") {   // alt-drag: drag a copy, the clip stays
+        remember();
+        clip = D.copyClip(clip, clip.at);
+        laneClips(t, true).push(clip);
+        dup = true;
+      }
+      const before = s.clip;
       s.clip = clip.id;
-      s.drag = { kind, clip, track: t, start: beat, orig: { ...clip }, saved: false };
+      s.drag = { kind, clip, track: t, start: beat, orig: { ...clip }, saved: dup, dup };
+      if (before !== s.clip) drawSide();   // the clip's own settings
     } else {
-      s.clip = null;
+      if (s.clip) { s.clip = null; drawSide(); }
       s.cursor = Math.max(0, snap(beat, e));
     }
     drawCanvases();
@@ -497,16 +519,46 @@ function bindArrange() {
     } else dragClip(d, beat, y, e);
     drawCanvases();
   });
-  const end = () => { s.drag = null; };
+  const end = () => {
+    const d = s.drag;
+    s.drag = null;
+    if (!d?.saved || !d.track) return;
+    if (d.track.drum) { d.track.notes = D.drumNotes(d.track); loadNew(); }
+    const last = d.clip.at + clipSpan(d.clip);   // the song grows to hold a clip dragged past its end
+    if (last > s.doc.bars * D.BEATS_PER_BAR) { s.doc.bars = Math.ceil(last / D.BEATS_PER_BAR); drawHead(); }
+    drawSide();
+  };
   c.addEventListener("pointerup", end);
   c.addEventListener("pointercancel", end);
+  // sound files from the computer, or sounds dragged from the Add sound list, dropped on a lane
+  c.addEventListener("dragover", (e) => { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; });
+  c.addEventListener("drop", (e) => {
+    e.preventDefault();
+    const { x, y } = local(e, c);
+    const at = Math.max(0, snap(P.beatOf(s, Math.max(P.KEYS, x)), e));
+    const lane = s.doc.tracks[Math.floor((y - P.RULER) / P.LANE)];
+    const to = lane?.kind === "audio" ? lane : null;
+    const fromList = e.dataTransfer.getData("application/x-forge-sound");
+    if (fromList) { const { src, name } = JSON.parse(fromList); addSound(src, name, { at, track: to }); return; }
+    for (const file of e.dataTransfer.files) uploadSound(file, { at, track: to });
+  });
+}
+
+// The clips on a track's lane: audio clips, or a drum track's pattern clips (live arrays when `live`).
+function laneClips(t, live = false) {
+  const list = t.kind === "audio" ? t.clips : t.drum ? t.drum.clips : [];
+  return live ? list : [...list];
+}
+
+function clipSpan(k) {
+  return k.pattern ? k.span : D.clipBeats(k, s.doc.bpm);
 }
 
 function edgeAt(x, y) {
   const t = s.doc.tracks[Math.floor((y - P.RULER) / P.LANE)];
-  if (!t || t.kind !== "audio") return false;
-  return t.clips.some((k) => {
-    const x1 = P.xOf(s, k.at), x2 = P.xOf(s, k.at + D.beats(k.length, s.doc.bpm));
+  if (!t) return false;
+  return laneClips(t).some((k) => {
+    const x1 = P.xOf(s, k.at), x2 = P.xOf(s, k.at + clipSpan(k));
     return Math.abs(x - x1) < 7 || Math.abs(x - x2) < 7;
   });
 }
@@ -515,35 +567,220 @@ function dragClip(d, beat, y, e) {
   const { clip, orig } = d;
   const db = beat - d.start;
   if (!d.saved) { if (Math.abs(db) * s.zoom < 3) return; remember(); d.saved = true; }
-  const s0 = engine.ready(clip.src);
-  const full = s0 ? s0.buffer.duration : orig.offset + orig.length;
+  const q = (b) => (d.dup ? (e.shiftKey ? b : snap(b)) : snap(b, e));   // a copy dragged with alt still snaps (shift: free)
   if (d.kind === "move") {
-    clip.at = Math.max(0, snap(orig.at + db, e));
-    const to = s.doc.tracks[Math.floor((y - P.RULER) / P.LANE)];   // dragged onto another audio track
-    if (to && to !== d.track && to.kind === "audio") {
-      d.track.clips.splice(d.track.clips.indexOf(clip), 1);
-      to.clips.push(clip);
-      d.track = to;
-      s.track = to.id;
+    clip.at = Math.max(0, q(orig.at + db));
+    const to = s.doc.tracks[Math.floor((y - P.RULER) / P.LANE)];   // dragged onto another track of its kind
+    if (to && to !== d.track && (clip.pattern ? !!to.drum : to.kind === "audio")) {
+      if (!clip.pattern || to.drum.patterns.some((p) => p.id === clip.pattern)) {
+        const from = laneClips(d.track, true);
+        from.splice(from.indexOf(clip), 1);
+        laneClips(to, true).push(clip);
+        if (d.track.drum) d.track.notes = D.drumNotes(d.track);
+        d.track = to;
+        s.track = to.id;
+      }
+    }
+  } else if (clip.pattern || clip.loop) {
+    // drum blocks and loops: the right end repeats, the left end moves the start
+    if (d.kind === "trimR") clip.span = Math.max(0.25, q(orig.at + orig.span + db) - orig.at);
+    else {
+      const at = Math.min(Math.max(0, q(orig.at + db)), orig.at + orig.span - 0.25);
+      Object.assign(clip, { at, span: orig.span - (at - orig.at) });
     }
   } else if (d.kind === "trimR") {
-    const endBeat = snap(orig.at + D.beats(orig.length, s.doc.bpm) + db, e);
-    clip.length = Math.min(full - orig.offset, Math.max(0.05, D.sec(endBeat - orig.at, s.doc.bpm)));
+    const s0 = engine.ready(clip.src);
+    const full = s0 ? s0.buffer.duration : orig.offset + orig.length;
+    const endBeat = q(orig.at + D.beats(orig.length, s.doc.bpm) + db);
+    const want = D.sec(endBeat - orig.at, s.doc.bpm);
+    if (s0 && want > full - orig.offset + 0.02) {
+      // dragged past the end of its sound: it becomes a loop of what it played, repeated
+      Object.assign(clip, { length: orig.length });
+      D.makeLoop(clip, s.doc.bpm, D.guessBeats(orig.length, s.doc.bpm));
+      clip.span = endBeat - orig.at;
+      d.orig = { ...clip, span: D.clipBeats(clip, s.doc.bpm) };
+      d.start = beat;
+      note("Now a loop: it repeats to fill the clip. Its settings are under the track's name below.");
+      drawSide();
+    } else clip.length = Math.min(full - orig.offset, Math.max(0.05, want));
   } else {
-    let at = snap(orig.at + db, e);
+    let at = q(orig.at + db);
     at = Math.max(at, orig.at - D.beats(orig.offset, s.doc.bpm), 0);   // not before the sound starts
     at = Math.min(at, orig.at + D.beats(orig.length - 0.05, s.doc.bpm));
     const moved = D.sec(at - orig.at, s.doc.bpm);
     Object.assign(clip, { at, offset: orig.offset + moved, length: orig.length - moved });
   }
+  if (d.track.drum && d.kind !== "move") d.track.notes = D.drumNotes(d.track);
   touch();
+}
+
+// ---- copy, paste, repeat -----------------------------------------------------------------
+
+function selectedClip() {
+  const t = selectedTrack();
+  return t && s.clip ? laneClips(t, true).find((k) => k.id === s.clip) || null : null;
+}
+
+function copyClip() {
+  const k = selectedClip();
+  if (!k) return false;
+  s.clipboard = { drum: !!k.pattern, clip: JSON.parse(JSON.stringify(k)) };
+  note("Copied the clip: Cmd-V pastes it at the edit cursor on the chosen track.");
+  return true;
+}
+
+function pasteClip(at = s.cursor) {
+  const t = selectedTrack(), cb = s.clipboard;
+  if (!t || !cb) return false;
+  if (cb.drum ? !t.drum?.patterns.some((p) => p.id === cb.clip.pattern) : t.kind !== "audio") {
+    note(cb.drum ? "Paste a drum block on its own drum track." : "Paste a sound clip on an audio track.", true);
+    return true;
+  }
+  change(() => {
+    const k = D.copyClip(cb.clip, Math.max(0, at));
+    laneClips(t, true).push(k);
+    s.clip = k.id;
+    if (t.drum) t.notes = D.drumNotes(t);
+    s.doc.bars = Math.max(s.doc.bars, Math.ceil((k.at + clipSpan(k)) / D.BEATS_PER_BAR));
+  });
+  return true;
+}
+
+// Cmd-D: a copy straight after the clip.
+function duplicateClip() {
+  const k = selectedClip();
+  if (!k) return false;
+  s.clipboard = { drum: !!k.pattern, clip: JSON.parse(JSON.stringify(k)) };
+  return pasteClip(k.at + clipSpan(k));
+}
+
+// Everything in the loop region copied to just after it; whatever came after moves along.
+function repeatLoop() {
+  const r = s.doc.loop;
+  if (!r) { note("Shift-drag on the ruler to mark the bars to repeat, then press Repeat loop.", true); return; }
+  const [a, b] = r, len = b - a;
+  change(() => {
+    for (const t of s.doc.tracks) {
+      const later = (x) => x >= b - 1e-6;
+      const inside = (x) => x >= a - 1e-6 && x < b - 1e-6;
+      for (const list of [t.clips, t.drum?.clips].filter(Boolean)) {
+        const copies = list.filter((k) => inside(k.at)).map((k) => D.copyClip(k, k.at + len));
+        for (const k of list) if (later(k.at)) k.at += len;
+        list.push(...copies);
+      }
+      if (t.drum) t.notes = D.drumNotes(t);
+      else if (t.notes?.length) {
+        const copies = t.notes.filter((n) => inside(n.t)).map((n) => ({ ...n, t: n.t + len }));
+        for (const n of t.notes) if (later(n.t)) n.t += len;
+        t.notes.push(...copies);
+      }
+      for (const lane of Object.values(t.automation || {})) {
+        const pts = lane.points || [];
+        const copies = pts.filter((p) => inside(p.t)).map((p) => ({ ...p, t: p.t + len }));
+        for (const p of pts) if (later(p.t)) p.t += len;
+        lane.points = [...pts, ...copies].sort((p, q) => p.t - q.t);
+      }
+    }
+    s.doc.bars += Math.ceil(len / D.BEATS_PER_BAR);
+    s.doc.loop = [b, b + len];
+  });
+  note(`Repeated ${len / D.BEATS_PER_BAR} bar(s); the loop now marks the copy.`);
+}
+
+// ---- drums ----------------------------------------------------------------------------------
+
+function drumsCtx() {
+  return { s, change, note, track: selectedTrack, redraw: () => { drawSide(); drawCanvases(); }, preview: previewHit, loadNew, audition };
+}
+
+async function addDrums() {
+  let t;
+  change(() => { t = D.addDrumTrack(s.doc); s.track = t.id; s.lane = null; });
+  await Drums.fillKit(drumsCtx(), t);
+}
+
+// The chosen pattern alone, looped at the song's tempo, the other tracks silent. Edits to it
+// are heard from the next pass; the step grid shows where it is.
+function audition(t) {
+  if (s.audition) { stop(); return; }
+  stop();
+  const pt = Drums.current(t), len = D.patternBeats(pt);
+  const solo = { ...t, mute: false, solo: false, drum: { ...t.drum, clips: [{ id: "audition", pattern: pt.id, at: 0, span: len }] } };
+  solo.notes = D.drumNotes(solo);
+  const doc = { ...s.doc, tracks: [solo], loop: [0, len] };
+  let heard = t.notes;
+  engine.start(doc, 0);
+  s.audition = { track: t.id };
+  drawSide();
+  const tick = () => {
+    if (!s?.audition) return;
+    if (t.notes !== heard) { heard = t.notes; solo.notes = D.drumNotes(solo); }   // an edit: the next pass plays it
+    const at = engine.position();
+    if (at === null) { stop(); return; }
+    s.auditionAt = at;
+    drawCanvases();
+    s.raf = requestAnimationFrame(tick);
+  };
+  s.raf = requestAnimationFrame(tick);
+}
+
+async function previewHit(t, p) {
+  const src = t.sampler?.keys?.[p];
+  if (!src) return;
+  try {
+    const sound = await engine.load(src);
+    const ctx = engine.context();
+    ctx.resume();
+    const n = ctx.createBufferSource();
+    n.buffer = sound.buffer;
+    const g = ctx.createGain();
+    g.gain.value = 0.6 * t.gain;
+    n.connect(g).connect(ctx.destination);
+    n.start();
+  } catch { /* not loaded: no preview */ }
+}
+
+// ---- a clip's own settings (side panel) --------------------------------------------------
+
+const FIT_BEATS = [1, 2, 4, 8, 16, 32, 64];
+
+function clipPanel(t) {
+  const k = selectedClip();
+  if (!k || t.kind !== "audio") return [];
+  const sound = engine.ready(k.src);
+  const parts = [el("h4", {}, "Clip"),
+    el("label.audio-check", { title: "Repeat this part of the sound to fill the clip (dragging the right end past the sound's end does this too)" },
+      el("input", { type: "checkbox", checked: !!k.loop, onchange: (e) => change(() => {
+        if (e.target.checked) D.makeLoop(k, s.doc.bpm, D.guessBeats(k.length, s.doc.bpm)); else D.unLoop(k, s.doc.bpm);
+      }) }), "Loop")];
+  if (k.loop) {
+    const guess = D.guessBeats(k.loop, s.doc.bpm);
+    parts.push(
+      el("label.audio-field", { title: "Stretch the loop so it lasts exactly this many beats at the song's tempo (and follows tempo changes)" }, "Fit to tempo",
+        el("select", { onchange: (e) => change(() => {
+          const n = +e.target.value;
+          if (n) { const passes = k.span / (k.fit || D.beats(k.loop, s.doc.bpm)); k.fit = n; k.span = Math.round(passes * n * 4) / 4; }
+          else { const passes = k.span / k.fit; delete k.fit; k.span = passes * D.beats(k.loop, s.doc.bpm); }
+        }) }, [el("option", { value: 0, selected: !k.fit }, "Off (its own speed)"),
+          ...FIT_BEATS.map((n) => el("option", { value: n, selected: k.fit === n }, `${n} beat${n > 1 ? "s" : ""}${n === guess ? " (likely)" : ""}`))])),
+      el("label.audio-field", {}, "Pitch",
+        el("select", { disabled: !k.fit, onchange: (e) => change(() => { k.pitch = e.target.value; }) },
+          el("option", { value: "keep", selected: k.pitch !== "follow" }, "Keep (stretch in time)"),
+          el("option", { value: "follow", selected: k.pitch === "follow" }, "Follow the speed (like a record)"))),
+      el("button.small", { type: "button", title: "Repeat it to the end of the song", onclick: () => change(() => {
+        k.span = Math.max(0.25, s.doc.bars * D.BEATS_PER_BAR - k.at);
+      }) }, "Fill to the end"));
+    if (k.fit && sound) parts.push(el("p.audio-hint", {}, `Its own tempo: about ${Math.round((k.fit * 60) / k.loop)} BPM; the song's: ${s.doc.bpm}.`));
+  }
+  parts.push(el("p.audio-hint", {}, "Alt-drag a clip to copy it; Cmd-C, Cmd-V (at the edit cursor) and Cmd-D (copy just after) work on the chosen clip."));
+  return parts;
 }
 
 // ---- the piano roll -------------------------------------------------------------------
 
 function notesTrack() {
   const t = selectedTrack();
-  return t?.kind === "notes" ? t : null;
+  return t?.kind === "notes" && !t.drum ? t : null;
 }
 
 function noteAt(t, x, y) {
@@ -724,7 +961,7 @@ function laneDelete(e) {
 // ---- transport -----------------------------------------------------------------------
 
 function togglePlay(restart = false) {
-  if (engine.play && !restart) { stop(); return; }
+  if (s.audition || (engine.play && !restart)) { stop(); return; }
   if (s.doc.tracks.some((t) => t.clips?.some((c) => c.src && !engine.ready(c.src)))) note("Some sounds are still loading; they join once loaded.");
   const from = s.doc.loop && (s.cursor < s.doc.loop[0] || s.cursor >= s.doc.loop[1]) ? s.doc.loop[0] : s.cursor;
   engine.start(s.doc, from);
@@ -748,6 +985,7 @@ function stop() {
   if (!s) return;
   cancelAnimationFrame(s.raf);
   s.playhead = null;
+  if (s.audition) { s.audition = null; s.auditionAt = null; drawSide(); }
   if (s.ui.play) s.ui.play.textContent = "Play";
   drawCanvases();
 }
@@ -760,14 +998,22 @@ function onKey(e) {
   else if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); undo(!e.shiftKey); }
   else if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); undo(false); }
   else if (mod && e.key.toLowerCase() === "s") { e.preventDefault(); save(); }
+  else if (mod && e.key.toLowerCase() === "c" && !window.getSelection()?.toString()) { if (copyClip()) e.preventDefault(); }
+  else if (mod && e.key.toLowerCase() === "v") { if (pasteClip()) e.preventDefault(); }
+  else if (mod && e.key.toLowerCase() === "d") { e.preventDefault(); duplicateClip(); }
   else if (e.key === "Delete" || e.key === "Backspace") {
     const t = selectedTrack();
     if (t?.kind === "notes" && s.notes.size) {
       e.preventDefault();
       change(() => { t.notes = t.notes.filter((n) => !s.notes.has(n)); s.notes = new Set(); }, false);
-    } else if (t?.kind === "audio" && s.clip) {
+    } else if (t && s.clip && laneClips(t).some((k) => k.id === s.clip)) {
       e.preventDefault();
-      change(() => { t.clips = t.clips.filter((k) => k.id !== s.clip); s.clip = null; });
+      change(() => {
+        const list = laneClips(t, true);
+        list.splice(list.findIndex((k) => k.id === s.clip), 1);
+        if (t.drum) t.notes = D.drumNotes(t);
+        s.clip = null;
+      });
     }
   }
 }
@@ -779,21 +1025,45 @@ async function openPicker() {
   const list = el("ul.audio-picks");
   const search = el("input", { type: "search", placeholder: "Filter by name, tool or collection", "aria-label": "Filter sounds" });
   u.picker.replaceChildren(el("form.audio-picker-head", { method: "dialog" },
-    el("h3", {}, "Add a sound from the Gallery"), el("button.small", { type: "submit" }, "Close")), search, list);
-  u.picker.showModal();
+    el("h3", {}, "Add a sound from the Gallery (or drag one onto a lane)"), el("button.small", { type: "submit" }, "Close")), search, list);
+  u.picker.show();   // not modal: its sounds can be dragged onto the lanes
   list.append(el("li.audio-hint", {}, "Loading..."));
   const items = (await get("/api/gallery").catch(() => [])).filter((i) => i.kind === "audio");
   const show = () => {
     const q = search.value.trim().toLowerCase();
     const hits = items.filter((i) => !q || [i.file, i.label, i.tool_name, i.collection, i.prompt].some((v) => (v || "").toLowerCase().includes(q)));
-    list.replaceChildren(...(hits.length ? hits.slice(0, 200).map((i) => el("li", {},
+    list.replaceChildren(...(hits.length ? hits.slice(0, 200).map((i) => el("li.audio-pick-row", { draggable: "true",
+      title: "Click Add, or drag it onto a lane",
+      ondragstart: (e) => { e.dataTransfer.setData("application/x-forge-sound", JSON.stringify({ src: D.srcOf(i), name: soundName(i) })); e.dataTransfer.effectAllowed = "copy"; } },
       el("button.audio-pick", { type: "button", onclick: () => { u.picker.close(); addSound(D.srcOf(i), soundName(i)); } },
         el("strong", {}, soundName(i)),
-        el("span", {}, [i.tool_name, i.collection, new Date((i.made || 0) * 1000).toLocaleDateString()].filter(Boolean).join(", ")))))
+        el("span", {}, [i.tool_name, i.collection, new Date((i.made || 0) * 1000).toLocaleDateString()].filter(Boolean).join(", "))),
+      el("button.small", { type: "button", title: "Split it into stems and turn each into notes: a new song to edit note by note",
+        onclick: () => { u.picker.close(); songFromSound(D.srcOf(i), soundName(i)); } }, "As a new song")))
       : [el("li.audio-hint", {}, items.length ? "Nothing matches." : "No sounds in the Gallery yet.")]));
   };
   search.addEventListener("input", show);
   show();
+}
+
+// A finished sound as a new song to edit note by note (server/forge/song_from_audio.py):
+// split into stems, each stem's notes found and played by a sample of its own sound.
+async function songFromSound(src, name) {
+  if (s.dirty) { note("Save or drop your changes before opening another song.", true); return; }
+  let task;
+  try {
+    task = await send("POST", "/api/songs/from-sound", { src, name: `${name} (notes)`.slice(0, 80) });
+  } catch (e) { note(e.message, true); return; }
+  while (task.status === "running") {
+    note(`Turning ${name} into a song: ${task.message || "starting"}. Stem splits wait their turn on the queue.`);
+    await new Promise((r) => setTimeout(r, 3000));
+    task = await get(`/api/lmms/tasks/${task.id}`).catch(() => ({ status: "failed", message: "lost track of the task (was the server restarted?)" }));
+  }
+  if (task.status === "failed") { note(`Could not turn ${name} into a song: ${task.message}`, true); return; }
+  await open(task.result.song);
+  history.replaceState(null, "", `#audio/${task.result.song}`);
+  note(`${task.result.name}: ${task.result.tracks.join(", ")} at ${task.result.bpm} BPM. Each track plays its notes with a sample of its own `
+    + "sound; switch on its stem to hear the original part. The whole sound is the muted top track.");
 }
 
 function soundName(i) {
@@ -823,28 +1093,57 @@ async function importFile(e) {
       ...(miss.length ? [el("button.small", { type: "button", onclick: () => openLmms(lmmsCtx(), "missing") }, "Find them")] : []));
       if (miss.length) openLmms(lmmsCtx(), "missing");
     } else {
-      note(`Uploading ${file.name}...`);
-      const r = await fetch("/api/uploads", { method: "POST", credentials: "same-origin", body: file });
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `upload failed (${r.status})`);
-      await addSound(`upload:${(await r.json()).id}`, name);
+      await uploadSound(file);
     }
   } catch (err) {
     note(err.message, true);
   }
 }
 
-async function addSound(src, name) {
+async function uploadSound(file, where = {}) {
+  if (!/\.(wav|mp3|flac|ogg)$/i.test(file.name)) { note(`${file.name}: drop WAV, MP3, FLAC or Ogg sounds here.`, true); return; }
+  note(`Uploading ${file.name}...`);
+  try {
+    const r = await fetch("/api/uploads", { method: "POST", credentials: "same-origin", body: file });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `upload failed (${r.status})`);
+    await addSound(`upload:${(await r.json()).id}`, file.name.replace(/\.[^.]+$/, ""), where);
+  } catch (e) { note(e.message, true); }
+}
+
+// A sound onto the song: on `where.track` (an audio track) at `where.at`, else a new track at
+// the edit cursor. A short sound that lasts whole bars at a tempo near the song's comes in as a
+// loop fitted to the tempo, four bars long (drag its right end for more).
+const LOOP_MAX_SECONDS = 20;
+
+async function addSound(src, name, where = {}) {
   note(`Loading ${name}...`);
   try {
     const sound = await engine.load(src);
     (engine.loaded = engine.loaded || new Map()).set(src, sound);
+    const seconds = sound.buffer.duration;
+    const fit = seconds <= LOOP_MAX_SECONDS ? D.guessBeats(seconds, s.doc.bpm) : null;
+    const at = where.at ?? s.cursor;
+    let clip;
     change(() => {
-      const t = D.addAudioTrack(s.doc, name.slice(0, 60), src, sound.buffer.duration, s.cursor);
-      s.track = t.id;
-      const end = Math.ceil((s.cursor + D.beats(sound.buffer.duration, s.doc.bpm)) / D.BEATS_PER_BAR);
-      s.doc.bars = Math.max(s.doc.bars, end);
+      if (where.track) {
+        clip = { id: D.uid(), src, at, offset: 0, length: seconds, label: name.slice(0, 80) };
+        where.track.clips.push(clip);
+        s.track = where.track.id;
+      } else {
+        const t = D.addAudioTrack(s.doc, name.slice(0, 60), src, seconds, at);
+        clip = t.clips[0];
+        clip.label = name.slice(0, 80);
+        s.track = t.id;
+      }
+      if (fit) {
+        D.makeLoop(clip, s.doc.bpm, fit);
+        clip.span = Math.max(fit, 4 * D.BEATS_PER_BAR);
+      }
+      s.clip = clip.id;
+      s.doc.bars = Math.max(s.doc.bars, Math.ceil((at + D.clipBeats(clip, s.doc.bpm)) / D.BEATS_PER_BAR));
     });
-    note(`Added ${name} (${fmt(sound.buffer.duration)}).`);
+    note(fit ? `Added ${name} as a loop: ${fit} beats at the song's tempo (its own is about ${Math.round((fit * 60) / seconds)} BPM). Untick Loop under the track to play it once.`
+      : `Added ${name} (${fmt(seconds)}).`);
   } catch (e) {
     note(e.message, true);
   }
@@ -862,7 +1161,7 @@ async function notesOf(t) {
     });
     if (found) return addNotesFor(t, clip, found);
     const job = await send("POST", "/api/tools/audio-notes/run", {
-      inputs: { audio: clip.src }, collection: "Audio editor", label: `notes of ${t.name}` });
+      inputs: { audio: clip.src.replace(/^upload:/, "") }, collection: "Audio editor", label: `notes of ${t.name}` });
     note(`Finding the notes in ${t.name} (job ${job.id})...`);
     for (let tries = 0; tries < 200; tries++) {
       await new Promise((r) => setTimeout(r, 3000));
@@ -896,7 +1195,7 @@ async function exportMix() {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    note(`Mix rendered (${fmt(D.sec(D.endBeat(s.doc), s.doc.bpm))}).`);
+    note(`Mix rendered (${fmt(D.sec(D.endBeat(s.doc), s.doc.bpm))}). ${loudnessSaid()}`);
   } catch (e) {
     note(e.message, true);
   }
@@ -913,11 +1212,54 @@ async function renderToGallery() {
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `render not saved (${r.status})`);
     const done = await r.json();
     const fileLink = (f) => el("a", { href: `/api/outputs/${done.job}/${f}`, download: f }, `Download ${f.split(".").pop().toUpperCase()}`);
-    note(`In the Gallery (collection Songs), ${fmt(D.sec(D.endBeat(s.doc), s.doc.bpm))}.`, false,
+    note(`In the Gallery (collection Songs), ${fmt(D.sec(D.endBeat(s.doc), s.doc.bpm))}. ${loudnessSaid()}`, false,
       ...done.files.map(fileLink), el("a", { href: `#gallery/Songs/${done.job}` }, "Open in Gallery"));
   } catch (e) {
     note(e.message, true);
   }
+}
+
+// The song's loudness target for renders (stored with the song, doc.master.lufs).
+function loudnessPick() {
+  const now = s.doc?.master?.lufs || 0;
+  return el("select.audio-loudness", { "aria-label": "Loudness of renders", title: "Renders are measured (BS.1770) and brought to this loudness, never past -1 dBFS",
+    onchange: (e) => change(() => {
+      const v = +e.target.value;
+      if (v) s.doc.master = { ...(s.doc.master || {}), lufs: v }; else delete s.doc.master;
+    }) },
+  el("option", { value: 0, selected: !now }, "Loudness as mixed"),
+  ...Loud.TARGETS.map(([v, label]) => el("option", { value: v, selected: now === v, title: label }, `Loudness ${label.split(" (")[0]}`)));
+}
+
+function loudnessSaid() {
+  const l = engine.loudness;
+  if (!l?.after || !Number.isFinite(l.after.lufs)) return "";
+  const n = (v) => v.toFixed(1).replace("-", "\u2212");
+  if (!l.before) return `Loudness ${n(l.after.lufs)} LUFS, peak ${n(l.after.peak)} dBFS.`;
+  return `Loudness ${n(l.before.lufs)} -> ${n(l.after.lufs)} LUFS (${l.gain >= 0 ? "+" : ""}${n(l.gain)} dB)`
+    + (l.limited ? `: held there so the peak stays at ${n(Loud.PEAK_CEILING)} dBFS (a limiter on the mix would let it go louder).` : ".");
+}
+
+// A track's ducking: it drops while another track plays (a voice over music, a kick over a bass).
+function duckPanel(t) {
+  const others = s.doc.tracks.filter((u) => u !== t);
+  if (!others.length) return [];
+  const d = t.duck || {};
+  const set = (k, v) => change(() => { t.duck = { amount: 9, threshold: 0.05, release: 0.25, ...t.duck, [k]: v }; }, false);
+  const parts = [el("h4", {}, "Ducking"),
+    el("label.audio-field", { title: "This track gets quieter while the chosen track plays" }, "Duck under",
+      el("select", { onchange: (e) => change(() => { if (e.target.value) set("under", e.target.value); else delete t.duck; }) },
+        el("option", { value: "", selected: !d.under }, "Nothing"),
+        ...others.map((u) => el("option", { value: u.id, selected: d.under === u.id }, u.name))))];
+  if (d.under) parts.push(
+    el("label.audio-field", { title: "How far it drops while the other track is loud" }, `Drop (${d.amount ?? 9} dB)`,
+      el("input", { type: "range", min: 1, max: 24, step: 1, value: d.amount ?? 9, onchange: (e) => set("amount", +e.target.value) })),
+    el("label.audio-field", { title: "Lower: quiet sounds on the other track already drop it fully" }, "Sensitivity",
+      el("input", { type: "range", min: 0, max: 1, step: 0.05, value: 1 - Math.log10((d.threshold ?? 0.05) / 0.005) / 2,
+        onchange: (e) => set("threshold", +(0.005 * 10 ** (2 * (1 - +e.target.value))).toFixed(4)) })),
+    el("label.audio-field", { title: "How slowly it comes back up" }, `Release (${Math.round((d.release ?? 0.25) * 1000)} ms)`,
+      el("input", { type: "range", min: 0.05, max: 1.5, step: 0.05, value: d.release ?? 0.25, onchange: (e) => set("release", +e.target.value) })));
+  return parts;
 }
 
 async function saveFirst() {

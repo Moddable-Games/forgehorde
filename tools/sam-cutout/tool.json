@@ -1,6 +1,7 @@
 {
  "id": "sam-cutout",
- "name": "SAM cut-out",
+ "name": "Click cut",
+ "order": 6,
  "summary": "Cut an object out of an image with Meta's Segment Anything 2.1: click on the object (and shift-click on anything it should leave out), get a transparent PNG, the mask and a check image. The same model behind the layered NPC walks.",
  "category": "image",
  "runtime": "audio",
@@ -62,5 +63,7 @@
  "model": "facebook/sam2.1-hiera-large",
  "model_name": "SAM 2.1 large",
  "licence": "Apache 2.0 (SAM 2.1 code and weights)",
- "source": "https://huggingface.co/facebook/sam2.1-hiera-large"
+ "source": "https://huggingface.co/facebook/sam2.1-hiera-large",
+ "group": "Cut out",
+ "pick": "By clicking"
 }

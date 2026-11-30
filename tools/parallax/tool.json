@@ -1,6 +1,7 @@
 {
  "id": "parallax",
  "name": "Parallax",
+ "order": 2,
  "model_name": "Depth Anything V2 Small",
  "summary": "One picture into a moving depth scene: cut into layers by depth, with what each layer hides painted in, then a looping camera move as an MP4 and a web page that follows the pointer or a phone's tilt. For a scene seen from a rooftop, ledge or street, cut \"Ground at the bottom\" and let Klein paint what the ground hides. Stand a character in it from a green-screen clip (Video models): keyed, looped and moving with the ground. Weather on top. Light: depth in seconds, about a minute of rendering; with the Klein fill it waits for the heavy lane (about 2 minutes more).",
  "category": "video",

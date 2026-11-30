@@ -1,6 +1,7 @@
 {
  "id": "depth-map",
- "name": "Depth map",
+ "name": "Depth",
+ "order": 9,
  "model_name": "Depth Anything V2",
  "summary": "How far away each part of a picture is (near = bright), as an 8-bit and a 16-bit map, and the picture cut into depth layers, near to far, as transparent PNGs for parallax scenes and elevation tests. Seconds per picture.",
  "category": "image",
@@ -46,5 +47,7 @@
  ],
  "model": "depth-anything/Depth-Anything-V2-Small-hf (and -Large-hf)",
  "licence": "Small: Apache 2.0; Large: CC BY-NC 4.0 (Hugging Face licence tags, read 2026-11-16).",
- "source": "https://github.com/DepthAnything/Depth-Anything-V2"
+ "source": "https://github.com/DepthAnything/Depth-Anything-V2",
+ "group": "Cut out",
+ "pick": "Depth layers"
 }

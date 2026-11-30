@@ -18,7 +18,7 @@ from .config import VERSION
 from .jobs import JOBS, OUTPUTS
 
 EDITORS = {"video-editor": "Video editor", "audio-editor": "Audio editor", "sprite-editor": "Sprite editor",
-           "design-editor": "Design editor"}
+           "design-editor": "Design editor", "scene-editor": "Scene editor"}
 
 
 def ffmpeg():

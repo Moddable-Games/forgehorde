@@ -1,0 +1,58 @@
+{
+ "id": "see-through",
+ "name": "Layers for animation",
+ "group": "Characters",
+ "pick": "Layers for animation (See-through)",
+ "order": 14,
+ "model_name": "See-through v0.0.2 (LayerDiff 3D + Marigold depth)",
+ "summary": "One anime character picture in, a layered Photoshop file out: up to 23 named layers (front and back hair, face, eyebrows, lashes, whites and irises, nose, mouth, ears, eyewear, headwear, neck, top, hands, bottom, legs, shoes, tail, wings, objects), each with what was hidden behind it painted in (the full back of the hair, the head under the fringe), a drawing order and a depth map. Ready for puppet animation: blinks, mouth shapes, hair sway, head turns. See-through (code Apache 2.0, weights OpenRAIL++) on the Mac's GPU. Very heavy: about 21 GB at 768 px (swaps on 16 GB) and an hour or more; run it alone.",
+ "category": "image",
+ "runtime": "see-through",
+ "entry": "run.py",
+ "heavy": true,
+ "licence": "Code Apache 2.0 (shitagaki-lab/see-through); weights CreativeML OpenRAIL++-M (layerdifforg/seethroughv0.0.2_layerdiff3d, layerdifforg/seethroughv0.0.1_marigold), built on SDXL: use restrictions apply, commercial use allowed",
+ "source": "https://github.com/shitagaki-lab/see-through",
+ "results": [
+  "layers.jpg",
+  "reconstruction.png",
+  "*.psd",
+  "layers.zip"
+ ],
+ "inputs": {
+  "character": {
+   "type": "image",
+   "label": "Character",
+   "required": true,
+   "help": "Made for anime illustrations: one character, upper body or full body, facing the viewer, on a plain background, as large as you have (it works on a square of the chosen size, so a tall full-body picture leaves its sides empty). Photographs are outside what it was trained on: redraw them as anime first. Masks and hands over the face hide the parts it looks for."
+  },
+  "resolution": {
+   "type": "choice",
+   "label": "Size",
+   "default": "1024",
+   "choices": [
+    {"value": "768", "label": "768 px (tested: about 1 hour, 21 GB peak)"},
+    {"value": "1024", "label": "1024 px (more detail, longer)"},
+    {"value": "1280", "label": "1280 px (the model's own size; may not fit in 16 GB)"}
+   ]
+  },
+  "background": {
+   "type": "choice",
+   "label": "Transparent parts",
+   "default": "white",
+   "choices": [
+    {"value": "white", "label": "On white (for cut-outs)"},
+    {"value": "keep", "label": "Leave as they are"}
+   ]
+  },
+  "split": {
+   "type": "choice",
+   "label": "Left and right",
+   "default": "together",
+   "choices": [
+    {"value": "together", "label": "Pairs together (both eyes in one layer)"},
+    {"value": "split", "label": "Split left and right (each eye, hand and ear its own layer)"}
+   ]
+  },
+  "seed": {"type": "number", "label": "Seed", "default": 42, "min": 0, "max": 2147483647, "step": 1}
+ }
+}

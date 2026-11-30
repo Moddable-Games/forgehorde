@@ -1,0 +1,107 @@
+{
+ "id": "talking-head",
+ "name": "Talking head",
+ "order": 40,
+ "summary": "One portrait and a speech recording in, a lip-synced talking video out: the mouth follows the words, the head moves a little and the eyes blink. Ampixa talkinghead (Apache 2.0, a small fast copy of Ditto) on Core ML, about 15 seconds of render per 10 seconds of speech. Works on photographs and on anime facesets; the mouth must be visible (masks fail).",
+ "category": "video",
+ "runtime": "talkinghead",
+ "entry": "run.py",
+ "heavy": true,
+ "results": [
+  "*.mp4"
+ ],
+ "inputs": {
+  "portrait": {
+   "type": "image",
+   "label": "Portrait",
+   "required": true,
+   "help": "A face from the front with the mouth closed: a faceset's neutral face or a head-and-shoulders portrait. Square works best. Works on anime facesets and photos alike, but high-resolution photorealistic portraits hold up best under scrutiny (2026-11-30 trial). The mouth must be visible."
+  },
+  "speech": {
+   "type": "audio",
+   "label": "Speech",
+   "required": true,
+   "help": "WAV or MP3, or a voice from the Gallery (an NPC intro, a line from the voice tools)."
+  },
+  "emotion": {
+   "type": "choice",
+   "label": "Expression",
+   "default": "",
+   "choices": [
+    {
+     "value": "",
+     "label": "As trained (natural)"
+    },
+    {
+     "value": "neutral",
+     "label": "Neutral"
+    },
+    {
+     "value": "happy",
+     "label": "Happy"
+    },
+    {
+     "value": "sad",
+     "label": "Sad"
+    },
+    {
+     "value": "angry",
+     "label": "Angry"
+    },
+    {
+     "value": "surprise",
+     "label": "Surprised"
+    },
+    {
+     "value": "fear",
+     "label": "Afraid"
+    },
+    {
+     "value": "disgust",
+     "label": "Disgusted"
+    },
+    {
+     "value": "contempt",
+     "label": "Contempt"
+    }
+   ],
+   "help": "Bends the face's expression while speaking (the upstream label order is not yet checked on renders)."
+  },
+  "head_motion": {
+   "type": "number",
+   "label": "Head movement",
+   "default": 1.0,
+   "min": 0,
+   "max": 1.5,
+   "step": 0.1,
+   "help": "0 keeps the head still, 1 is natural, 1.5 livelier."
+  },
+  "gestures": {
+   "type": "choice",
+   "label": "Nods and tilts",
+   "default": "auto",
+   "choices": [
+    {
+     "value": "auto",
+     "label": "From the speech (nods on stresses)"
+    },
+    {
+     "value": "none",
+     "label": "None"
+    }
+   ]
+  },
+  "seed": {
+   "type": "number",
+   "label": "Seed",
+   "default": 1
+  }
+ },
+ "outputs": [
+  "video"
+ ],
+ "model": "ampixa/talkinghead (distilled from antgroup/ditto-talkinghead; LivePortrait renderer)",
+ "model_name": "Ampixa talkinghead",
+ "licence": "Apache 2.0 (Ampixa, derived from Ditto, Apache 2.0); LivePortrait code and weights MIT; MediaPipe Apache 2.0 (NOTICE in github.com/Ampixa/talkinghead, read 2026-11-30)",
+ "source": "https://github.com/Ampixa/talkinghead, https://huggingface.co/ampixa/talkinghead"
+}

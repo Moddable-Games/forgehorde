@@ -1,4 +1,4 @@
-// Sprite editor (Studio section, #sprite[/<id>|/import]): our own pixel editor for
+// Sprite editor (Edit section, #sprite[/<id>|/import]): our own pixel editor for
 // game sprites, made to order: layers, frames with their own times, named tags, onion
 // skin and playback; selections (rectangle, lasso, magic wand) with cut, copy, paste and
 // moving; flips, turns, resizing, scaling and cropping; ellipses, filled shapes, mirror

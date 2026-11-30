@@ -50,6 +50,8 @@ def listing():
                 "audio": any(i.get("TYPE") in ("audio", "audioFFT") for i in inputs),   # needs live sound: not offered yet
                 "imports": {k: v.get("PATH") for k, v in (h.get("IMPORTED") or {}).items() if isinstance(v, dict)},
                 "vertex": fs.with_suffix(".vs").exists(),
+                # "300 es": a WebGL2 shader (uResolution, uTime), drawn by isf.js's own runner
+                "glsl": h.get("GLSL") or None, "set": h.get("SET") or {},
             })
     return out
 

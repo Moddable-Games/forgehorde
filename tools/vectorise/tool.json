@@ -1,0 +1,631 @@
+{
+ "id": "vectorise",
+ "name": "Vectorise",
+ "order": 13,
+ "model_name": "OpenVector or VTracer",
+ "summary": "A picture traced into vector shapes that stay sharp at any size, by OpenVector (clean shapes that look drawn by hand; automatic or every advanced control; exact colour counts up to 24 or your own colours; SVG plus PDF, EPS, AI and DXF) or VTracer (fast, every setting). Shared preparation: cut the background, smooth noise, trace bigger or smaller. A preview beside the original, the palette, and how close and how editable the copy is.",
+ "category": "image",
+ "runtime": "forge",
+ "entry": "run.py",
+ "heavy": false,
+ "inputs": {
+  "image": {
+   "type": "image",
+   "label": "Picture",
+   "required": true
+  },
+  "engine": {
+   "type": "choice",
+   "label": "Engine",
+   "default": "openvector",
+   "choices": [
+    {
+     "value": "openvector",
+     "label": "OpenVector: clean, hand-made-looking shapes; best quality (about 1 minute; 6 for a large photo-like picture)"
+    },
+    {
+     "value": "vtracer",
+     "label": "VTracer: fast (seconds), many more shapes; good for flat art and pixel art"
+    }
+   ]
+  },
+  "preset": {
+   "type": "choice",
+   "label": "Starting point",
+   "default": "none",
+   "help": "Fills in the settings below that you leave at their defaults.",
+   "choices": [
+    {
+     "value": "none",
+     "label": "None: the settings below as they are"
+    },
+    {
+     "value": "flat",
+     "label": "Flat art, logos, icons: 16 colours, grouped"
+    },
+    {
+     "value": "illustration",
+     "label": "Illustration: 48 colours, smoothed"
+    },
+    {
+     "value": "pixel",
+     "label": "Pixel art: hard pixels traced as squares, grouped"
+    },
+    {
+     "value": "lineart",
+     "label": "Line art: black and white"
+    },
+    {
+     "value": "detailed",
+     "label": "Detailed copy: every shade (big file, hard to edit)"
+    }
+   ]
+  },
+  "ov_settings": {
+   "type": "choice",
+   "label": "OpenVector: settings",
+   "default": "auto",
+   "choices": [
+    {
+     "value": "auto",
+     "label": "Automatic: it reads the picture and chooses"
+    },
+    {
+     "value": "advanced",
+     "label": "Advanced: the controls below"
+    }
+   ]
+  },
+  "ov_category": {
+   "type": "choice",
+   "label": "OpenVector: kind of picture (automatic)",
+   "default": "3",
+   "choices": [
+    {
+     "value": "3",
+     "label": "Let it decide"
+    },
+    {
+     "value": "0",
+     "label": "Photograph"
+    },
+    {
+     "value": "1",
+     "label": "Artwork with blending (painted, shaded)"
+    },
+    {
+     "value": "2",
+     "label": "Flat artwork (logos, cel colour)"
+    }
+   ]
+  },
+  "ov_quality": {
+   "type": "choice",
+   "label": "OpenVector: source quality (automatic)",
+   "default": "3",
+   "choices": [
+    {
+     "value": "3",
+     "label": "Let it decide"
+    },
+    {
+     "value": "0",
+     "label": "High (clean edges)"
+    },
+    {
+     "value": "1",
+     "label": "Medium"
+    },
+    {
+     "value": "2",
+     "label": "Low (blurry, compressed)"
+    }
+   ]
+  },
+  "ov_palette_mode": {
+   "type": "choice",
+   "label": "OpenVector: colours (automatic)",
+   "default": "3",
+   "choices": [
+    {
+     "value": "3",
+     "label": "Let it decide"
+    },
+    {
+     "value": "1",
+     "label": "A fixed number (below)"
+    },
+    {
+     "value": "2",
+     "label": "Unlimited"
+    }
+   ]
+  },
+  "ov_colours": {
+   "type": "number",
+   "label": "OpenVector: number of colours",
+   "default": 0,
+   "min": 0,
+   "max": 24,
+   "step": 1,
+   "help": "0 = its choice. Automatic settings go up to 12, advanced up to 24. 'Or your own colours' below uses exactly those."
+  },
+  "ov_complexity": {
+   "type": "number",
+   "label": "OpenVector advanced: detail",
+   "default": 5,
+   "min": 1,
+   "max": 12,
+   "step": 1,
+   "help": "How many small regions it keeps."
+  },
+  "ov_smoothness": {
+   "type": "number",
+   "label": "OpenVector advanced: smoothness",
+   "default": 6,
+   "min": 1,
+   "max": 12,
+   "step": 1
+  },
+  "ov_curves": {
+   "type": "number",
+   "label": "OpenVector advanced: curve detail",
+   "default": 6,
+   "min": 1,
+   "max": 12,
+   "step": 1,
+   "help": "Higher follows every wiggle; lower draws long clean curves."
+  },
+  "ov_corners": {
+   "type": "choice",
+   "default": "yes",
+   "choices": [
+    {
+     "value": "yes",
+     "label": "Yes"
+    },
+    {
+     "value": "no",
+     "label": "No"
+    }
+   ],
+   "label": "OpenVector advanced: keep sharp corners"
+  },
+  "ov_minimum_pixels": {
+   "type": "number",
+   "label": "OpenVector advanced: smallest region (px)",
+   "default": 0,
+   "min": 0,
+   "max": 10000,
+   "step": 1
+  },
+  "ov_artifacts": {
+   "type": "choice",
+   "label": "OpenVector advanced: artefact rejection",
+   "default": "1",
+   "choices": [
+    {
+     "value": "0",
+     "label": "None"
+    },
+    {
+     "value": "1",
+     "label": "Moderate"
+    },
+    {
+     "value": "2",
+     "label": "Aggressive (JPEG noise, halos)"
+    }
+   ]
+  },
+  "ov_sensitivity": {
+   "type": "choice",
+   "label": "OpenVector advanced: colour sensitivity",
+   "default": "1",
+   "choices": [
+    {
+     "value": "0",
+     "label": "High (keeps close shades apart)"
+    },
+    {
+     "value": "1",
+     "label": "Medium"
+    },
+    {
+     "value": "2",
+     "label": "Low"
+    }
+   ]
+  },
+  "ov_cluster": {
+   "type": "choice",
+   "default": "yes",
+   "choices": [
+    {
+     "value": "yes",
+     "label": "Yes"
+    },
+    {
+     "value": "no",
+     "label": "No"
+    }
+   ],
+   "label": "OpenVector advanced: cluster similar colours"
+  },
+  "ov_antialias": {
+   "type": "choice",
+   "default": "yes",
+   "choices": [
+    {
+     "value": "yes",
+     "label": "Yes"
+    },
+    {
+     "value": "no",
+     "label": "No"
+    }
+   ],
+   "label": "OpenVector advanced: the picture is anti-aliased (soft edges)"
+  },
+  "ov_smooth_antialias": {
+   "type": "choice",
+   "default": "yes",
+   "choices": [
+    {
+     "value": "yes",
+     "label": "Yes"
+    },
+    {
+     "value": "no",
+     "label": "No"
+    }
+   ],
+   "label": "OpenVector advanced: smooth anti-aliased edges"
+  },
+  "ov_background": {
+   "type": "choice",
+   "label": "OpenVector: transparency",
+   "default": "preserve",
+   "choices": [
+    {
+     "value": "preserve",
+     "label": "Keep it transparent"
+    },
+    {
+     "value": "white",
+     "label": "Flatten onto white"
+    }
+   ]
+  },
+  "ov_layout": {
+   "type": "choice",
+   "label": "OpenVector: shape layout",
+   "default": "grouped-cutouts",
+   "choices": [
+    {
+     "value": "grouped-cutouts",
+     "label": "Cut out, grouped by colour (easiest to recolour)"
+    },
+    {
+     "value": "cutouts",
+     "label": "Cut out, shapes side by side"
+    },
+    {
+     "value": "stacked",
+     "label": "Stacked (smaller file)"
+    }
+   ]
+  },
+  "ov_thin_stroke": {
+   "type": "choice",
+   "default": "no",
+   "choices": [
+    {
+     "value": "yes",
+     "label": "Yes"
+    },
+    {
+     "value": "no",
+     "label": "No"
+    }
+   ],
+   "label": "OpenVector: thin outline on each shape (closes hairline gaps)"
+  },
+  "formats": {
+   "type": "multi",
+   "label": "Save as",
+   "default": [
+    "svg"
+   ],
+   "choices": [
+    {
+     "value": "svg",
+     "label": "SVG (always made)"
+    },
+    {
+     "value": "pdf",
+     "label": "PDF (print)"
+    },
+    {
+     "value": "eps",
+     "label": "EPS"
+    },
+    {
+     "value": "ai",
+     "label": "Illustrator (AI)"
+    },
+    {
+     "value": "dxf",
+     "label": "DXF (cutters, lasers, CAD)"
+    }
+   ],
+   "help": "PDF, EPS, AI and DXF need the OpenVector engine."
+  },
+  "ov_dxf": {
+   "type": "choice",
+   "label": "OpenVector: DXF curves",
+   "default": "dense-lines",
+   "choices": [
+    {
+     "value": "dense-lines",
+     "label": "Dense lines (most machines)"
+    },
+    {
+     "value": "sparse-lines",
+     "label": "Sparse lines"
+    },
+    {
+     "value": "splines",
+     "label": "Splines"
+    }
+   ]
+  },
+  "ov_shrink": {
+   "type": "choice",
+   "default": "no",
+   "choices": [
+    {
+     "value": "yes",
+     "label": "Yes"
+    },
+    {
+     "value": "no",
+     "label": "No"
+    }
+   ],
+   "label": "OpenVector: shrink pictures above 1.6 megapixels first (faster)"
+  },
+  "background": {
+   "type": "choice",
+   "label": "Background",
+   "default": "keep",
+   "choices": [
+    {
+     "value": "keep",
+     "label": "Keep it (transparent stays transparent)"
+    },
+    {
+     "value": "corners",
+     "label": "Cut away the corners' colour (a flat background)"
+    }
+   ]
+  },
+  "bg_tolerance": {
+   "type": "number",
+   "label": "Background tolerance",
+   "default": 24,
+   "min": 0,
+   "max": 128,
+   "step": 1,
+   "help": "How different from the corners' colour a pixel must be to stay."
+  },
+  "smooth": {
+   "type": "number",
+   "label": "Smoothing (median, px)",
+   "default": 0,
+   "min": 0,
+   "max": 15,
+   "step": 2,
+   "help": "0 = off; 3 or 5 removes noise and dithering, so fewer stray shapes."
+  },
+  "palette": {
+   "type": "number",
+   "label": "VTracer: Colours before tracing",
+   "default": 0,
+   "min": 0,
+   "max": 128,
+   "step": 1,
+   "help": "0 = off. 8 to 32 gives a few big, recolourable groups; the main control for how editable the SVG is."
+  },
+  "own_palette": {
+   "type": "text",
+   "label": "Or your own colours",
+   "max_length": 2000,
+   "default": "",
+   "help": "Hex colours (#ff2a6d #05d9e8 ...): every pixel takes the nearest. Overrides the count above."
+  },
+  "scale": {
+   "type": "number",
+   "label": "Trace at scale",
+   "default": 1,
+   "min": 0.25,
+   "max": 16,
+   "step": 0.25,
+   "help": "Above 1 gives smoother curves (and more points); below 1 fewer, simpler shapes. The SVG keeps the picture's own size."
+  },
+  "resample": {
+   "type": "choice",
+   "label": "Scaling",
+   "default": "smooth",
+   "choices": [
+    {
+     "value": "smooth",
+     "label": "Smooth (photos, painted art)"
+    },
+    {
+     "value": "nearest",
+     "label": "Hard pixels (pixel art)"
+    }
+   ]
+  },
+  "max_side": {
+   "type": "number",
+   "label": "Largest traced side (px)",
+   "default": 2048,
+   "min": 256,
+   "max": 8192,
+   "step": 64
+  },
+  "alpha_cut": {
+   "type": "number",
+   "label": "Transparency cut",
+   "default": 128,
+   "min": 1,
+   "max": 255,
+   "step": 1,
+   "help": "Pixels at least this opaque count as solid; soft edges would trace as rings."
+  },
+  "colormode": {
+   "type": "choice",
+   "label": "VTracer: Colour",
+   "default": "color",
+   "choices": [
+    {
+     "value": "color",
+     "label": "Colour"
+    },
+    {
+     "value": "binary",
+     "label": "Black and white"
+    }
+   ]
+  },
+  "hierarchical": {
+   "type": "choice",
+   "label": "VTracer: Shape layering",
+   "default": "stacked",
+   "choices": [
+    {
+     "value": "stacked",
+     "label": "Stacked: shapes on top of each other (smaller file)"
+    },
+    {
+     "value": "cutout",
+     "label": "Cut out: shapes side by side, never overlapping (easier to edit)"
+    }
+   ]
+  },
+  "mode": {
+   "type": "choice",
+   "label": "VTracer: Curves",
+   "default": "spline",
+   "choices": [
+    {
+     "value": "spline",
+     "label": "Smooth curves"
+    },
+    {
+     "value": "polygon",
+     "label": "Straight lines (pixel art, technical)"
+    },
+    {
+     "value": "none",
+     "label": "Pixel outlines, no fitting"
+    }
+   ]
+  },
+  "filter_speckle": {
+   "type": "number",
+   "label": "VTracer: Drop specks smaller than (px)",
+   "default": 4,
+   "min": 0,
+   "max": 128,
+   "step": 1
+  },
+  "color_precision": {
+   "type": "number",
+   "label": "VTracer: Colour precision (bits)",
+   "default": 6,
+   "min": 1,
+   "max": 8,
+   "step": 1,
+   "help": "Fewer bits merge similar colours."
+  },
+  "layer_difference": {
+   "type": "number",
+   "label": "VTracer: Gradient step",
+   "default": 16,
+   "min": 0,
+   "max": 128,
+   "step": 1,
+   "help": "Colour difference between stacked layers: higher = fewer bands in gradients."
+  },
+  "corner_threshold": {
+   "type": "number",
+   "label": "VTracer: Corner threshold (degrees)",
+   "default": 60,
+   "min": 0,
+   "max": 180,
+   "step": 1,
+   "help": "Turns sharper than this stay corners; the rest become curves."
+  },
+  "length_threshold": {
+   "type": "number",
+   "label": "VTracer: Segment length",
+   "default": 4.0,
+   "min": 3.5,
+   "max": 10,
+   "step": 0.5,
+   "help": "Shortest curve segment; higher = simpler outlines."
+  },
+  "max_iterations": {
+   "type": "number",
+   "label": "VTracer: Curve fitting passes",
+   "default": 10,
+   "min": 1,
+   "max": 50,
+   "step": 1
+  },
+  "splice_threshold": {
+   "type": "number",
+   "label": "VTracer: Splice threshold (degrees)",
+   "default": 45,
+   "min": 0,
+   "max": 180,
+   "step": 1,
+   "help": "Bends larger than this split a curve in two."
+  },
+  "path_precision": {
+   "type": "number",
+   "label": "VTracer: Decimal places in paths",
+   "default": 3,
+   "min": 0,
+   "max": 8,
+   "step": 1
+  },
+  "group": {
+   "type": "choice",
+   "label": "VTracer: Group shapes by colour",
+   "default": "no",
+   "choices": [
+    {
+     "value": "no",
+     "label": "No"
+    },
+    {
+     "value": "yes",
+     "label": "Yes: one group per colour (sets Cut out, so the look holds)"
+    }
+   ]
+  }
+ },
+ "outputs": [
+  "image",
+  "file"
+ ],
+ "model": null,
+ "licence": "OpenVector (MIT; its engine is an independent reimplementation matching Vector Magic Desktop 1.15's behaviour, per its own docs) and VTracer (MIT), both run locally; the vectors are yours",
+ "source": "https://github.com/Microck/openvector ; https://github.com/visioncortex/vtracer",
+ "group": "Vectorise",
+ "pick": "Vectorise"
+}

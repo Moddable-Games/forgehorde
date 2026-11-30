@@ -82,6 +82,7 @@ export function arrange(canvas, st, c) {
     g.strokeStyle = c.line; g.beginPath(); g.moveTo(0, top + LANE - 0.5); g.lineTo(w, top + LANE - 0.5); g.stroke();
     g.globalAlpha = D.audible(doc).includes(t) ? 1 : 0.4;
     if (t.kind === "audio") for (const clip of t.clips) drawClip(g, st, c, clip, top, colour, w);
+    else if (t.drum) drawDrumLane(g, st, c, t, top, colour, w);
     else drawNotesLane(g, st, t, top, colour, w, c);
     g.globalAlpha = 1;
   });
@@ -90,7 +91,7 @@ export function arrange(canvas, st, c) {
 }
 
 function drawClip(g, st, c, clip, top, colour, cw) {
-  const x = xOf(st, clip.at), w = D.beats(clip.length, st.doc.bpm) * st.zoom;
+  const x = xOf(st, clip.at), w = D.clipBeats(clip, st.doc.bpm) * st.zoom;
   const y = top + 4, h = LANE - 8;
   if (x > cw || x + w < KEYS) return;
   g.fillStyle = colour + "33"; g.fillRect(x, y, w, h);
@@ -102,20 +103,119 @@ function drawClip(g, st, c, clip, top, colour, cw) {
   g.fillStyle = colour;
   if (s) {
     const mid = y + h / 2, from = Math.max(x, KEYS), to = Math.min(x + w, cw);
-    const perPx = D.sec(1 / st.zoom, st.doc.bpm) * s.peaks.rate;
+    const rate = D.clipRate(clip, st.doc.bpm), pass = clip.loop ? clip.loop / rate : Infinity;   // song seconds per pass
+    const perPx = D.sec(1 / st.zoom, st.doc.bpm) * rate * s.peaks.rate;
     for (let px = from; px < to; px++) {
-      const i0 = Math.floor((clip.offset + D.sec((px - x) / st.zoom, st.doc.bpm)) * s.peaks.rate);
+      const tl = D.sec((px - x) / st.zoom, st.doc.bpm);
+      const i0 = Math.floor((clip.offset + (tl % pass) * rate) * s.peaks.rate);
       let m = 0;
       for (let i = i0, e = i0 + Math.max(1, perPx); i < e && i < s.peaks.length; i++) m = Math.max(m, s.peaks[i]);
       const a = Math.max(0.5, m * (h / 2 - 4));
       g.fillRect(px, mid - a, 1, a * 2);
     }
+    if (clip.loop) {   // where each pass starts again
+      g.strokeStyle = c.text; g.globalAlpha *= 0.5; g.setLineDash([3, 3]);
+      const beatsPer = D.beats(pass, st.doc.bpm);
+      for (let b = beatsPer; b < clip.span - 1e-6; b += beatsPer) {
+        const lx = Math.round(xOf(st, clip.at + b)) + 0.5;
+        if (lx < KEYS || lx > cw) continue;
+        g.beginPath(); g.moveTo(lx, y + 2); g.lineTo(lx, y + h - 2); g.stroke();
+      }
+      g.setLineDash([]); g.globalAlpha /= 0.5;
+    }
   } else {
     g.fillStyle = clip.src ? c.muted : c.bad; g.fillText(clip.src ? "loading..." : "missing sample (LMMS button: find it)", Math.max(x, KEYS) + 6, y + h / 2);
   }
   g.fillStyle = c.text; g.textBaseline = "top";
-  g.fillText((clip.orig || clip.src || "").split("/").pop(), Math.max(x, KEYS) + 5, y + 3);
+  const tag = clip.loop ? (clip.fit ? `  [loop, ${clip.fit} beats at the song's tempo]` : "  [loop]") : "";
+  g.fillText((clip.label || (clip.orig || clip.src || "").split("/").pop()) + tag, Math.max(x, KEYS) + 5, y + 3);
   g.textBaseline = "middle";
+}
+
+// A drum lane: each pattern clip as a block named for its pattern, its hits drawn small
+// (one row per kit sound), with a line where the pattern starts again.
+function drawDrumLane(g, st, c, t, top, colour, cw) {
+  const dr = t.drum, rows = dr.kit.length, y = top + 4, h = LANE - 8;
+  const byId = new Map(dr.patterns.map((p) => [p.id, p]));
+  for (const k of dr.clips) {
+    const pt = byId.get(k.pattern);
+    const x = xOf(st, k.at), w = k.span * st.zoom;
+    if (x > cw || x + w < KEYS) continue;
+    g.fillStyle = colour + "33"; g.fillRect(x, y, w, h);
+    g.strokeStyle = st.clip === k.id ? c.accent : colour;
+    g.lineWidth = st.clip === k.id ? 2 : 1;
+    g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    g.lineWidth = 1;
+    if (!pt) continue;
+    const len = D.patternBeats(pt), rowH = (h - 18) / rows;
+    g.fillStyle = colour;
+    for (let start = 0; start < k.span - 1e-6; start += len) {
+      dr.kit.forEach((kitRow, r) => {
+        const hits = pt.hits[kitRow.p] || [];
+        hits.forEach((v, i) => {
+          const at = start + i / D.STEPS_PER_BEAT;
+          if (!v || at >= k.span) return;
+          const hx = xOf(st, k.at + at);
+          if (hx < KEYS || hx > cw) return;
+          g.fillRect(hx, y + 16 + r * rowH, Math.max(2, st.zoom / D.STEPS_PER_BEAT - 1), Math.max(1, rowH - 1));
+        });
+      });
+      if (start > 0) {
+        const lx = Math.round(xOf(st, k.at + start)) + 0.5;
+        g.strokeStyle = c.text; g.globalAlpha *= 0.5; g.setLineDash([3, 3]);
+        g.beginPath(); g.moveTo(lx, y + 2); g.lineTo(lx, y + h - 2); g.stroke();
+        g.setLineDash([]); g.globalAlpha /= 0.5;
+      }
+    }
+    g.fillStyle = c.text; g.textBaseline = "top";
+    g.fillText(pt.name, Math.max(x, KEYS) + 5, y + 3);
+    g.textBaseline = "middle";
+  }
+}
+
+// The drum machine's step grid for the chosen pattern: a row per kit sound, a column per
+// 16th (bars run on to the right), louder hits drawn stronger. Returns the layout for clicks.
+export const STEP_W = 26, STEP_H = 26, NAME_W = 110;
+
+export function steps(canvas, st, c, t) {
+  const [g, w, h] = context(canvas);
+  g.fillStyle = c.bg; g.fillRect(0, 0, w, h);
+  const dr = t.drum, pt = dr.patterns.find((p) => p.id === dr.current) || dr.patterns[0];
+  if (!pt) return;
+  const n = D.patternBeats(pt) * D.STEPS_PER_BEAT;
+  const colour = c.series[st.doc.tracks.indexOf(t) % c.series.length];
+  g.font = "12px " + getComputedStyle(canvas).fontFamily;
+  g.textBaseline = "middle";
+  const playStep = st.audition && st.auditionAt != null ? Math.floor((st.auditionAt % D.patternBeats(pt)) * D.STEPS_PER_BEAT)
+    : st.playhead !== null ? stepAt(st, t, pt) : -1;
+  dr.kit.forEach((row, r) => {
+    const y = 8 + r * STEP_H;
+    g.fillStyle = c.text; g.fillText(row.name, 8, y + STEP_H / 2);
+    const hits = pt.hits[row.p] || [];
+    for (let i = 0; i < n; i++) {
+      const x = NAME_W + i * STEP_W - st.stepX0;
+      if (x + STEP_W < NAME_W || x > w) continue;
+      const beatStart = Math.floor(i / D.STEPS_PER_BEAT) % 2 === 0;
+      g.fillStyle = beatStart ? c.panel : c.panel2;
+      g.fillRect(x + 1, y + 1, STEP_W - 2, STEP_H - 2);
+      if (i % (D.STEPS_PER_BEAT * D.BEATS_PER_BAR) === 0 && i) { g.fillStyle = c.strong; g.fillRect(x - 1, y, 2, STEP_H); }
+      const v = hits[i] || 0;
+      if (v > 0) {
+        g.globalAlpha = 0.35 + 0.65 * Math.min(1, v);
+        g.fillStyle = colour; g.fillRect(x + 4, y + 4, STEP_W - 8, STEP_H - 8);
+        g.globalAlpha = 1;
+      }
+      if (i === playStep) { g.strokeStyle = c.accent; g.lineWidth = 2; g.strokeRect(x + 2, y + 2, STEP_W - 4, STEP_H - 4); g.lineWidth = 1; }
+    }
+  });
+}
+
+// The step the play head is on in this pattern (if a clip of it is playing there), else -1.
+function stepAt(st, t, pt) {
+  const at = st.playhead;
+  const k = t.drum.clips.find((x) => x.pattern === pt.id && at >= x.at && at < x.at + x.span);
+  if (!k) return -1;
+  return Math.floor(((at - k.at) % D.patternBeats(pt)) * D.STEPS_PER_BEAT);
 }
 
 // A notes lane looks like what plays it: a sample's waveform inside each note (LMMS's
@@ -123,12 +223,12 @@ function drawClip(g, st, c, clip, top, colour, cw) {
 // and LMMS instruments. A label at the left names the source.
 function drawNotesLane(g, st, t, top, colour, cw, c) {
   const src = D.sourceOf(t);
-  const name = (t.sampler?.orig || "").split("/").pop();
+  const name = (t.sampler?.orig || t.sampler?.src || "").split("/").pop();
   if (src.kind === "sample") drawSampleNotes(g, st, t, top, colour, cw, c);
   else if (src.kind === "missing") drawMissingNotes(g, st, t, top, cw, c);
   else drawNoteBars(g, st, t, top, colour, cw);
   const label = src.kind === "sample" ? `sample: ${name}` : src.kind === "missing"
-    ? `missing sample: ${name} (LMMS button: find it)` : src.kind === "lmms" ? (t.wam ? `notes played by ${src.label}` : `notes played by LMMS's ${t.lmms?.instrument || "instrument"}`)
+    ? `missing sample: ${name} (LMMS button: find it)` : src.kind === "kit" ? "notes played by a sample per key" : src.kind === "lmms" ? (t.wam ? `notes played by ${src.label}` : `notes played by LMMS's ${t.lmms?.instrument || "instrument"}`)
     : "notes played by the synth";
   g.font = "11px " + getComputedStyle(g.canvas).fontFamily;
   g.textBaseline = "top";

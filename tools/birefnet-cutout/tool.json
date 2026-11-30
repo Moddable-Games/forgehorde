@@ -1,6 +1,7 @@
 {
  "id": "birefnet-cutout",
- "name": "BiRefNet cut-out",
+ "name": "Cut out",
+ "order": 5,
  "summary": "Cut the main object out of an image with no clicks: BiRefNet finds the foreground on its own, including fine shapes (pipes, cables, railings). Gives a transparent PNG, the soft mask and a check image with the outline drawn. Compare with SAM cut-out (clicks) and the art check's fringe findings on the same picture.",
  "category": "image",
  "runtime": "audio",
@@ -59,5 +60,7 @@
  "model": "ZhengPeng7/BiRefNet",
  "model_name": "BiRefNet",
  "licence": "MIT (BiRefNet code and weights)",
- "source": "https://huggingface.co/ZhengPeng7/BiRefNet"
+ "source": "https://huggingface.co/ZhengPeng7/BiRefNet",
+ "group": "Cut out",
+ "pick": "Automatic"
 }

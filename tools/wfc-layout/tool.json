@@ -1,6 +1,7 @@
 {
  "id": "wfc-layout",
- "name": "WFC district layouts",
+ "name": "Layouts",
+ "order": 1,
  "model_name": "WaveFunctionCollapse",
  "summary": "New district layouts in the style of an example char-grid map (WaveFunctionCollapse, overlapping model), each checked for walkability: how much of the walkable ground joins up, the pockets cut off (outlined red) and which map edges the main area reaches. Best layouts first. Runs in seconds; no model.",
  "category": "map",

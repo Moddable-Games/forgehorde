@@ -1,7 +1,7 @@
 {
- "name": "ForgeHorde weather",
+ "name": "ForgeHorde",
  "author": "ForgeHorde",
  "licence": "ForgeHorde's own licence",
  "source": "",
- "about": "Rain, snow and fog over any picture or clip: ForgeHorde's own effects, written as plain ISF so other ISF hosts can use them too."
+ "about": "Rain, snow, fog and movement (motion blur, speed lines, zoom blur, focus lines), print halftone, neon bloom, video feedback and reaction-diffusion over any picture or clip: ForgeHorde's own effects, written as plain ISF so other ISF hosts can use them too."
 }

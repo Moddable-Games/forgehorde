@@ -1,4 +1,4 @@
-// Video editor (Studio section, #video[/<id>|/import]): our own editor for cutting the
+// Video editor (Edit section, #video[/<id>|/import]): our own editor for cutting the
 // pictures, videos and sounds the tools make into a film. Visual tracks hold pictures,
 // videos and titles that move, scale and fade over each clip (a parallax scene comes in
 // as one track per depth layer, still editable); audio tracks hold sounds. Films are
@@ -13,6 +13,10 @@ import { Engine } from "./film/engine.js";
 import * as ISF from "./fx/isf.js";
 import * as FX from "./fx/controls.js";
 import * as K from "./fx/keys.js";
+import * as X from "./film/export.js";
+import * as F from "./film/frames.js";
+import * as Loud from "./audio/loudness.js";
+import * as M from "./fx/mods.js";
 
 const IMPORT_KEY = "forge-video-import";   // the Gallery leaves {src, kind, name} here
 const POLL_MS = 4000;
@@ -152,8 +156,12 @@ async function checkServer() {
     s.warned = true;
     return;
   }
+  // their change comes in as one step: Undo takes it back (and Save keeps that)
+  const before = JSON.stringify(D.toJson(s.doc));
   setDoc(D.fromJson(await get(`/api/films/${s.doc.id}`)), true);
-  note(`Updated: ${mine.by} saved revision ${mine.rev}.`);
+  s.undo.push(before);
+  s.redo = [];
+  note(`Updated: ${mine.by} saved revision ${mine.rev}. Undo (Cmd-Z) takes their change back.`);
 }
 
 async function refreshList() {
@@ -222,7 +230,9 @@ function layout() {
       el("button.small", { type: "button", onclick: () => seek(0), title: "Back to the start (Home)" }, "To start"),
       u.time,
       el("button.small", { type: "button", onclick: newFilm }, "New"),
-      el("button.small", { type: "button", onclick: renderToGallery, title: "Record the film and keep it in the Gallery as MP4 and WebM" }, "Render to Gallery"),
+      el("button.small", { type: "button", onclick: renderToGallery, title: "Render the film (frame by frame, faster than playing it) and keep it in the Gallery as MP4 and WebM" }, "Render to Gallery"),
+      el("button.small", { type: "button", onclick: () => frames([s.time]), title: "Keep the frame at the play head in the Gallery as a PNG" }, "Grab frame"),
+      el("button.small", { type: "button", onclick: () => frames(null), title: "Twelve frames spread over the film in one picture, with their times, kept in the Gallery (with each frame)" }, "Contact sheet"),
       el("button.small.primary", { type: "button", onclick: () => save() }, "Save"), u.status),
     el("div.video-main", {},
       el("section.video-bin", { "aria-label": "Media" },
@@ -517,6 +527,10 @@ function snap(sec, skip) {
   let best = null, gap = SNAP_PX / s.zoom;
   const consider = (v) => { if (Math.abs(v - sec) < gap) { gap = Math.abs(v - sec); best = v; } };
   consider(0); consider(s.time);
+  if (s.doc.bpm) {   // the nearest beat
+    const beat = 60 / s.doc.bpm, b0 = s.doc.beat0 || 0;
+    consider(b0 + Math.round((sec - b0) / beat) * beat);
+  }
   for (const t of s.doc.tracks) for (const c of t.clips) if (c !== skip) { consider(c.at); consider(c.at + c.length); }
   return best;
 }
@@ -801,6 +815,7 @@ function effectControls(c) {
       else { apply(); touch(); schedule(); }
     }),
     ...keyControls(c, local, frame),
+    ...modControls(c),
     el("p.video-hint", {}, transition
       ? "Put its middle on the cut: it goes from the picture before the middle to the picture after it, over the clip's length. Its progress runs by itself; the other settings can be animated."
       : "The clip's opacity sets how strongly it shows; it works on every track below it."),
@@ -908,6 +923,11 @@ function drawInspector() {
       el("h3", {}, "Film"),
       field("Background", el("input", { type: "color", value: s.doc.background || "#000000",
         onchange: (e) => change(() => { s.doc.background = e.target.value; }, false) })),
+      field("Loudness of renders", choice(String(s.doc.master?.lufs || 0), [["0", "As mixed"], ...Loud.TARGETS.map(([v, l]) => [String(v), l])], (v) => {
+        if (+v) s.doc.master = { ...(s.doc.master || {}), lufs: +v }; else delete s.doc.master;
+      })),
+      ...tempoControls(),
+      versionPick(),
       el("p.video-hint", {}, "Click anything in the picture, or a clip on the timeline, to change it here."),
       el("p.video-hint", {}, "Pictures, videos and sounds come from the media on the left: click one to add it at the play head, or drag it onto a track. A parallax scene comes in as one track per depth layer."),
       el("p.video-hint", {}, "Keys: Space play, S split, Delete, arrow keys move a clip by a frame, Cmd-Z undo, Cmd-S save."));
@@ -943,7 +963,10 @@ function drawInspector() {
   if (c.type === "audio") {
     parts.push(el("div.video-grid2", {},
       field("From second", num(c.offset, (v) => { c.offset = Math.max(0, v); }, { min: 0 })),
-      field("Volume", num(c.gain ?? 1, (v) => { c.gain = Math.min(4, Math.max(0, v)); }, { step: 0.05, min: 0, max: 4 }))));
+      field("Volume", num(c.gain ?? 1, (v) => { c.gain = Math.min(4, Math.max(0, v)); }, { step: 0.05, min: 0, max: 4 }))),
+    ...duckControls(s.doc.tracks.find((t) => t.clips.includes(c))),
+    el("div.video-row", {}, el("button.small", { type: "button", onclick: () => captionsFor(c),
+      title: "Listen to this sound (Whisper, on this machine) and put what is said on a caption track, timed to the clip" }, "Make captions")));
   }
   if (c.type !== "transition") parts.push(el("div.video-grid2", {},
     field("Fade in (s)", num(c.fade_in || 0, (v) => { c.fade_in = Math.max(0, v); }, { min: 0 })),
@@ -951,6 +974,148 @@ function drawInspector() {
   if (c.from) parts.push(...movement(c));
   parts.push(el("div.video-row", {}, el("button.small.danger", { type: "button", onclick: deleteClip }, "Delete clip")));
   u.inspector.replaceChildren(...parts);
+}
+
+// ---- captions -------------------------------------------------------------------------
+
+const CAPTION_LINE = 42;   // characters per line, the usual subtitle limit
+
+// Words broken into at most two lines of about CAPTION_LINE characters.
+function captionLines(text) {
+  if (text.length <= CAPTION_LINE) return text;
+  const words = text.split(/\s+/), half = text.length / 2;
+  let run = 0, best = 1, gap = Infinity;
+  words.slice(0, -1).forEach((w, i) => { run += w.length + 1; if (Math.abs(run - half) < gap) { gap = Math.abs(run - half); best = i + 1; } });
+  return `${words.slice(0, best).join(" ")}\n${words.slice(best).join(" ")}`;
+}
+
+// The Captions tool on a sound clip; its lines become text clips on a caption track at the
+// top (made the first time), each timed to where it is said in the film.
+async function captionsFor(c) {
+  try {
+    const job = await send("POST", "/api/tools/captions/run", {
+      inputs: { audio: c.src.replace(/^upload:/, "") },   // a tool input takes the bare upload id
+      collection: "Video editor", label: `captions of ${D.nameOf(c.src)}` });
+    note(`Listening to ${D.nameOf(c.src)} for captions (job ${job.id})...`);
+    let done = null;
+    for (let tries = 0; tries < 400 && !done; tries++) {
+      await new Promise((r) => setTimeout(r, 2000));
+      const j = await get(`/api/jobs/${job.id}`);
+      if (j.status === "done") done = j;
+      else if (["failed", "error", "cancelled"].includes(j.status)) throw new Error(`The captions tool stopped: ${j.error || j.status}`);
+    }
+    if (!done) throw new Error("The captions are taking too long; they will be in the Gallery when done.");
+    const { cues } = await get(`/api/outputs/${job.id}/captions.json`);
+    const size = Math.round(s.doc.height * 0.045);
+    const y = s.doc.height / 2 - size * 1.9;
+    let added = 0;
+    change(() => {
+      let track = s.doc.tracks.find((t) => t.captions);
+      if (!track) { track = D.addTrack(s.doc, "visual", "Captions", 0); track.captions = true; }
+      for (const cue of cues) {
+        const a = Math.max(cue.start, c.offset), b = Math.min(cue.end, c.offset + c.length);
+        if (b - a < 0.2) continue;   // said outside the part of the sound the clip plays
+        const at = c.at + a - c.offset;
+        track.clips = track.clips.filter((k) => k.at + k.length <= at || k.at >= at + (b - a));   // a new caption replaces one in its place
+        track.clips.push(D.clipDefaults({ type: "text", text: captionLines(cue.text), at, length: b - a, size, weight: 600,
+          from: { y }, to: { y }, shadow: true }));
+        added++;
+      }
+      track.clips.sort((p, q) => p.at - q.at);
+    });
+    note(`${added} captions on the Captions track. Click one to change its words; renders keep them as SRT and VTT files too.`);
+  } catch (e) {
+    note(e.message, true);
+  }
+}
+
+// A sound track's ducking (as in the Audio editor): it drops while another sound track plays,
+// so music sits under a voice-over.
+// ---- tempo and modulators ---------------------------------------------------------------
+
+// The film's tempo: beat lines on the timeline, clips snapping to beats, and the beat for
+// modulators. Taken from a song made in the Audio editor when one is in the film.
+function tempoControls() {
+  const songs = songClips();
+  return [
+    el("div.video-grid2", {},
+      field("Tempo (bpm)", el("input", { type: "number", min: 20, max: 300, step: 0.5, value: s.doc.bpm || "", placeholder: "none",
+        onchange: (e) => change(() => { const v = +e.target.value; if (v >= 20 && v <= 300) s.doc.bpm = v; else { delete s.doc.bpm; delete s.doc.beat0; } }, false) })),
+      field("First beat at (s)", num(s.doc.beat0 || 0, (v) => { s.doc.beat0 = Math.max(0, v); }, { step: 0.01, min: 0 }))),
+    songs.length ? el("div.video-row", {}, el("button.small", { type: "button",
+      title: "Use the tempo of a song from the Audio editor that plays in this film, its first beat where its clip starts",
+      onclick: () => tempoFromSong(songs[0]) }, "Tempo from the song")) : null,
+  ].filter(Boolean);
+}
+
+// Sound clips that are renders of Audio editor songs (job:<id>/... from the audio-editor tool).
+function songClips() {
+  return s.doc.tracks.filter((t) => t.kind === "audio").flatMap((t) => t.clips).filter((c) => c.src?.startsWith("job:"));
+}
+
+async function tempoFromSong(c) {
+  try {
+    const job = await get(`/api/jobs/${c.src.slice(4).split("/")[0]}`);
+    let bpm = job.result?.data?.bpm;
+    const song = job.result?.data?.song;
+    if (!bpm && song) bpm = (await get(`/api/songs/${song}`)).bpm;   // renders kept before songs carried their tempo
+    if (!bpm) { note(`${D.nameOf(c.src)} is not a song from the Audio editor, so it has no tempo to take.`, true); return; }
+    // the clip starts `offset` seconds into the song, whose beats start at 0
+    const beat = 60 / bpm, first = (c.at - (c.offset || 0)) % beat;
+    change(() => { s.doc.bpm = bpm; s.doc.beat0 = Math.round(((first + beat) % beat) * 1000) / 1000; }, false);
+    note(`Tempo ${bpm} bpm from ${D.nameOf(c.src)}.`);
+  } catch (e) { note(e.message, true); }
+}
+
+// An effect's modulators: settings that move with the beat or with a sound track's loudness.
+function modControls(c) {
+  const params = M.modulatable(c.plugin);
+  if (!params.length) return [];
+  const sounds = s.doc.tracks.filter((t) => t.kind === "audio");
+  const edit = (fn) => change(fn, false);
+  const rows = (c.mods || []).map((m, i) => {
+    const parts = [
+      el("div.video-grid2", {},
+        field("Moves", choice(m.param, params.map((p) => [p.NAME, p.LABEL || p.NAME]), (v) => { m.param = v; })),
+        field("With", choice(m.source === "sound" ? `sound:${m.track}` : "beat",
+          [["beat", s.doc.bpm ? `Beat, ${s.doc.bpm}` : "Beat (no tempo)"], ...sounds.map((t) => [`sound:${t.id}`, t.name])],
+          (v) => { if (v === "beat") { m.source = "beat"; } else { m.source = "sound"; m.track = v.slice(6); m.band ||= "low"; } }))),
+    ];
+    if (m.source === "sound") {
+      parts.push(field("Part of the sound", choice(m.band || "all", M.BANDS, (v) => { m.band = v; })));
+    } else {
+      parts.push(el("div.video-grid2", {},
+        el("label.video-field", { title: "Pulse: a hit that falls away. Ramp up: rises to each beat. Swell: a smooth rise and fall. On, off: half on, half off" }, "Shape",
+          el("select", { onchange: (e) => change(() => { m.shape = e.target.value; }, false) },
+            M.SHAPES.map(([v, l]) => el("option", { value: v, selected: (m.shape || "pulse") === v }, l)))),
+        field("Repeats", choice(String(m.every || 1), M.EVERY.map(([v, l]) => [String(v), l]), (v) => { m.every = +v; }))));
+      if ((m.shape || "pulse") === "pulse") parts.push(field("Falls over (beats)", num(m.release ?? 0.5, (v) => { m.release = Math.min(8, Math.max(0.02, v)); }, { step: 0.05, min: 0.02, max: 8 })));
+    }
+    parts.push(el("div.video-row", {},
+      el("label.video-field", { title: "How far it pushes the setting, as a share of its range; below 0 pulls it down" }, "Depth",
+        el("input", { type: "range", min: -1, max: 1, step: 0.05, value: m.depth ?? 0.5, onchange: (e) => edit(() => { m.depth = +e.target.value; }) })),
+      el("button.small", { type: "button", title: "Remove this modulator", onclick: () => edit(() => { c.mods.splice(i, 1); if (!c.mods.length) delete c.mods; }) }, "Remove")));
+    return el("div.video-mod", {}, ...parts);
+  });
+  return [el("h4", {}, "Moves with the music"), ...rows,
+    el("div.video-row", {}, el("button.small", { type: "button",
+      title: "Make a setting follow the film's beat or a sound track's loudness, on top of its keys",
+      onclick: () => edit(() => { (c.mods ||= []).push(M.blank(c.plugin, s.doc)); }) }, "Add a modulator")),
+    c.mods?.some((m) => m.source !== "sound") && !s.doc.bpm ? el("p.video-hint", {}, "Beat modulators need the film's tempo: set it in the Film panel (click an empty part of the timeline).") : null,
+  ].filter(Boolean);
+}
+
+function duckControls(t) {
+  const others = s.doc.tracks.filter((u) => u.kind === "audio" && u !== t);
+  if (!t || !others.length) return [];
+  const d = t.duck || {};
+  const set = (k, v) => { t.duck = { amount: 9, threshold: 0.05, release: 0.25, ...t.duck, [k]: v }; };
+  const out = [field(`Track "${t.name}" ducks under`, choice(d.under || "", [["", "Nothing"], ...others.map((u) => [u.id, u.name])],
+    (v) => { if (v) set("under", v); else delete t.duck; }))];
+  if (d.under) out.push(el("div.video-grid2", {},
+    field("Drop (dB)", num(d.amount ?? 9, (v) => set("amount", Math.min(24, Math.max(1, v))), { step: 1, min: 1, max: 24 })),
+    field("Release (s)", num(d.release ?? 0.25, (v) => set("release", Math.min(1.5, Math.max(0.05, v))), { step: 0.05, min: 0.05, max: 1.5 }))));
+  return out;
 }
 
 // The clip's movement: its start, any points in between and its end, one shown at a time
@@ -1087,16 +1252,31 @@ async function renderToGallery() {
   canvas.height = s.doc.height;
   try {
     await Promise.all(s.doc.tracks.flatMap((t) => t.clips.filter((c) => c.type === "audio").map((c) => engine.sound(c.src))));
-    note(`Recording 0:00 of ${D.clock(s.doc.length)}. It plays through once, in real time.`);
-    const blob = await engine.record(s.doc, canvas, (t) => {
-      s.time = t; follow(); drawAll();
-      s.ui.status.textContent = `Recording ${D.clock(t)} of ${D.clock(s.doc.length)}...`;
-    });
+    let blob, said = "";
+    if (X.supported()) {
+      note(`Rendering 0:00 of ${D.clock(s.doc.length)}...`);
+      const r = await X.exportFilm(engine, s.doc, (t) => {
+        s.time = t; follow(); drawAll();
+        s.ui.status.textContent = `Rendering ${D.clock(t)} of ${D.clock(s.doc.length)}...`;
+      });
+      blob = r.blob;
+      said = ` Rendered in ${r.seconds.toFixed(1)} s (${(s.doc.length / r.seconds).toFixed(1)}x real time).`;
+      const l = r.loudness;
+      if (l?.after && Number.isFinite(l.after.lufs)) said += ` Sound ${l.after.lufs.toFixed(1)} LUFS, peak ${l.after.peak.toFixed(1)} dBFS${l.limited ? " (held below the target so the peak stays at -1 dBFS)" : ""}.`;
+    } else {
+      note(`Recording 0:00 of ${D.clock(s.doc.length)}. It plays through once, in real time.`);
+      blob = await engine.record(s.doc, canvas, (t) => {
+        s.time = t; follow(); drawAll();
+        s.ui.status.textContent = `Recording ${D.clock(t)} of ${D.clock(s.doc.length)}...`;
+      });
+    }
     note("Saving to the Gallery...");
     const r = await fetch(`/api/films/${s.doc.id}/render`, { method: "POST", credentials: "same-origin", body: blob });
     if (!r.ok) throw new Error(`render not saved: ${await r.text()}`);
     const done = await r.json();
-    note(`In the Gallery (collection Films): ${done.files.join(" and ")}.`, false,
+    const failed = (done.checks || []).filter((c) => !c.ok);
+    if (done.checks?.length) said += failed.length ? ` Check: ${failed.map((c) => c.said).join("; ")}.` : " Checked: length, picture and sound all as expected.";
+    note(`In the Gallery (collection Films): ${done.files.join(" and ")}.${said}`, failed.length > 0,
       el("a", { href: `/api/outputs/${done.job}/${done.files[0]}`, target: "_blank", rel: "noopener" }, "Watch"),
       ...done.files.map((f) => el("a", { href: `/api/outputs/${done.job}/${f}`, download: f }, `Download ${f.split(".").pop().toUpperCase()}`)),
       el("a", { href: `#gallery/Films/${done.job}` }, "Open in Gallery"));
@@ -1105,6 +1285,51 @@ async function renderToGallery() {
   } finally {
     s.recording = false;
     stop();
+  }
+}
+
+// Earlier saves of the film (each kept on the server): pick one to bring it back as unsaved
+// changes on top of the current film, so Save restores it and Undo returns to now.
+function versionPick() {
+  const box = el("div.video-versions", {}, field("Earlier versions", el("select", { disabled: true }, el("option", {}, "Loading..."))));
+  if (!s.doc.id) { box.replaceChildren(); return box; }
+  get(`/api/films/${s.doc.id}/versions`).then((list) => {
+    const when = (t) => new Date(t * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    const pick = el("select", { disabled: !list.length, onchange: async (e) => {
+      const rev = e.target.value;
+      if (!rev) return;
+      const old = await get(`/api/films/${s.doc.id}/versions/${rev}`);
+      change(() => {
+        const keep = { id: s.doc.id, rev: s.doc.rev, by: s.doc.by };
+        s.doc = Object.assign(D.fromJson(old), keep);
+      });
+      note(`Revision ${rev} is back as unsaved changes: Save keeps it, Undo returns to now.`);
+    } }, el("option", { value: "" }, list.length ? `${list.length} earlier (now: revision ${s.doc.rev})` : "None yet"),
+    ...list.map((v) => el("option", { value: v.rev }, `Revision ${v.rev}, ${v.by}, ${when(v.updated)} (${v.clips} clips)`)));
+    box.replaceChildren(field("Earlier versions", pick));
+  }).catch(() => box.replaceChildren());
+  return box;
+}
+
+// Frames as pictures in the Gallery: `times`, or twelve spread over the film.
+async function frames(times) {
+  if (s.recording) return;
+  if ((s.dirty || !s.doc.id) && !(await save())) return;
+  stop();
+  s.recording = true;
+  try {
+    const at = times || F.spread(s.doc, 12);
+    note(at.length > 1 ? `Drawing ${at.length} frames...` : "Grabbing the frame...");
+    const done = await F.keep(s.doc.id, await F.grab(engine, s.doc, at));
+    const pick = at.length > 1 ? done.files[0] : done.files.find((f) => f.endsWith("s.png")) || done.files[0];
+    note(at.length > 1 ? "Contact sheet in the Gallery (collection Films), with each frame." : `Frame ${D.clock(at[0])} in the Gallery (collection Films).`, false,
+      el("a", { href: `/api/outputs/${done.job}/${pick}`, target: "_blank", rel: "noopener" }, "View"),
+      el("a", { href: `#gallery/Films/${done.job}` }, "Open in Gallery"));
+  } catch (e) {
+    note(e.message, true);
+  } finally {
+    s.recording = false;
+    drawAll();
   }
 }
 

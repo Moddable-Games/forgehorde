@@ -1,5 +1,5 @@
-"""One search across ForgeHorde: research cards and their trial records, roadmap
-steps, tools, bench tasks and runs, eval sets and questions, jobs, reviews,
+"""One search across ForgeHorde: research and roadmap (docs/RESEARCH.md, docs/ROADMAP.md),
+trial records, tools, bench tasks and runs, eval sets and questions, jobs, reviews,
 saved conversations and the docs. Every hit links to the page that shows it.
 
 Plain word matching, no index: everything here is small (a few hundred
@@ -10,7 +10,7 @@ import json
 import re
 
 from . import bench, conversations, evals, jobs, reviews, tools
-from .config import CATALOG, ROOT
+from .config import ROOT
 
 LIMIT = 60
 
@@ -34,20 +34,10 @@ def _snippet(text, words, width=180, start_at_top=False):
 
 def _records():
     """(kind, title, body, href, when) for everything searchable."""
-    for p in sorted((CATALOG / "research").glob("*.json")):
-        card = json.loads(p.read_text())
-        body = " ".join(str(card.get(k, "")) for k in ("what", "fit_why", "next", "effort_why", "needs", "area", "checked", "licence", "status"))
-        yield "Research", card["name"], body, f"#research/{card['id']}", 0
-        for trial in card.get("trials", []):
-            path = ROOT / "docs" / "trials" / trial
-            if path.suffix == ".md" and path.exists():
-                text = path.read_text()
-                title = next((l.lstrip("# ").strip() for l in text.splitlines() if l.startswith("#")), trial)
-                yield "Trial record", f"{card['name']}: {title}", text, f"#research/{card['id']}", 0
-    roadmap = json.loads((CATALOG / "roadmap.json").read_text())
-    for section in roadmap["sections"]:
-        for step in section["steps"]:
-            yield "Roadmap", step["text"], f"{section['title']} {step.get('status', '')} {step.get('result', '')}", "#roadmap", 0
+    for path in sorted((ROOT / "docs" / "trials").glob("*.md")):
+        text = path.read_text()
+        title = next((l.lstrip("# ").strip() for l in text.splitlines() if l.startswith("#")), path.stem)
+        yield "Trial record", title, text, "#docs/RESEARCH.md", 0
     for t in tools.listing():
         yield "Tool", t["name"], " ".join(str(t.get(k, "")) for k in ("summary", "category", "model", "licence")), f"#tools/{t['id']}", 0
     for t in bench.public():
@@ -64,14 +54,17 @@ def _records():
         what = p.get("tool") or p.get("set") or p.get("task") or p.get("name") or p.get("repo") or ""
         yield "Job", f"{j['kind']}: {what}", f"{j['id']} {j['status']} {json.dumps(p)} {' '.join(j.get('log') or [])[-2000:]}", f"#jobs/{j['id']}", j.get("queued") or 0
     for r in reviews.listing():
-        yield "Waiting on you" if r["status"] == "waiting" else "Review", r["title"], f"{r['question']} {r.get('note', '')}", "#overview", r["created"]
+        yield "Waiting on you" if r["status"] == "waiting" else "Review", r["title"], f"{r['question']} {r.get('note', '')}", "#jobs", r["created"]
     for c in conversations.listing():
         yield "Conversation", c["title"] or "(untitled)", c["model"], f"#chat/{c['id']}", c.get("updated") or 0
     for path in sorted((ROOT / "docs").glob("*.md")):
         text = path.read_text()
-        for part in re.split(r"\n(?=## )", text):
+        # research and roadmap are long: one hit per card (###) there, per section (##) elsewhere
+        split = r"\n(?=###? )" if path.stem in ("RESEARCH", "ROADMAP") else r"\n(?=## )"
+        for part in re.split(split, text):
             head = part.splitlines()[0].lstrip("# ").strip() if part.strip() else path.stem
-            yield "Docs", f"{path.stem}: {head}", part, f"#docs/{path.stem}", 0
+            kind = {"RESEARCH": "Research", "ROADMAP": "Roadmap"}.get(path.stem, "Docs")
+            yield kind, f"{path.stem}: {head}", part, f"#docs/{path.name}", 0
 
 
 def search(q):

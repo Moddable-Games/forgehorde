@@ -1,6 +1,9 @@
 {
  "id": "kokoro-voices",
- "name": "Kokoro voices",
+ "name": "Voices",
+ "group": "Voices",
+ "pick": "Kokoro (54 voices, treatments)",
+ "order": 3,
  "summary": "Speak a line in any of Kokoro's 54 voices (9 languages), with an optional treatment from the Neon Knights set: radio, PA, vocoder, ring modulator, cyborg, hologram, narrator and more.",
  "category": "audio",
  "runtime": "audio",

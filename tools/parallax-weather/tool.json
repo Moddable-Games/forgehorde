@@ -1,6 +1,7 @@
 {
  "id": "parallax-weather",
- "name": "Parallax weather",
+ "name": "Weather",
+ "order": 3,
  "model_name": "No model",
  "summary": "Weather for a finished parallax scene: pick a video made by the Parallax tool and get one looping MP4 per weather (rain, snow, fog, embers, ash, leaves, petals, fireflies, spores, sand), or mixes such as storm rain with night fog. The scene is drawn again from the layers the Parallax job saved, so fog stays behind the ground and any figure stands in front of it, without depth, Klein or keying again. About 40 seconds per weather, plus a contact sheet of them all. Optionally the city's neon and windows flicker too.",
  "category": "video",

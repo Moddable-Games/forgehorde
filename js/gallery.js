@@ -1,15 +1,20 @@
-// Gallery: every picture and sound a tool job made, filtered by collection,
-// model, tool and words in the prompt. A collection (a trial, a batch) can be
-// laid out as prompts against models. Any item can be run again with its own
-// inputs, or used as the reference image for a new picture.
+// Gallery (Curate): every picture and sound a tool job made, as an inbox. Each file
+// waits for a title, a description and tags, then is kept, filed with a person or
+// place, archived or binned (curate.js). Filtered by status, tag, collection, model,
+// tool and words; a collection (a trial, a batch) can be laid out as prompts against
+// models. Any item can be run again with its own inputs, or used as a reference.
 import { openPicture } from "./sprite.js";
 import { openSound } from "./audio.js";
 import { openMedia } from "./video.js";
 import { openInDesign } from "./design.js";
 import { el, get, link, pageHead, send } from "./api.js";
+import { change, editor, selectionBar, statusTabs, tagList } from "./curate.js";
+import { typeLabel } from "./tools.js";
 
 const ALL = "";
-let state = { q: "", collection: ALL, model: ALL, tool: ALL, kind: ALL, layout: "grid", checks: false };
+let state = { q: "", collection: ALL, model: ALL, tool: ALL, kind: ALL, tag: ALL, status: "inbox", layout: "grid", checks: false };
+const chosen = new Set();   // "<job>/<file>" of the files picked in choose mode
+let choosing = false;
 try { state = { ...state, ...JSON.parse(localStorage.getItem("forge-gallery") || "{}") }; } catch { /* private window */ }
 const remember = () => { try { localStorage.setItem("forge-gallery", JSON.stringify(state)); } catch { /* ignore */ } };
 
@@ -18,36 +23,53 @@ const remember = () => { try { localStorage.setItem("forge-gallery", JSON.string
 export async function render(view, [arg, jobId]) {
   const items = await get("/api/gallery");
   if (arg) state.collection = arg === "all" ? ALL : decodeURIComponent(arg);
-  view.append(pageHead("Gallery", "Everything the tools have made, newest first. Pick a collection to compare its prompts across models; open a picture to see how it was made, run it again or use it as a reference."));
+  const choose = el("button", { type: "button", "aria-pressed": String(choosing), onclick: () => {
+    choosing = !choosing;
+    choose.setAttribute("aria-pressed", String(choosing));
+    choose.textContent = choosing ? "Done choosing" : "Choose files";
+    if (!choosing) chosen.clear();
+    draw();
+  } }, choosing ? "Done choosing" : "Choose files");
+  view.append(pageHead("Gallery", "Everything the tools make lands in the inbox, newest first. Give each file a title, a description and tags, then keep it, file it with a person or place, or archive it. Archived files can be deleted for good. Choose files to do that to many at once.", choose));
   if (!items.length) return view.append(el("p.empty", {}, "Nothing yet. Pictures and sounds appear here when a tool job finishes."));
 
   const dialog = el("dialog.gallery-zoom", {});
   const body = el("div.gallery-body", {});
   const bar = el("div.gallery-bar.panel", {});
-  view.append(bar, body, dialog);
+  const tabsRow = el("div", {});
+  const selection = el("div", {});
+  view.append(await tagList(), tabsRow, bar, selection, body, dialog);
+  dialog.addEventListener("close", () => draw());   // a file curated in its details leaves or moves in the grid
 
-  const draw = () => {
+  let note = "";
+  const draw = (said) => {
+    if (typeof said === "string") note = said;
     remember();
     const shown = filter(items);
+    tabsRow.replaceChildren(statusTabs(items.filter((i) => state.checks || !i.checker), state.status, (s) => { state.status = s; chosen.clear(); draw(""); }));
     bar.replaceChildren(...controls(items, shown, draw));
-    if (!shown.length) return body.replaceChildren(el("p.empty", {}, "Nothing matches these filters."));
-    const compare = state.layout === "compare" && state.collection;
-    body.replaceChildren(compare ? compareTable(shown, dialog) : grid(shown, dialog));
+    selection.replaceChildren(choosing ? selectionBar(chosen, shown, state.status, draw) : note ? el("p.small.curate-status", { role: "status" }, note) : "");
+    if (!shown.length) return body.replaceChildren(el("p.empty", {}, state.status === "inbox" && !filtered()
+      ? "The inbox is empty: everything has been curated." : "Nothing matches these filters."));
+    const compare = state.layout === "compare" && state.collection && !choosing;
+    body.replaceChildren(compare ? compareTable(shown, dialog) : grid(shown, dialog, draw));
   };
   draw();
   const linked = jobId && items.find((i) => i.job === jobId);
   if (linked) zoom(linked, dialog);
 }
 
-const filtered = () => !!(state.q || state.collection || state.model || state.tool || state.kind);
+const filtered = () => !!(state.q || state.collection || state.model || state.tool || state.kind || state.tag);
 
 function filter(items) {
   const words = state.q.toLowerCase().split(/\s+/).filter(Boolean);
-  return items.filter((i) => (state.checks || !i.checker || (state.tool && state.tool === i.tool_name))
+  return items.filter((i) => (state.status === "all" ? i.status !== "deleted" : i.status === state.status)
+    && (!state.tag || (i.tags || []).includes(state.tag))
+    && (state.checks || !i.checker || (state.tool && state.tool === i.tool_name))
     && (!state.collection || i.collection === state.collection)
     && (!state.model || i.model === state.model) && (!state.tool || i.tool_name === state.tool)
     && (!state.kind || i.kind === state.kind)
-    && words.every((w) => `${i.prompt || ""} ${i.label || ""} ${i.file}`.toLowerCase().includes(w)));
+    && words.every((w) => `${i.title || ""} ${i.description || ""} ${(i.tags || []).join(" ")} ${i.prompt || ""} ${i.label || ""} ${i.file}`.toLowerCase().includes(w)));
 }
 
 // One select per facet, each listing its values with counts among the items
@@ -70,7 +92,16 @@ function controls(items, shown, draw) {
     if (select.value !== state[key]) state[key] = select.value;
     return el("label.field", {}, el("span.label", {}, label), select);
   };
-  const search = el("input", { type: "search", placeholder: "Words in the prompt", value: state.q });
+  const search = el("input", { type: "search", placeholder: "Title, tags, description or prompt", value: state.q });
+  // tags: a file can carry several, so counted per tag
+  const others = items.filter((i) => { const keep = state.tag; state.tag = ALL; const ok = filter([i]).length === 1; state.tag = keep; return ok; });
+  const tagCount = {};
+  others.forEach((i) => (i.tags || []).forEach((t) => { tagCount[t] = (tagCount[t] || 0) + 1; }));
+  const tagSelect = el("select", { "aria-label": "Tag", onchange: () => { state.tag = tagSelect.value; draw(); } },
+    el("option", { value: ALL }, `All tags (${others.length})`),
+    Object.keys(tagCount).sort().map((t) => el("option", { value: t }, `${t} (${tagCount[t]})`)));
+  tagSelect.value = state.tag in tagCount ? state.tag : ALL;
+  if (tagSelect.value !== state.tag) state.tag = tagSelect.value;
   search.addEventListener("input", () => { state.q = search.value; clearTimeout(search.t); search.t = setTimeout(draw, 200); });
   const layout = el("div.checks", { role: "group", "aria-label": "Layout" },
     ["grid", "compare"].map((v) => {
@@ -83,6 +114,7 @@ function controls(items, shown, draw) {
   const total = shown.length;
   return [
     el("label.field.gallery-search", {}, el("span.label", {}, "Search"), search),
+    el("label.field", {}, el("span.label", {}, "Tag"), tagSelect),
     facet("collection", "collection", "Collection", "All collections"),
     facet("model", "model", "Model", "All models"),
     facet("tool", "tool_name", "Tool", "All tools"),
@@ -94,7 +126,7 @@ function controls(items, shown, draw) {
       "Show check outputs"))),
     el("p.muted.small.gallery-count", {}, `${total} ${total === 1 ? "item" : "items"}`,
       filtered() ? el("button.small", { type: "button", title: "Clear the collection, model, tool, kind and search filters",
-        onclick: () => { Object.assign(state, { q: "", collection: ALL, model: ALL, tool: ALL, kind: ALL }); draw(); } },
+        onclick: () => { Object.assign(state, { q: "", collection: ALL, model: ALL, tool: ALL, kind: ALL, tag: ALL }); draw(); } },
       `Show everything (${items.filter((i) => state.checks || !i.checker).length})`) : null),
   ];
 }
@@ -102,20 +134,26 @@ function controls(items, shown, draw) {
 const cost = (i) => [i.seconds != null ? `${Math.round(i.seconds)} s` : null, i.peak_gb ? `${i.peak_gb} GB` : null]
   .filter(Boolean).join(", ");
 
-function tile(i, dialog, caption = true) {
+function tile(i, dialog, caption = true, redraw = null) {
+  const id = `${i.job}/${i.file}`;
+  const open = () => (choosing && redraw ? (chosen.has(id) ? chosen.delete(id) : chosen.add(id), redraw()) : zoom(i, dialog));
   const media = i.kind === "image"
-    ? el("button.gallery-thumb", { type: "button", onclick: () => zoom(i, dialog), "aria-label": `Open ${i.file}` },
+    ? el("button.gallery-thumb", { type: "button", onclick: open, "aria-label": choosing ? `Choose ${i.title || i.file}` : `Open ${i.file}` },
       el("img", { src: i.thumb, alt: i.prompt || i.file, loading: "lazy" }))
     : i.kind === "audio" ? el("audio", { controls: true, preload: "none", src: i.url })
-    : i.kind === "scene" ? el("button.gallery-thumb.gallery-scene-thumb", { type: "button", onclick: () => zoom(i, dialog), "aria-label": `Open the 3D scene ${i.label || i.file}` },
+    : i.kind === "scene" ? el("button.gallery-thumb.gallery-scene-thumb", { type: "button", onclick: open, "aria-label": `Open the 3D scene ${i.label || i.file}` },
       el("img", { src: i.thumb, alt: `Still of the 3D scene ${i.label || i.file}`, loading: "lazy",
         onerror: (e) => e.target.remove() }),   // no still (Chrome missing): the badge alone
       el("span.gallery-scene-badge", { title: "Open to turn, zoom and export" }, "3D"))
     : el("video", { controls: true, preload: "metadata", src: i.url });
   // in a comparison cell, sounds and videos still say which they are (take, voice)
   const which = !caption && i.kind !== "image" && i.variant ? el("figcaption.muted.small", {}, i.variant) : null;
-  return el("figure.gallery-tile", {}, media, which, caption ? el("figcaption", {},
-    el("strong", {}, i.model), i.variant ? el("span", {}, i.variant) : null, el("span", { title: i.file }, i.label || i.file.split("/").pop()),
+  const pick = choosing && redraw ? el("label.curate-pick", {}, el("input", { type: "checkbox", checked: chosen.has(id),
+    onchange: (e) => { e.target.checked ? chosen.add(id) : chosen.delete(id); redraw(); } }), el("span.sr-only", {}, `Choose ${i.title || i.file}`)) : null;
+  return el("figure.gallery-tile" + (chosen.has(id) ? ".chosen" : ""), {}, pick, media, which, caption ? el("figcaption", {},
+    i.title ? el("strong.curate-title", {}, i.title) : null,
+    el(i.title ? "span" : "strong", {}, i.model), i.variant ? el("span", {}, i.variant) : null, el("span", { title: i.file }, i.label || i.file.split("/").pop()),
+    i.tags?.length ? el("span.curate-tags", {}, i.tags.map((t) => el("span.curate-tag", {}, t))) : null,
     // runs with several results (four stems, two videos): which one this is
     i.label ? el("span.muted.small", {}, i.file.split("/").pop()) : null,
     el("span.machine", {}, cost(i)),
@@ -123,8 +161,8 @@ function tile(i, dialog, caption = true) {
     !["image", "scene"].includes(i.kind) ? el("button.small", { type: "button", onclick: () => zoom(i, dialog) }, "Details") : null) : null);
 }
 
-function grid(items, dialog) {
-  return el("div.gallery-grid", {}, items.map((i) => tile(i, dialog)));
+function grid(items, dialog, redraw) {
+  return el("div.gallery-grid", {}, items.map((i) => tile(i, dialog, true, redraw)));
 }
 
 // A collection as a table: one row per label (the prompt it tried), one column
@@ -145,29 +183,113 @@ function compareTable(items, dialog) {
       }))))));
 }
 
+// How tools take this file: a run's output (job:<id>/<file>) or an upload id (People and Places
+// hold pictures made anywhere, uploaded).
+const refOf = (i) => i.upload || `job:${i.job}/${i.file}`;
+
+// The details panel from another page (People, Places): a file's picture and sidebar in a
+// dialog of its own. `src` is how the book stores it (job:<id>/<file> or an upload id); a run's
+// output gets the whole Gallery item (curate it, how it was made), an upload just its uses.
+// `extra` (a node) goes first in the sidebar: what the page knows about the file there.
+export async function openDetails(src, { kind = "image", name = "", extra = null, onClose = null } = {}) {
+  let i = null;
+  if (src.startsWith("job:")) {
+    const [job, ...rest] = src.slice(4).split("/");
+    i = (await get(`/api/gallery?job=${encodeURIComponent(job)}`)).find((x) => x.job === job && x.file === rest.join("/"));
+  }
+  // an upload, or a run's file the Gallery does not list (its job was cleared away): the file and its uses
+  i ||= { upload: src, kind, file: name || src, title: name,
+    url: src.startsWith("job:") ? "/api/outputs/" + src.slice(4) : `/api/uploads/${encodeURIComponent(src)}` };
+  const dialog = el("dialog.gallery-zoom", {});
+  document.body.append(dialog);
+  dialog.addEventListener("close", () => { dialog.remove(); onClose?.(); });
+  zoom(i, dialog, extra);
+}
+
+// Every installed tool that takes this kind of file, as one list grouped by type: a new tool
+// shows up here as soon as its tool.json has an image, audio or video input. Picking one opens
+// its form with this file filled in (nothing runs until Run). A tool with two inputs of the
+// kind (Parallax: picture, plate) is listed once per input.
+let toolList = null;
+const PICK_KEY = "forge-gallery-tool";
+// Tools that start better with more than the file: a reference keeps the prompt and a model that
+// takes references; a redraw keeps its own settings, anything else starts from its own prompt
+// (the tool's default prompt describes the Knight, so it is never left in); a video to sprites.
+const PREFILL = {
+  "image-models": (i) => ({ ...(i.tool === "image-models" ? i.inputs : { prompt: i.prompt || "" }),
+    model: i.tool === "image-models" && /Klein|Qwen/.test(i.model) ? i.inputs.model : "flux2-klein-4b" }),
+  "anime-redraw": (i) => (i.tool === "anime-redraw" ? i.inputs : { prompt: i.prompt || "" }),
+  "sprite-sheet": (i) => (i.kind === "video" ? { mode: "video" } : {}),
+};
+function toolPicker(i, rerun) {
+  const select = el("select", { "aria-label": "Tool" }, el("option", { value: "" }, "Loading tools..."));
+  const go = el("button.primary", { type: "button", disabled: true }, "Open the tool");
+  const about = el("p.small.muted.gallery-tool-about");
+  let choices = [];
+  const show = () => {
+    const c = choices[select.value];
+    go.disabled = !c;
+    about.textContent = c ? c.tool.summary || "" : "";
+  };
+  (toolList ||= get("/api/tools")).then((tools) => {
+    choices = tools.flatMap((t) => Object.entries(t.inputs || {})
+      .filter(([, spec]) => spec.type === i.kind && !spec.hidden)
+      .map(([name, spec], k, all) => ({ tool: t, name, label: all.length > 1 ? `${t.name}, as ${(spec.label || name).toLowerCase()}` : t.name })));
+    if (!choices.length) return select.replaceChildren(el("option", { value: "" }, `No tool takes ${i.kind === "audio" ? "a sound" : `a ${i.kind}`} yet`));
+    const groups = {};
+    choices.forEach((c, k) => (groups[c.tool.category] ||= []).push(el("option", { value: k }, c.label)));
+    select.replaceChildren(el("option", { value: "" }, "Pick a tool..."),
+      ...Object.entries(groups).sort(([a], [b]) => typeLabel(a).localeCompare(typeLabel(b)))
+        .map(([type, opts]) => el("optgroup", { label: typeLabel(type) }, opts)));
+    let last = null;
+    try { last = localStorage.getItem(PICK_KEY); } catch { /* private window */ }
+    const again = choices.findIndex((c) => `${c.tool.id}/${c.name}` === last);
+    if (again >= 0) select.value = String(again);
+    show();
+  }).catch((e) => select.replaceChildren(el("option", { value: "" }, e.message)));
+  select.addEventListener("change", show);
+  go.addEventListener("click", () => {
+    const c = choices[select.value];
+    if (!c) return;
+    try { localStorage.setItem(PICK_KEY, `${c.tool.id}/${c.name}`); } catch { /* ignore */ }
+    // Prompt and settings carry over; the earlier run's other files (a second reference) and
+    // its click points do not: the file sent is the only one filled in.
+    const start = { ...(PREFILL[c.tool.id]?.(i) || {}) };
+    Object.entries(c.tool.inputs || {}).forEach(([name, spec]) => {
+      if (["image", "audio", "video", "points"].includes(spec.type)) delete start[name];
+    });
+    rerun(c.tool.id, { ...start, [c.name]: refOf(i) });
+  });
+  return el("div.gallery-tool-pick.stack", {},
+    el("h3", {}, "Send to a tool"),
+    el("div.row", {}, select, go), about);
+}
+
 // The full picture with how it was made.
-function zoom(i, dialog) {
+function zoom(i, dialog, extra = null) {
   const rerun = (tool, inputs) => {
     sessionStorage.setItem("forge-rerun", JSON.stringify({ tool, inputs, collection: i.collection, label: i.label }));
     dialog.close();
     location.hash = `#tools/${tool}`;
   };
-  // A new picture from this one: same prompt, a model that takes references.
-  const asReference = () => rerun("image-models", {
-    ...(i.tool === "image-models" ? i.inputs : { prompt: i.prompt || "" }),
-    model: i.tool === "image-models" && /Klein|Qwen/.test(i.model) ? i.inputs.model : "flux2-klein-4b",
-    reference: `job:${i.job}/${i.file}`,
-  });
   const date = i.made ? new Date(i.made * 1000).toLocaleString() : "";
   dialog.replaceChildren(el("div.gallery-zoom-inner", {},
     el("div.gallery-zoom-media", {}, i.kind === "image" ? el("img", { src: i.url, alt: i.prompt || i.file })
       : i.kind === "audio" ? el("audio", { controls: true, src: i.url })
       : i.kind === "scene" ? scene(i)
       : el("video", { controls: true, src: i.url })),
+    // the sidebar scrolls on its own, so the picture stays in view: curate first, then
+    // how it was made (details folded), what to make from it, and how to keep a copy
     el("div.gallery-zoom-about.stack", {},
-      el("div.row", {}, el("h2.grow", {}, i.model, i.variant ? `, ${i.variant}` : ""), el("button.ghost", { type: "button", onclick: () => dialog.close() }, "Close")),
-      i.prompt ? el("p", {}, i.prompt) : null,
-      el("dl.gallery-facts", {},
+      el("div.row.gallery-zoom-head", {}, el("h2.grow", {}, i.title || i.model, !i.title && i.variant ? `, ${i.variant}` : ""),
+        el("button.ghost", { type: "button", onclick: () => dialog.close() }, "Close")),
+      extra,
+      sideTabs([
+        i.job ? ["curate", "Curate", editor(i, () => dialog.close())] : null,
+        i.job ? ["made", "Made", el("section.gallery-made.stack", {},
+        el("p.small.muted", {}, i.model, i.variant ? `, ${i.variant}` : "", ` by ${i.tool_name}`, cost(i) ? `, ${cost(i)}` : ""),
+        i.prompt ? el("p.gallery-prompt", {}, i.prompt) : null,   // the whole prompt: the tab has room for it
+        el("dl.gallery-facts", {},
         el("dt", {}, "Tool"), el("dd", {}, i.tool_name),
         i.seed != null ? [el("dt", {}, "Seed"), el("dd.num", {}, i.seed)] : null,
         cost(i) ? [el("dt", {}, "Took"), el("dd.machine", {}, cost(i))] : null,
@@ -176,14 +298,11 @@ function zoom(i, dialog) {
         el("dt", {}, "Licence"), el("dd", {}, i.licence || "not recorded"),
         el("dt", {}, "Made"), el("dd", {}, date, i.imported ? " (brought in from a script run)" : ""),
         el("dt", {}, "Job"), el("dd", {}, el("code", {}, i.job)),
-        parts(i.parts)),
-      el("div.row", {},
-        /-editor$/.test(i.tool) ? null : el("button.primary", { type: "button", onclick: () => rerun(i.tool, i.inputs) }, "Run again"),   // editor renders have no tool to rerun
-        i.kind === "image" ? el("button", { type: "button", onclick: asReference }, "Use as reference") : null,
-        // a picture becomes a moving depth scene (video and web page)
-        i.kind === "image" ? el("button", { type: "button", onclick: () => rerun("parallax", { image: `job:${i.job}/${i.file}` }) }, "Make a parallax scene") : null,
-        i.kind === "image" ? el("button", { type: "button", onclick: () => rerun("sprite-sheet", { image: `job:${i.job}/${i.file}` }) }, "Make a sprite sheet") : null,
-        i.kind === "image" ? el("button", { type: "button", onclick: () => openPicture(i.url, i.label || i.file.replace(/\.[^.]+$/, "")) }, "Open in Sprite editor") : null,
+        parts(i.parts)))] : null,
+        ["use", "Use", el("section.gallery-use.stack", {},
+        i.kind === "scene" ? null : toolPicker(i, rerun),
+        el("div.gallery-actions", {},
+        !i.tool || /-editor$/.test(i.tool) ? null : el("button.primary", { type: "button", onclick: () => rerun(i.tool, i.inputs) }, "Run again"),   // editor renders have no tool to rerun
         // a "Picture to layers" result opens as a design: text, subject and background as layers
         i.tool === "design-layers" ? el("button.primary", { type: "button", onclick: async (e) => {
           e.target.disabled = true;
@@ -191,20 +310,34 @@ function zoom(i, dialog) {
             const out = await send("POST", `/api/designs/from-job/${i.job}`, {});
             location.hash = `#design/${out.id}`;
           } catch (err) { e.target.disabled = false; e.target.textContent = err.message; }
-        } }, "Open as a design") : null,
-        i.kind === "image" ? el("button", { type: "button", onclick: () => openInDesign(`job:${i.job}/${i.file}`, i.label || i.file.replace(/\.[^.]+$/, "")) }, "Open in Design editor") : null,
-        i.kind === "video" ? el("button", { type: "button", onclick: () => rerun("sprite-sheet", { video: `job:${i.job}/${i.file}`, mode: "video" }) }, "Make a sprite sheet") : null,
-        // a sound feeds the audio tools: its parts, or its notes
-        i.kind === "scene" ? null : el("button", { type: "button", onclick: () => openMedia(`job:${i.job}/${i.file}`, i.kind, i.label || i.file.replace(/\.[^.]+$/, "")) }, "Open in Video editor"),
-        i.kind === "audio" ? el("button", { type: "button", onclick: () => openSound(`job:${i.job}/${i.file}`, i.label || i.file.replace(/\.[^.]+$/, "")) }, "Open in Audio editor") : null,
-        // a voice seeds new voices: the line spoken by someone who sounds close to it
-        i.kind === "audio" ? el("button", { type: "button", onclick: () => rerun("voice-clone", { voice: `job:${i.job}/${i.file}` }) }, "New voice from this") : null,
-        i.kind === "audio" ? el("button", { type: "button", onclick: () => rerun("stem-split", { audio: `job:${i.job}/${i.file}` }) }, "Split into stems") : null,
-        i.kind === "audio" ? el("button", { type: "button", onclick: () => rerun("audio-notes", { audio: `job:${i.job}/${i.file}` }) }, "Turn into notes") : null,
+        } }, "Open as a design") : null),
+        el("h3", {}, "Open in an editor"),
+        el("div.gallery-actions", {},
+        i.kind === "image" ? el("button", { type: "button", onclick: () => openInDesign(`${refOf(i)}`, i.label || i.file.replace(/\.[^.]+$/, "")) }, "Design") : null,
+        i.kind === "image" ? el("button", { type: "button", onclick: () => openPicture(i.url, i.label || i.file.replace(/\.[^.]+$/, "")) }, "Sprite") : null,
+        i.kind === "scene" ? null : el("button", { type: "button", onclick: () => openMedia(`${refOf(i)}`, i.kind, i.label || i.file.replace(/\.[^.]+$/, "")) }, "Video"),
+        i.kind === "audio" ? el("button", { type: "button", onclick: () => openSound(`${refOf(i)}`, i.label || i.file.replace(/\.[^.]+$/, "")) }, "Audio") : null,
         i.parts?.some((p) => p.kind === "page") ? link(i.parts.find((p) => p.kind === "page").url, "Open the web page") : null,
-        i.kind === "scene" ? el("a", { href: i.url, target: "_blank", rel: "noopener" }, "Open in its own tab") : link(i.url, "Open the file")),
-      keepIt(i))));
+        i.kind === "scene" ? el("a", { href: i.url, target: "_blank", rel: "noopener" }, "Open in its own tab") : link(i.url, "Open the file")))],
+        ["export", "Export", keepIt(i)],
+      ].filter(Boolean)))));
   dialog.showModal();
+}
+
+// The sidebar's sections as tabs, one shown at a time; the last one picked opens next time.
+const TAB_KEY = "forge-gallery-tab";
+function sideTabs(list) {
+  let current = "curate";
+  try { current = localStorage.getItem(TAB_KEY) || current; } catch { /* private window */ }
+  if (!list.some(([id]) => id === current)) current = list[0][0];
+  const panels = list.map(([id, , body]) => el("div.gallery-tab-panel", { id: `gallery-tab-${id}`, role: "tabpanel", hidden: id !== current }, body));
+  const buttons = list.map(([id, label]) => el("button", { type: "button", role: "tab", "aria-selected": String(id === current),
+    "aria-controls": `gallery-tab-${id}`, onclick: () => {
+      buttons.forEach((b, k) => b.setAttribute("aria-selected", String(list[k][0] === id)));
+      panels.forEach((p, k) => { p.hidden = list[k][0] !== id; });
+      try { localStorage.setItem(TAB_KEY, id); } catch { /* ignore */ }
+    } }, label));
+  return [el("div.gallery-tabs", { role: "tablist", "aria-label": "About this file" }, buttons), ...panels];
 }
 
 // A model-made page (the GLB coder's 3D scenes), live. It is code nobody has read, so it
@@ -224,16 +357,15 @@ function keepIt(i) {
   const panel = el("div.gallery-save", { hidden: true });
   const n = i.parts?.length || 0;
   return el("section.gallery-keep.stack", {},
-    el("h3", {}, "Keep it"),
     el("div.row", {},
       el("a.button", { href: i.url, download: baseName(i.file) }, "Download"),
       n ? el("a.button", { href: `/api/jobs/${i.job}/files.zip`, download: `${i.job}.zip`,
         title: "This file, its parts and their provenance in one zip" }, `Download with parts (${n})`) : null,
-      el("button", { type: "button", "aria-expanded": "false", onclick: (e) => {
+      !i.job ? null : el("button", { type: "button", "aria-expanded": "false", onclick: (e) => {
         panel.hidden = !panel.hidden;
         e.currentTarget.setAttribute("aria-expanded", String(!panel.hidden));
         if (!panel.hidden && !panel.childElementCount) savePanel(i, panel);
-      } }, "Save to a folder")),
+      } }, "Copy to a folder")),
     panel);
 }
 
@@ -284,14 +416,14 @@ async function savePanel(i, panel) {
 
   async function save() {
     const files = [i.file, ...(withParts?.checked ? i.parts.map((p) => p.file) : [])];
-    status.textContent = "Saving...";
+    status.textContent = "Copying...";
     try {
       const r = await fetch("/api/places/save", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
         body: JSON.stringify({ job: i.job, files, place: st.place, path: st.path, new_folder: fresh.value.trim(), replace: replace.checked }) });
       const done = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(done.detail || `not saved (${r.status})`);
       try { localStorage.setItem(PLACE_KEY, JSON.stringify({ place: st.place, path: st.path })); } catch { /* ignore */ }
-      status.replaceChildren(`Saved ${done.files.length} file${done.files.length > 1 ? "s" : ""}, each with its provenance:`,
+      status.replaceChildren(`Copied ${done.files.length} file${done.files.length > 1 ? "s" : ""}, each with its provenance:`,
         el("ul", {}, done.files.map((f) => el("li", {}, el("code", {}, f)))));
       if (fresh.value.trim()) { fresh.value = ""; browse(); }
     } catch (e) {
@@ -304,7 +436,7 @@ async function savePanel(i, panel) {
     where, filter, dirs, fresh,
     withParts ? el("label.sprite-check", {}, withParts, `With its parts (${i.parts.length})`) : null,
     el("label.sprite-check", { title: "Otherwise a file with the same name is kept and the new one is numbered" }, replace, "Replace files with the same name"),
-    el("button.primary", { type: "button", onclick: save }, "Save here"),
+    el("button.primary", { type: "button", onclick: save }, "Copy here"),
     status);
   browse();
 }

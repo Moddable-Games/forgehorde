@@ -5,6 +5,8 @@
 import * as D from "./doc.js";
 import * as K from "../fx/keys.js";
 import * as ISF from "../fx/isf.js";
+import * as M from "../fx/mods.js";
+import { sidechain } from "../audio/engine.js";
 
 export class Engine {
   constructor() {
@@ -119,7 +121,7 @@ export class Engine {
     if (t < cut) { this.draw(from.getContext("2d"), doc, t, null, index + 1); held(to, cut); }
     else { held(from, cut - step); this.draw(to.getContext("2d"), doc, t, null, index + 1); }
     const progress = Math.min(1, Math.max(0, (t - c.at) / c.length));
-    const out = ISF.apply(c.plugin, { ...K.paramsAt(c, c.plugin, t - c.at), progress }, { startImage: from, endImage: to }, t, W, H);
+    const out = ISF.apply(c.plugin, { ...M.apply(K.paramsAt(c, c.plugin, t - c.at), c, c.plugin, doc, t, this.loaded), progress }, { startImage: from, endImage: to }, t, W, H);
     g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(out || (progress < 0.5 ? from : to), 0, 0, W, H);   // a plain cut while the effect loads
@@ -161,7 +163,7 @@ export class Engine {
       // everything drawn so far (the tracks below) goes through the effect; the result
       // replaces it, mixed by the clip's opacity. Time is the film's, so an effect runs on
       // smoothly across cuts and renders the same every time.
-      const out = ISF.apply(c.plugin, K.paramsAt(c, c.plugin, t - c.at), g.canvas, t, g.canvas.width, g.canvas.height);
+      const out = ISF.apply(c.plugin, M.apply(K.paramsAt(c, c.plugin, t - c.at), c, c.plugin, doc, t, this.loaded), g.canvas, t, g.canvas.width, g.canvas.height);
       if (!out) return;
       g.save();
       g.setTransform(1, 0, 0, 1, 0, 0);
@@ -266,11 +268,17 @@ export class Engine {
   }
 }
 
-// Every audible sound clip from second `from`, starting at context time `when`.
-function schedule(ctx, outs, doc, loaded, from, when) {
-  const nodes = [];
+// Every audible sound clip from second `from`, starting at context time `when`. Each sound
+// track plays through its own bus, so it can duck under another (tr.duck, as in the Audio
+// editor: a voice-over pulls the music down).
+export function schedule(ctx, outs, doc, loaded, from, when) {
+  const nodes = [], buses = new Map();
   for (const tr of doc.tracks) {
     if (tr.kind !== "audio" || tr.mute) continue;
+    const bus = ctx.createGain();
+    for (const o of outs) bus.connect(o);
+    buses.set(tr.id, bus);
+    nodes.push(bus);
     for (const c of tr.clips) {
       const s = loaded.get(c.src);
       const end = c.at + c.length;
@@ -292,11 +300,14 @@ function schedule(ctx, outs, doc, loaded, from, when) {
         gain.gain.setValueAtTime(level, fadeAt);
         gain.gain.linearRampToValueAtTime(0, stop);
       }
-      src.connect(gain);
-      for (const o of outs) gain.connect(o);
+      src.connect(gain).connect(bus);
       src.start(start, c.offset + (a - c.at), end - a);
       nodes.push(src, gain);
     }
+  }
+  for (const tr of doc.tracks) {
+    const bus = buses.get(tr.id), tap = buses.get(tr.duck?.under);
+    if (bus && tap && tap !== bus) nodes.push(...sidechain(ctx, tap, bus.gain, tr.duck));
   }
   return nodes;
 }

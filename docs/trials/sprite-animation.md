@@ -36,3 +36,16 @@
 - Klein walk boards with the phases drawn as named poses (contact, passing...) or with a stick-figure pose board as the second reference.
 - Layered walks (SAM-cut legs) on the turnaround side views, which avoid the puppet's extra leg.
 - Exports for engines (RPG Maker MV/MZ 3 x 4, Aseprite JSON, Godot SpriteFrames), from the SpriteBrew card.
+
+## Round 2 (2026-11-25): Klein 9B, named poses, the pixel art style
+
+Collection "Sprite animation trial 2"; the same two characters and references as round 1. Contact sheets: `sprite-round2/hero.jpg`, `sprite-round2/medic.jpg`, `sprite-round2/wan.jpg`. The hero's prompts now say no face and no skin and use no gendered words.
+
+| Route | What it gave | Time | Verdict |
+|---|---|---|---|
+| A. Klein 9B turnaround board, seeds 7 and 8 | Front, left side, back, and the back again | about 2.5 min | Cleaner than 4B's (crisper outlines, sash and gauntlets kept, the hood's face stays shadow with red eyes). Both seeds and both characters drew the back view twice in place of the right side: mirror the left side instead. The medic's trousers are black from the front and blue jeans from behind |
+| B. Klein 9B walk board, every leg position named, seeds 7 and 8 | 4 to 5 figures (6 asked) | about 2.5 min | Facing now holds (all facing right; 4B flipped between frames). The hero is drawn three-quarter, not in profile. Medic seed 7: five near-identical mid-stride poses, round 1's failure again; seed 8 and the hero's seed 8 vary the legs (passing frames appear) but not in cycle order |
+| C. Klein 4B with the Pixel art style (adirik LoRA), named walk, 8 px cut | 5 figures | about 1.5 min | The cleanest pixel look, but figures face left and right in turn on both characters: not usable as a cycle |
+| D. Klein 9B walking key pose (round 1's puppet frame as layout), then Wan 2.2, then the Sprite sheet tool | 12 frames | key pose about 2.5 min, Wan about 9 min | The key pose is the best side view yet (stride, both boots, cloak trailing). Wan steps the legs but turns the figure towards the viewer in some frames, and the dusty pink background (not flat magenta) leaves red specks round the cut-out |
+
+**So far, after two rounds:** no model draws a usable walk cycle frame by frame. Klein 9B is the better source for still views (turnarounds, one key pose per direction); motion still has to come from elsewhere. Next to try: the layered walk (`tools/art/layered-walk.py` in Neon Knights: legs cut by SAM and swung, everything else rigid) on Klein 9B's side view and key pose, and Wan from a key pose redrawn on flat magenta so the cut-out is clean.

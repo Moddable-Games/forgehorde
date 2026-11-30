@@ -1,8 +1,8 @@
 # ForgeHorde
 
-A local console for open models and the tools built on them: chat with local LLMs, compare coding models on the same task, run model tools (voices first, images and audio next), and give agents the same access through a REST API and an MCP server, with scoped keys and an audit log.
+A private studio of open models that runs on your own machine. Characters, voices, pictures, music, film and 3D are made by local models wrapped as tools, finished in ForgeHorde's own editors, and kept with their licence and provenance. People and agents use the same tools: through the browser, a REST API or an MCP server, behind scoped keys and an audit log.
 
-Built to run on a 16 GB Apple Silicon laptop first, and to move to a server later with nothing but a settings change.
+No cloud service, no credits, no node graphs. Each model runs through its own engine, sandboxed with no network. Built on a 16 GB Apple Silicon laptop first; it moves to a bigger machine with a settings change.
 
 ## Quick start
 
@@ -19,13 +19,29 @@ The Design editor's print PDF needs Ghostscript (`brew install ghostscript`); ev
 
 ## What is in it
 
-- **Compare** one prompt across several models, side by side.
-- **Chat** with any Ollama or MLX model: system prompts (and saved ones), thinking on or off, saved conversations, model switching mid-chat, tokens per second on every answer.
-- **Coding bench**: 20 tasks from our own tools; one task or all of them to several models in turn, answers side by side, the task's tests run on each answer, and a scoreboard per suite.
-- **Tools** as plug-ins (`tools/<id>/tool.json` + `run.py`), each in the Python environment that already has its model. Kokoro voices with radio, PA, vocoder and other treatments; SAM 2.1 cut-outs from clicks on an image; Stable Audio Open ambience loops checked by CLAP.
-- **Jobs**: one heavy job at a time, so models never fight over memory.
-- **Research cards** for repos and datasets under consideration (licence, what it does, fit, effort), only ones that run fully on your own machine with no paid service, and a **roadmap**.
-- **REST API** (`/api`, live reference at `/api/docs`) and **MCP** (`/mcp`), both behind per-agent keys with scopes `chat`, `run-tools`, `read-outputs`, `admin`. Keys live in the macOS Keychain; ForgeHorde stores only hashes. Every call is logged.
+The app is grouped by the work being done:
+
+- **Plan**: chat with local models (Ollama and MLX), and compare several on the same prompt.
+- **Define**: People, Places and Scripts. A character keeps its rules (a face never shown, say), approved pictures, poses and voice; a place its pictures and map; a script its panels and lines. The drawing and voice tools read them.
+- **Ideate**: 36 tools, each a form, a REST call and an MCP call.
+  - Image: generate (FLUX.2 Klein, Z-Image, Anima, SDXL, pixel art), redraw and upscale, cut out, depth and layers, facesets, sprite sheets and walks, layers for animation, PBR materials, vectors.
+  - Audio: music (ACE-Step, Stable Audio 3), sound and ambience, voices (Kokoro, acted and cloned voices with VoxCPM2 and four more, voices described in words), captions, sound and voice checks, stems and notes.
+  - Video and 3D: video from pictures, talking heads, parallax scenes with weather, turnarounds, 3D models from pictures.
+- **Edit**: ForgeHorde's own Sprite, Audio, Video, Design and Scene editors, saved on the server so the page and an agent edit the same project. Open-format plug-ins: ISF shader effects (including 290 procedural material studies) and WAM instruments and effects. LMMS projects in and out; print PDF from the Design editor; Make realistic turns a low-poly model into a textured one.
+- **Curate**: a Gallery that works as an inbox. Every result waits for a title, tags and a decision: kept, filed with a person or place, or archived.
+- **Analyze**: the job queue (one heavy model at a time on a small machine, with memory peaks per job), evaluations on your own data with and without retrieval, and a coding bench.
+- **Govern**: per-agent keys kept in the macOS Keychain (only hashes stored), every call logged, and decisions an agent asks for wait for the owner.
+
+## What it is for
+
+Each project below uses ForgeHorde's models and tools; open work is in the [issues](https://github.com/msmalley/forgehorde/issues).
+
+- **[Neon Knights](https://github.com/msmalley/neon-knights)**: The RPGJS cyberpunk city (District 42): voices, music, ambience, cut-outs, art clean-up, depth scenes and video made locally instead of through paid services.
+- **A model on Moddable's own data**: A local model that knows Moddable's rulebooks, engine and tools: first by looking things up (retrieval), then, only if the evaluation shows a gap, by fine-tuning.
+- **The House**: Moddable's AI opponent in solo play and the name of its Discord bot (game designer persona in the Nukes playtest channel). A local model could play its voice: rules answers and playtest replies, drafted for Mark's approval.
+- **[Closing engine issues](https://github.com/Moddable-Games/moddable-engine)**: Long term: open coding assistants driving local models to work through moddable-engine's GitHub issues on throwaway branches, checked by the engine's own tests.
+- **One studio for every asset**: Everything ForgeHorde makes stays editable: pixel, music and video editors in ForgeHorde's own look, with the tools callable from inside them, so generated work and hand work meet in one place.
+- **ForgeHorde itself**: The console that runs all of this: jobs, keys, the agent API and MCP, and later serving it beyond this laptop.
 
 ## Docs
 
@@ -33,20 +49,83 @@ The Design editor's print PDF needs Ghostscript (`brew install ghostscript`); ev
 - [REST API](docs/API.md)
 - [MCP](docs/MCP.md)
 - [Writing a tool](docs/PLUGINS.md)
+- [Roadmap](docs/ROADMAP.md): what has been built, section by section
+- [Research](docs/RESEARCH.md): every model and repository tried, with licences and verdicts; trial write-ups in `docs/trials/`
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `server/forge/` | FastAPI server: config, auth, keys, audit, jobs, backends (Ollama, MLX), conversations, tools, bench, corpus, evals, overview, routes, MCP |
+| `server/forge/` | FastAPI server: config, auth, keys, audit, jobs, backends (Ollama, MLX), conversations, tools, bench, corpus, evals, ladder, routes, MCP |
 | `index.html`, `css/`, `js/` | The UI: plain HTML, CSS and ES modules, no build step |
 | `tools/` | Tool plug-ins |
-| `catalog/` | Research cards, roadmap, bench tasks, saved prompts (JSON) |
-| `docs/` | The guides above, also shown in the UI |
-| `bin/` | `forge` (start), `forge-key` (keys), `forge-mcp-headers` (agent key from the Keychain), `corpus-build.py` (text corpus with licences), `eval-check.py` and `eval-run.py` (evaluation sets), `bench-check.py`, `roadmap-format.py` |
+| `catalog/` | Bench tasks, evaluation sets, corpus sources, design presets, saved prompts (JSON) |
+| `docs/` | The guides above (also shown in the UI), roadmap, research and trial write-ups |
+| `bin/` | `forge` (start), `forge-key` (keys), `forge-mcp-headers` (agent key from the Keychain), `corpus-build.py` (text corpus with licences), `eval-check.py` and `eval-run.py` (evaluation sets), `bench-check.py` |
 | `data/` | Conversations, outputs, jobs, audit log, key hashes (not in git) |
 
 ## Changelog
+
+#### 2026-11-30
+- Talking head tool (Ampixa talkinghead, Apache 2.0, Core ML on the GPU, about 70 ms a frame): a portrait and a voice line make a speaking video. Works on anime facesets and photographs; high-resolution photorealistic portraits hold up best; fails when the mouth is hidden
+- Expressive speech tool: five voice models on MLX (VoxCPM2 the default, Chatterbox, Qwen3-TTS clone and acted, Dia) that clone a voice and act to an instruction. VoxCPM2 clones from the recording alone when instructed, as giving it the recording's words too made it read the instruction aloud
+- Layers for animation tool (See-through, code Apache 2.0, weights OpenRAIL++): one anime character to a PSD of up to 23 named, inpainted layers with depth, for rigging. Runs on the Mac GPU after a small patch; at 768 px it took 67 minutes and about 21 GB, so it runs alone
+- glsl-studies (MIT): 290 procedural material studies packed as an ISF effect pack (284 listed; six that draw black left out)
+- Audio tools grouped like the image tools: Generate, Voices, Listen, Split
+- The Overview, Roadmap and Research pages left the app: open work is now GitHub issues (labelled next, later, idea, parked and by area), finished work is `docs/ROADMAP.md`, every model and repo tried is `docs/RESEARCH.md` (both shown under Docs and found by search). Waiting on you moved to Jobs, the Moddable model ladder to Evals (`GET /api/ladder`), score history to Bench; old addresses redirect
+
+#### 2026-11-29
+- PBR maps: PBRify Remix (CC0, 0.4 s) is the default after a four-way comparison on game textures; Marigold kept for delighting and metal; StableMaterials and MatFuse as generators
+- Scene editor: ground (none, contact shadows, or the HDR's own floor), texture tiling, height as displacement, and path-traced pictures
+- Make realistic (Scene editor): a low-poly model is photographed from four sides, redrawn by Klein and projected back onto the model as its texture; a 72-triangle vending machine in about 2 minutes
+- Gallery: 3D models are listed as parts of their picture
+
+#### 2026-11-28
+- Scene editor (Edit > Scene): the three.js editor in a sandboxed frame with Poly Haven HDRs (CC0), scenes saved on the server, renders kept in the Gallery
+- Rig walk tool: a four-way walk sheet from one standing character, its legs and arms rigged with OpenBone (MIT)
+- Vectorise tool: OpenVector the default engine beside VTracer, every setting exposed, exports to SVG, PDF, EPS, AI and DXF
+- Described voices tool (Robin): a voice made from a written description, English and Japanese
+- Image tools in six tabs (Generate, Redraw, Cut out, Characters, Vectorise, Describe), each tool with a short picker label
+- Audio editor: looped clips, copied blocks, a drum machine with step patterns and drum banks (LMMS factory kits and local sample packs), ducking and loudness targets
+- Video editor: frame-by-frame export, render checks (black frames, silence, loudness), a Captions tool (Whisper) giving a caption track and SRT/VTT, versions, and undoable agent edits
+- ISF effects: Halftone, Bloom, Feedback, Reaction Diffusion; effect settings can follow the film's beat or a sound track's band
+
+#### 2026-11-25
+- Music tool: Stable Audio 3 beside ACE-Step. Stable Audio 3 sounds more polished and is about 15 times faster; ACE-Step keeps lyrics, vocals and the planner (docs/trials/stable-audio-3.md)
+
+#### 2026-11-24
+- Jobs: each card shows its id (a link to that card); a failed job opens What went wrong (plain words for a stop signal, its last log lines, the trace) instead of a link to the whole log; failed and cancelled tool runs have Run again (their form, same inputs); Logs link each event to its own job
+- Jobs: a waiting tool run can be edited before it starts (Edit opens its tool's form with its inputs; Save changes keeps its place and priority; checked as at submit; refused once it has started). API `PUT /api/jobs/{id}`
+- Tool forms: every picture, sound or video input has a Remove button, so a filled-in reference can be left out before Run; sending a Gallery file to a tool fills in only that file (the earlier run's second reference and click points stay behind; Run again still repeats the run exactly)
+- Generate (FLUX.2 Klein 4B): Style, Pixel art (the adirik pixel art LoRA, Apache 2.0; no trigger word, which the model painted onto signs), with a strength, and True pixels (an 8 or 16 px block cut saved beside the picture). Chosen in a trial of four free pixel art LoRAs (docs/trials/pixel-loras.md); PixelArtRedmond, the Limbicnation sprite LoRA and the mndf map repaint were dropped. LoRA files live in `~/.local/share/forge/loras` (the engine sandbox cannot read the project).
+- Design editor, Details (beside the name; opens for a new design): description, set, tags and Offer as a template, saved with the design. The Open list groups designs by set. Keep in Gallery files the export in the design's set as its collection (Designs when there is none), titled, described and tagged from the design. Comic issues built from a script go in a set named after the issue. `GET /api/designs/sets`; MCP saves carry the same fields.
+- Design editor: drag a layer up or down the layers list to put it in front of or behind another (also into or out of a group); To front and To back beside Forward and Back; Cmd-] and Cmd-[ move the selected layer a step, with Shift all the way.
+- Details popup, Use tab: one "Send to a tool" list holds every installed tool that takes the file (grouped by type, built from each tool.json, so new tools appear on their own; the last pick is remembered). Picking one opens its form with the file filled in. Editors sit in their own row.
+
+#### 2026-11-23
+- Design is now Ideate (the tools). Write is now Plan (Chat, Compare): Chat is to become the guide to ForgeHorde that runs its tools for you; for now it stays the model test bench. Scout is now Facts (People, Places, Scripts). Scripts holds the stories in words as Markdown: a list beside one editor panel (formatted text with a toolbar, or Markdown), saved with a version so two editors never overwrite each other unseen. Comic Issue 1's script is the first
+- Curate is an inbox: every file a tool makes waits in the Gallery's Inbox until it is given a title, a description and tags, then kept, filed with a person or place (People, Places, or a new one made there and then), or archived. Tabs by status with counts; a tag filter; search covers titles, descriptions and tags. Choose files to keep, archive, tag or file many at once. Only archived files can be deleted, for good, after a confirm, and never while anything uses them (a design, sprite, song or film, a person or place, or another job that took it as input): the file's details say where it is used. Each result of a run is curated on its own; the run's other files (layers, the web page) go only with its last result. A file you have not moved yourself counts as kept only once it is approved on a person or place; filed and waiting for review, it stays in the Inbox. Your own move always wins. Stored apart from the jobs (data/curation.json), so a file's provenance is never changed
+- Redraw from the Gallery: a Redraw button in a picture's Use tab opens the Redraw tool with that picture and its prompt (a redraw brings its own settings)
+- Redraw takes ticked models and strengths (0.35 to 0.95, now with 0.45 and 0.65) and makes every combination in one run, loading each model once, with a comparison sheet (a row per model, a column per strength). A single combination keeps its old file name. Tool forms gain a ticked-choices input type
+- People and Places: clicking a picture opens the Gallery's details panel (curate it, how it was made, Redraw, reference, editors, export), with its note on that person or place at the top of the sidebar; the note field under each tile is gone. Uploaded pictures (game art) get the Use and Export tabs
+
+#### 2026-11-22
+- Sections named for the work done in them: Write (Chat, Compare), Scout (People, Places), Design (the tools), Edit (Sprite, Audio, Video, Design), Curate (Gallery), Analyze (Jobs, Evals, Bench, Overview, Roadmap, Research, Corpus) and Govern (Keys, Logs, Docs). Page addresses are unchanged; Jobs keeps its filters as tabs on its own page
+- Places, beside People: buildings, streets, rooms and landmarks as their own objects, with the same review flow (kept, rejected, notes) and their own media kinds (game picture, on the map, photo, in its street, interior, music, ambience, flythrough) and characteristics (kind, map, position, game piece, size, signs, lighting, neighbours, rooms, people, music). REST /api/locations (the same routes as /api/cast); MCP list_places, get_place, place_reference, add_to_places. People and Places share one store and one page script
+- Anima, a new tool: anime pictures from words with CircleStone Labs' Anima (2B), which follows a written description far better than the SDXL anime models. Default setup: the aesthetic model with the Turbo LoRA (10 steps, about 2 minutes a picture); a tiny decoder (TAEHV) turns its output into a picture in a second instead of a minute. Up to about 0.6 megapixels on a 16 GB Mac
+- Redraw offers Anima beside Animagine and Illustrious (Turbo LoRA or aesthetic), and so do a comic's issue and panel styles. Anima rebuilds the shot sooner than the other two: about 0.45 to 0.55 keeps a panel's framing
+- Faceset, a new tool: a character's 12 dialogue expressions from one picture of them, drawn by FLUX.2 Klein (each an edit of the neutral portrait, so the face holds), laid out as an RPGJS Studio faceset (1024 x 1024, 3 x 4 cells, Studio's order) with a labelled check sheet and each portrait on its own. A hidden-face mode acts with the eyes, the head and the hands
+
+#### 2026-11-21
+- Cast holds sounds and videos beside pictures (voice samples, spoken lines, theme music, motion clips; made in ForgeHorde or anywhere else), each kept or rejected like a picture, and a list of characteristics (kind, gender, pronouns, heritage, age, height, build, skin, hair, eyes, face, marks, outfit, colours, props, personality, speech, languages, origin, occupation). "Not decided" or "never shown" keeps a characteristic out of every prompt; Use in Generate now writes the character's description, characteristics and rules (a hidden face spelled out) into the prompt
+- Linked balloons: one speaker's run of balloons drawn as a single shape (the lobes joined by a neck, no edge between them; caption boxes stacked into one box), each part with its own words, fit check and drag handle; comic pages from a script link a speaker's lines in a row automatically. Balloon outlines now round the same way in the browser and on the server (they differed on exact halves)
+- Cast, a new top-level page: characters as their own objects, with how they look in words, rules (face never shown, no gendered words), Redraw tags and Avoid list, the words that name them in a script, voice, and pictures (references, poses, game art, facesets, scenes) each kept or rejected with a note. Tools and agents use only kept pictures; a panel can ask for a character in a pose (REST /api/cast/<id>/reference?pose=back; MCP list_cast, get_character, character_reference, add_to_cast)
+- Queue control: urgent, normal and overnight priorities; waiting jobs move to the top, up, down or to the bottom; each lane pauses and resumes (the running job finishes, the pause holds across restarts); every waiting job of a collection cancels at once; start and run times estimated from past runs. Queued jobs now survive a restart, and a job a restart interrupted runs again once. Idle Ollama models are unloaded before a heavy job starts. On the Jobs page, by REST (/api/queue) and by MCP (queue, steer_job, cancel_jobs)
+- Tools renamed to one or two words and ordered within each tab row (Generate first): Generate, SDXL, Redraw, Clean, Cut out, Click cut, Layers, Upscale, Depth, Describe, Sprites, Turnaround; Voices, Clone voice, Music, Ambience, Stems, To notes, Sound check, Voice check; video Generate, Parallax, Weather; Model code; Layouts
+- Comics in the Design editor: panel layers (a picture cropped to the panel with zoom and focus, a border, its script reference, its own style or the issue's, every earlier picture kept as a version, Redraw from the panel) and balloon layers (speech, whisper, thought, shout, radio, caption; a tail dragged onto the speaker; words checked against the space; Fit to words). The same in the editor, PNG, PDF, SVG and PSD
+- Comic pages from a script (/api/designs/from-script): pages laid out panel by panel, every line lettered in its kind of box, sound effects in Bangers, words made smaller where they would cover a panel, a cover with the title
+- Redraw tool (was Anime redraw): an Avoid box for things the picture must not show
+- Bangers and Comic Neue (SIL OFL 1.1) bundled for lettering
 
 #### 2026-11-20
 - Tidy-up (about 55 GB freed): Wan 2.1, Qwen-Image 2.1 and its Turbo, MiMo-V2.6 9B and Gemma 4 E4B removed, with an old ACE-Step copy, a second TripoSR and install caches. Video tool keeps Wan 2.2 TI2V 5B (it made the hero's cloak loop); image tool keeps FLUX.2 Klein and Z-Image-Turbo, and loses the Leave out box only Qwen-Image used

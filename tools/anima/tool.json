@@ -1,0 +1,114 @@
+{
+ "id": "anima",
+ "name": "Anima",
+ "order": 2,
+ "summary": "Anime illustrations from words with Anima (CircleStone Labs, 2B), run on this machine. It follows a written description far better than the SDXL anime models: say who, what they wear, where and the camera, in sentences or tags. Default: the aesthetic model with the Turbo LoRA (10 steps, about 2 min a picture). Up to about 0.6 megapixels on this Mac. Heavy: about 14 GB while it runs.",
+ "category": "image",
+ "runtime": "audio",
+ "entry": "run.py",
+ "heavy": true,
+ "outputs": [
+  "image"
+ ],
+ "inputs": {
+  "prompt": {
+   "type": "text",
+   "label": "Prompt",
+   "required": true,
+   "multiline": true,
+   "max_length": 2000,
+   "help": "What to draw. Anima reads sentences as well as tags (its text encoder is a small language model, so long descriptions are read in full)."
+  },
+  "avoid": {
+   "type": "text",
+   "label": "Avoid",
+   "max_length": 400,
+   "default": "",
+   "help": "Tags to keep out, added to the usual list of flaws: for a character whose face must stay hidden, \"face, skin\"."
+  },
+  "setup": {
+   "type": "choice",
+   "label": "Setup",
+   "default": "turbo-lora",
+   "choices": [
+    {
+     "value": "turbo-lora",
+     "label": "Aesthetic + Turbo LoRA (10 steps, about 2 min: the default)"
+    },
+    {
+     "value": "aesthetic",
+     "label": "Aesthetic (28 steps, about 4 min)"
+    },
+    {
+     "value": "turbo",
+     "label": "Turbo checkpoint (10 steps)"
+    },
+    {
+     "value": "boost",
+     "label": "Aesthetic + high-res boost LoRA (20 steps)"
+    }
+   ]
+  },
+  "look": {
+   "type": "choice",
+   "label": "Look",
+   "default": "colour",
+   "choices": [
+    {
+     "value": "colour",
+     "label": "Colour anime"
+    },
+    {
+     "value": "manga",
+     "label": "Black-and-white manga"
+    },
+    {
+     "value": "none",
+     "label": "Only my words"
+    }
+   ]
+  },
+  "shape": {
+   "type": "choice",
+   "label": "Shape",
+   "default": "square",
+   "choices": [
+    {
+     "value": "square",
+     "label": "Square, 768 x 768"
+    },
+    {
+     "value": "tall",
+     "label": "Tall, 640 x 960"
+    },
+    {
+     "value": "wide",
+     "label": "Wide, 960 x 640"
+    }
+   ]
+  },
+  "seed": {
+   "type": "number",
+   "label": "Seed",
+   "default": 7,
+   "min": 0,
+   "max": 2147483647,
+   "step": 1
+  },
+  "count": {
+   "type": "number",
+   "label": "Images",
+   "default": 1,
+   "min": 1,
+   "max": 4,
+   "step": 1,
+   "help": "From the seed, seed + 1, ...; the model loads once."
+  }
+ },
+ "model": "circlestone-labs/Anima (anima-aesthetic-v1.1, anima-turbo-v1.1), circlestone-labs/Anima-Base-v1.0-Diffusers, circlestone-labs/Anima-Official-LoRAs (turbo-lora-v0.2, highres-aesthetic-boost); madebyollin/taehv taew2_1",
+ "model_name": "Anima",
+ "licence": "Anima and its official LoRAs: CircleStone Labs Non-Commercial License v1.0 (the model is non-commercial; outputs are not derivatives and the model card says generated images may be used commercially; read 2026-11-22). TAEHV: MIT.",
+ "source": "https://huggingface.co/circlestone-labs/Anima",
+ "group": "Generate",
+ "pick": "Anima (anime)"
+}

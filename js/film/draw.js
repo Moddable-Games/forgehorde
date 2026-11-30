@@ -49,6 +49,22 @@ export function timeline(canvas, st, c) {
     g.fillStyle = c.line; g.fillRect(x, RULER, 1, h - RULER);
     g.fillStyle = c.muted; g.fillText(D.clock(t).replace(/\.00$/, ""), x + 3, RULER / 2 - 2);
   }
+  // beats, when the film has a tempo: a faint line each beat, a stronger one each bar (4 beats),
+  // thinned out when they would be closer than 6 px
+  if (doc.bpm) {
+    const beat = 60 / doc.bpm, b0 = doc.beat0 || 0;
+    let every = 1;
+    while (beat * every * st.zoom < 6) every *= 2;
+    const first = Math.ceil((st.x0 - b0) / (beat * every)) * every;
+    for (let n = Math.max(0, first); ; n += every) {
+      const x = Math.round(xOf(st, b0 + n * beat)) + 0.5;
+      if (x > w) break;
+      g.globalAlpha = n % 4 === 0 ? 0.5 : 0.22;
+      g.fillStyle = c.cool; g.fillRect(x, RULER - (n % 4 === 0 ? 5 : 3), 1, n % 4 === 0 ? 5 : 3);
+      g.fillStyle = c.line; g.fillRect(x, RULER, 1, h - RULER);
+    }
+    g.globalAlpha = 1;
+  }
   // past the film's end
   const end = xOf(st, doc.length);
   if (end < w) { g.fillStyle = "rgba(0,0,0,0.28)"; g.fillRect(Math.max(0, end), RULER, w - end, h - RULER); }

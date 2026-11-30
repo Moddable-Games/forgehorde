@@ -13,7 +13,8 @@ import time
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-from . import audit, backends, bench, brands, conversations, design_layers, design_trace, design_out, design_psd, design_render, designs, events, films, fonts, jobs, lmms, songs, sprites, tools, uploads
+from . import audit, backends, bench, brands, cast, locations, conversations, design_layers, design_trace, design_out, design_psd, design_render, designs, events, films, fonts, jobs, lmms, songs, sprites, tools, uploads
+from . import bake as bake_fx
 from .auth import current, identify
 from .config import VERSION
 
@@ -98,11 +99,127 @@ async def list_tools() -> list[dict]:
 
 @server.tool()
 @_logged("run_tool", "run-tools")
-async def run_tool(tool_id: str, inputs_json: str = "{}", collection: str = "", label: str = "") -> dict:
+async def run_tool(tool_id: str, inputs_json: str = "{}", collection: str = "", label: str = "",
+                   priority: str = "normal") -> dict:
     """Queue a tool job. inputs_json is a JSON object of the tool's inputs (see list_tools). collection groups
     runs on the Gallery page (a trial or a batch) and label names this run in it (for example the prompt's
-    short name). Returns the job; poll get_job until status is done or failed."""
-    return tools.submit(tool_id, json.loads(inputs_json), current.get().name, collection or None, label or None)
+    short name). priority: urgent (before everything else), normal, or overnight (only when nothing else
+    waits; use it for big batches). Returns the job; poll get_job until status is done or failed."""
+    return tools.submit(tool_id, json.loads(inputs_json), current.get().name, collection or None, label or None,
+                        priority or "normal")
+
+
+@server.tool()
+@_logged("list_cast", "read-outputs")
+async def list_cast() -> list[dict]:
+    """Every character in the cast (Define's People page): id, name, role, rules, portrait, media counts."""
+    return cast.listing()
+
+
+@server.tool()
+@_logged("get_character", "read-outputs")
+async def get_character(character_id: str) -> dict:
+    """One character: description, traits (gender, age, height, hair, outfit...; "not decided" or
+    "never shown" means leave it out), rules (hide_face: the face is never shown; neutral: never
+    gendered words or tags), tags and avoid (for the Redraw tool), script words, voice, and media
+    (pictures, sounds, videos) with their status: only kept items are to be used. "prompt" is the
+    character in words for a picture prompt, rules included."""
+    d = cast.get(character_id)
+    if not d:
+        raise ValueError("no such character")
+    return d | {"prompt": cast.prompt_words(d)}
+
+
+@server.tool()
+@_logged("character_reference", "read-outputs")
+async def character_reference(character_id: str, pose: str = "") -> dict:
+    """The kept picture to pass as a tool's reference for this character: the kept pose asked for
+    (a pose label such as back, sit-stool, leap) if there is one, else their main reference.
+    Its src goes straight into an image input. {picture: null} when nothing is kept yet."""
+    return {"picture": cast.best(character_id, pose or None)}
+
+
+@server.tool()
+@_logged("add_to_cast", "run-tools")
+async def add_to_cast(character_id: str, media_json: str) -> dict:
+    """Add media to a character for review: a JSON list of {src, type (image, audio, video), kind
+    (image: reference, pose, game, faceset, scene; audio: voice, line, theme, effect; video:
+    motion, clip), label (a pose's name), tags, note}. They wait until kept on the People page."""
+    return cast.add_media(character_id, json.loads(media_json), current.get().name)
+
+
+@server.tool()
+@_logged("list_places", "read-outputs")
+async def list_places() -> list[dict]:
+    """Every place (Define's Places page: buildings, streets, rooms, landmarks): id, name, role, portrait, media counts."""
+    return locations.listing()
+
+
+@server.tool()
+@_logged("get_place", "read-outputs")
+async def get_place(place_id: str) -> dict:
+    """One place: description, traits (kind, map, position, game piece, size, style, signs,
+    lighting, neighbours, rooms, people, music...), tags and avoid, script words, and media
+    (front: the game's picture; location: where it stands on its map; photo, scene, interior,
+    music...) with their status: only kept items are to be used. "prompt" is the place in words
+    for a picture prompt."""
+    d = locations.get(place_id)
+    if not d:
+        raise ValueError("no such place")
+    return d | {"prompt": locations.prompt_words(d)}
+
+
+@server.tool()
+@_logged("place_reference", "read-outputs")
+async def place_reference(place_id: str, kind: str = "") -> dict:
+    """The kept picture to pass as a tool's reference for this place: the first kept picture of
+    the kind asked (front, photo, scene, location) if there is one, else its main picture.
+    {picture: null} when nothing is kept yet."""
+    kinds = [kind] + [k for k in locations.BOOK.face_kinds if k != kind] if kind else None
+    return {"picture": locations.best(place_id, None, kinds)}
+
+
+@server.tool()
+@_logged("add_to_places", "run-tools")
+async def add_to_places(place_id: str, media_json: str) -> dict:
+    """Add media to a place for review: a JSON list of {src, type (image, audio, video), kind
+    (image: front, location, photo, scene, interior, map; audio: music, ambience, effect; video:
+    flythrough, clip), label, tags, note}. They wait until kept on the Places page."""
+    return locations.add_media(place_id, json.loads(media_json), current.get().name)
+
+
+@server.tool()
+@_logged("queue", "read-outputs")
+async def queue() -> dict:
+    """The job queue: each lane (heavy: big models, light: small checks), whether it is paused, the running
+    job, and the waiting jobs in the order they will run, with estimated start and run times in seconds."""
+    return jobs.queue()
+
+
+@server.tool()
+@_logged("steer_job", "run-tools")
+async def steer_job(job_id: str, priority: str = "", move: str = "") -> dict:
+    """Change a waiting job's place: priority urgent, normal or overnight; move top, bottom, up or down
+    (within its priority)."""
+    who = current.get().name
+    if priority and not jobs.set_priority(job_id, priority, who):
+        raise ValueError("only a waiting job's priority changes: urgent, normal or overnight")
+    if move and not jobs.move(job_id, move, who):
+        raise ValueError("only a waiting job moves: top, bottom, up or down")
+    return jobs.get(job_id)
+
+
+@server.tool()
+@_logged("cancel_jobs", "run-tools")
+async def cancel_jobs(job_id: str = "", collection: str = "", label_prefix: str = "") -> dict:
+    """Cancel one job (waiting or running), or every waiting job in a collection or whose label starts
+    with label_prefix."""
+    who = current.get().name
+    if job_id:
+        if not jobs.cancel(job_id, who):
+            raise ValueError("only waiting or running jobs can be cancelled")
+        return {"cancelled": [job_id]}
+    return {"cancelled": jobs.cancel_many(who, collection or None, label_prefix or None)}
 
 
 @server.tool()
@@ -191,12 +308,12 @@ def app():
 
 # ---- Studio documents: the same sprites, songs and films the editors open ----------
 
-STORES = {"sprite": sprites, "song": songs, "film": films, "design": designs}
+STORES = {"sprite": sprites, "song": songs, "film": films, "design": designs, "character": cast}
 
 
 def _store(kind):
     if kind not in STORES:
-        raise ValueError("kind is sprite, song, film or design")
+        raise ValueError("kind is sprite, song, film, design or character")
     return STORES[kind]
 
 
@@ -220,15 +337,51 @@ async def get_document(kind: str, doc_id: str) -> dict:
 @server.tool()
 @_logged("save_document", "run-tools")
 async def save_document(kind: str, document_json: str, base_rev: int = -1) -> dict:
-    """Create (no "id") or replace a sprite, song, film or design. base_rev is the rev you read (from get_document); a
+    """Create (no "id") or replace a sprite, song, film or design (a design may carry "description", "set" and "tags"; its effect layers are baked before this returns, as the editor's Save does). base_rev is the rev you read (from get_document); a
     save based on an older rev than stored is refused, so a person's edits in the open editor are never
     overwritten unseen: read again and redo the change. -1 overwrites. Returns the saved document's id and rev."""
     store = _store(kind)
+    doc = json.loads(document_json)
+    old = store.get(doc["id"]) if doc.get("id") else None
     try:
-        out = store.save(json.loads(document_json), current.get().name, None if base_rev < 0 else base_rev)
+        out = store.save(doc, current.get().name, None if base_rev < 0 else base_rev)
     except store.Conflict as e:
         raise ValueError(f"changed since you read it: now rev {e.stored.get('rev')} by {e.stored.get('by')}") from e
-    return {"id": out["id"], "rev": out["rev"], "name": out["name"]}
+    answer = {"id": out["id"], "rev": out["rev"], "name": out["name"]}
+    if kind == "design" and bake_fx.stale(out, old):
+        # effect layers are drawn in WebGL: baked here as the editor does on Save (bake.py)
+        done = await asyncio.to_thread(bake_fx.bake, out["id"])
+        answer |= {"rev": done["rev"], "baked": done["baked"]}
+    return answer
+
+
+@server.tool()
+@_logged("render_document", "run-tools")
+async def render_document(kind: str, doc_id: str) -> dict:
+    """A sprite, song or film rendered as its editor's Gallery button does, into the Gallery
+    (made in a headless browser with the editor's own code): a sprite's animation as a GIF
+    (one frame: a PNG), a song's mix as WAV and MP3, a film as WebM and MP4 (drawn frame by
+    frame; checked afterwards: frame count, black stretches, silence, loudness, in "checks";
+    caption tracks also as SRT and VTT). Returns {job, files, checks}. Designs: export_design."""
+    if kind not in ("sprite", "song", "film"):
+        raise ValueError("kind is sprite, song or film")
+    doc = _store(kind).get(doc_id)
+    if not doc:
+        raise ValueError(f"no such {kind}")
+    return await asyncio.to_thread(bake_fx.render, kind, doc_id, None, float(doc.get("length") or 0))
+
+
+@server.tool()
+@_logged("film_frames", "run-tools")
+async def film_frames(film_id: str, times: list[float] | None = None, count: int = 12) -> dict:
+    """Look at a film without rendering it: frames at `times` (seconds), or `count` spread
+    evenly over it, drawn exactly as the render draws them, as PNGs plus a contact sheet (a
+    grid of every frame with its time) in the Gallery. Returns {job, files}; read a picture
+    with the Gallery tools. Use it to check a cut, a title or a transition before rendering."""
+    doc = films.get(film_id)
+    if not doc:
+        raise ValueError("no such film")
+    return await asyncio.to_thread(bake_fx.frames, film_id, films.frame_times(doc, times, count))
 
 
 @server.tool()
@@ -244,7 +397,7 @@ async def design_presets() -> dict:
 @_logged("export_design", "run-tools")
 async def export_design(design_id: str, format: str = "png", page: str = "", scale: float = 0, dpi: float = 0,
                         all_pages: bool = False) -> dict:
-    """A design exported and kept in the Gallery (collection Designs). format: png, jpeg, webp, pdf (screen
+    """A design exported and kept in the Gallery (collection: the design's set, else Designs; titled, described and tagged from the design). format: png, jpeg, webp, pdf (screen
     colours), print (PDF/X-4 in CMYK with bleed and crop marks), svg or psd (layers kept). page: id or index,
     default the first. Returns {job, files, notes}; notes say what will differ (text as pictures in a PSD,
     effects as SVG filters)."""

@@ -41,6 +41,9 @@ DEFAULTS = {
         "moss": str(ROOT / ".cache" / "envs" / "moss-nano" / "bin" / "python"),          # voice-clone (MOSS-TTS-Nano, torch 2.7)
         "moss-sfx": str(ROOT / ".cache" / "envs" / "moss-sfx" / "bin" / "python"),        # ambience-beds' MOSS-SoundEffect (called from its run.py, torch 2.9)
         "triposr": str(ROOT / ".cache" / "envs" / "triposr" / "bin" / "python"),         # turn-object (TripoSR, torch CPU)
+        "talkinghead": str(ROOT / ".cache" / "envs" / "talkinghead" / "bin" / "python"),  # talking-head (Ampixa, Core ML)
+        "see-through": str(ROOT / ".cache" / "envs" / "see-through" / "bin" / "python"),  # see-through (layer split, MPS patch)
+        "mlx-audio": str(ROOT / ".cache" / "envs" / "mlx-audio" / "bin" / "python"),      # expressive-speech (mlx-audio)
     },
     # Folders scanned for tools (each sub-folder with a tool.json).
     "tool_dirs": [str(ROOT / "tools")],

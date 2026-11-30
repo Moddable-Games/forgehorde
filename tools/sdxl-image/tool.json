@@ -1,6 +1,7 @@
 {
  "id": "sdxl-image",
- "name": "SDXL images",
+ "name": "SDXL",
+ "order": 2,
  "summary": "Images from a prompt with Stable Diffusion XL, run on this machine. Plain, pixel-art (the pixel-art-xl LoRA or the Pixel Party model), seamless (wraps at every edge, for floors and walls), or repainting one of our own structure images with ControlNet Tile so every joint and edge stays put. Pixel styles can be cut back to true pixels (8 px blocks to 1 px). Heavy: about 7-10 GB while it runs.",
  "category": "image",
  "runtime": "audio",
@@ -142,5 +143,7 @@
  "model": "stabilityai/stable-diffusion-xl-base-1.0 (+ madebyollin/sdxl-vae-fp16-fix, nerijs/pixel-art-xl, pixelparty/pixel-party-xl, xinsir/controlnet-tile-sdxl-1.0)",
  "model_name": "SDXL",
  "licence": "SDXL base: CreativeML OpenRAIL++-M; pixel-art-xl and Pixel Party XL: CreativeML OpenRAIL-M; ControlNet Tile: Apache 2.0; VAE fix: MIT (read from each model card, 2026-11-12). OpenRAIL licences allow commercial use of outputs but carry use restrictions.",
- "source": "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0"
+ "source": "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0",
+ "group": "Generate",
+ "pick": "SDXL (with LoRAs)"
 }

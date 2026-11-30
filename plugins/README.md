@@ -34,7 +34,7 @@ interactive-shader-format renderer (MIT, `js/vendor/isf`).
 
 Packs here:
 
-- `forgehorde/`: Rain, Snow and Fog, written for ForgeHorde.
+- `forgehorde/`: written for ForgeHorde: Rain, Snow, Fog, Motion; Halftone (one ink, duotone or CMYK screens, round, line or square dots), Bloom (bright parts glow out: threshold, quarter-size blur, screen mix), Feedback (each frame over the last, zoomed, turned, shifted, colour-turned; persistent, so video only) and Reaction Diffusion (Gray-Scott in four float buffers, four steps a frame, seeded from the picture's edges and reseeded when time goes back; coral, spots, mazes, worms; video only). The renderer's `IMG_` macros split their arguments at commas: put a computed coordinate in a variable first.
 - `vidvox/`: VIDVOX's whole ISF collection (MIT, unchanged): 207 filters, 52 generators,
   68 transitions; 34 listed in `browser.json` as not running in WebGL, 7 need sound.
 

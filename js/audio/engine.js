@@ -4,6 +4,8 @@
 import * as D from "./doc.js";
 import * as FX from "./effects.js";
 import { expand } from "./chords.js";
+import { stretch } from "./stretch.js";
+import * as Loud from "./loudness.js";
 
 const AHEAD = 0.4;   // seconds: the next loop pass is scheduled this early
 
@@ -101,7 +103,10 @@ export class Engine {
     const seconds = D.sec(end, doc.bpm) + tail;   // the last note's tail, and the effects' 
     const off = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate);
     schedule(off, off.destination, doc, this.loaded, 0, end, 0);
-    return wav(await off.startRendering());
+    const mix = await off.startRendering();
+    // the song's loudness target (doc.master.lufs), measured on the finished mix
+    this.loudness = doc.master?.lufs ? Loud.normalise(mix, doc.master.lufs) : { after: Loud.measure(mix) };
+    return wav(mix);
   }
 }
 
@@ -115,6 +120,7 @@ function schedule(ctx, out, doc, loaded, from, to, when) {
   master.connect(out);
   nodes.push(master);
   const pitch = doc.lmms?.master?.pitch || 0;
+  const taps = new Map(), ducked = [];   // each track's level after its volume; tracks that duck under one
   for (const t of D.audible(doc)) {
     const stem = t.stem?.on && t.stem.src && loaded?.get(t.stem.src);
     if (stem && t.stem.from === "wam") {
@@ -133,14 +139,24 @@ function schedule(ctx, out, doc, loaded, from, to, when) {
     lift.gain.value = t.lmms?.fxvol ?? 1;
     input.connect(vol).connect(lift);
     nodes.push(input, vol, lift);
+    taps.set(t.id, lift);
+    let after = lift;
+    if (t.duck?.under) {   // its level drops while the other track plays (wired once every track exists)
+      const duck = ctx.createGain();
+      lift.connect(duck);
+      nodes.push(duck);
+      ducked.push([t, duck]);
+      after = duck;
+    }
     automate(vol.gain, t.automation?.gain?.points, t.gain, doc.bpm, from, to, when);
     const panned = ctx.createGain();
-    nodes.push(panned, ...pan(ctx, lift, panned, t, doc.bpm, from, to, when));
+    nodes.push(panned, ...pan(ctx, after, panned, t, doc.bpm, from, to, when));
     nodes.push(...FX.buildChain(ctx, panned, master, t.effects, t.effectsOn !== false, fxLanes(t, doc.bpm, from, to, when)));
     if (t.kind === "audio") {
       for (const c of t.clips) {
         const s = c.src && !c.mute && loaded?.get(c.src);
         if (!s) continue;
+        if (c.loop) { nodes.push(...loopClip(ctx, input, doc, c, s.buffer, from, to, when)); continue; }
         const cStart = c.at, cEnd = c.at + D.beats(c.length, doc.bpm);
         const a = Math.max(cStart, from), b = Math.min(cEnd, to);
         if (b <= a) continue;
@@ -173,7 +189,54 @@ function schedule(ctx, out, doc, loaded, from, to, when) {
       }
     }
   }
+  for (const [t, duck] of ducked) {
+    const tap = taps.get(t.duck.under);
+    if (tap) nodes.push(...sidechain(ctx, tap, duck.gain, t.duck));
+  }
   return nodes;
+}
+
+// A loop clip: its part of the sound (fitted to the tempo when it has `fit`) played over and
+// over for its span, each pass with a 3 ms fade at both ends so the joins do not click.
+const stretched = new WeakMap();   // buffer -> Map(rate -> the buffer stretched to that rate, pitch kept)
+const SEAM = 0.003;
+
+function loopClip(ctx, out, doc, c, buffer, from, to, when) {
+  const rate = D.clipRate(c, doc.bpm), keep = c.pitch !== "follow" && Math.abs(rate - 1) > 0.002;
+  let buf = buffer;
+  if (keep) {
+    if (!stretched.has(buffer)) stretched.set(buffer, new Map());
+    const byRate = stretched.get(buffer), k = rate.toFixed(4);
+    if (!byRate.has(k)) byRate.set(k, stretch(buffer, rate));
+    buf = byRate.get(k);
+  }
+  const pass = c.loop / rate;                        // seconds of song per pass
+  const start = keep ? c.offset / rate : c.offset;   // where the part starts in buf
+  const speed = keep ? 1 : rate;
+  const made = [];
+  const end = Math.min(c.at + c.span, to);
+  for (let k = 0; ; k++) {
+    const p0 = c.at + D.beats(k * pass, doc.bpm);
+    if (p0 >= end - 1e-6) break;
+    const p1 = Math.min(c.at + D.beats((k + 1) * pass, doc.bpm), end);
+    const a = Math.max(p0, from);
+    if (p1 <= a) continue;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = speed;
+    const g = ctx.createGain();
+    const t0 = when + D.sec(a - from, doc.bpm), t1 = when + D.sec(p1 - from, doc.bpm);
+    g.gain.setValueAtTime(a > p0 ? 1 : 0, t0);
+    if (a === p0) g.gain.linearRampToValueAtTime(1, t0 + SEAM);
+    g.gain.setValueAtTime(1, Math.max(t0, t1 - SEAM));
+    g.gain.linearRampToValueAtTime(0, t1);
+    src.connect(g).connect(out);
+    src.start(t0, start + D.sec(a - p0, doc.bpm) * speed);
+    src.stop(t1 + 0.01);
+    src.endsAt = t1;
+    made.push(src, g);
+  }
+  return made;
 }
 
 // Instruments that run as one stream in LMMS (ZynAddSubFX) let go of a key when it is
@@ -260,6 +323,28 @@ function fxLanes(t, bpm, from, to, when) {
       }
     }
   };
+}
+
+// Ducking: the trigger's level (rectified, smoothed to an envelope) pulls `param` down by up
+// to `amount` dB, fully once the envelope reaches `threshold`. Plain nodes, so playback and the
+// render duck the same way. `release` (s) sets how slowly the level comes back.
+const DUCK_CURVE = 1024;
+
+export function sidechain(ctx, tap, param, { amount = 9, threshold = 0.05, release = 0.25 }) {
+  const rect = ctx.createWaveShaper();   // |x|
+  rect.curve = Float32Array.from({ length: DUCK_CURVE }, (_, i) => Math.abs((i / (DUCK_CURVE - 1)) * 2 - 1));
+  const smooth = ctx.createBiquadFilter();
+  smooth.type = "lowpass";
+  smooth.frequency.value = 1 / (2 * Math.PI * Math.max(0.03, release));
+  smooth.Q.value = 0.5;
+  const depth = 1 - 10 ** (-Math.abs(amount) / 20);
+  const shape = ctx.createWaveShaper();   // envelope -> gain change (0 .. -depth), added to the gain's 1
+  shape.curve = Float32Array.from({ length: DUCK_CURVE }, (_, i) => {
+    const x = (i / (DUCK_CURVE - 1)) * 2 - 1;
+    return -depth * Math.min(1, Math.max(0, x) / Math.max(0.005, threshold));
+  });
+  tap.connect(rect).connect(smooth).connect(shape).connect(param);
+  return [rect, smooth, shape];
 }
 
 // An automation lane on an AudioParam: the value at `from`, then each point after it, held
@@ -452,7 +537,7 @@ function peaks(buffer, step = 256) {
 }
 
 // 16-bit stereo WAV.
-function wav(buffer) {
+export function wav(buffer) {
   const ch = buffer.numberOfChannels, n = buffer.length, rate = buffer.sampleRate;
   const view = new DataView(new ArrayBuffer(44 + n * ch * 2));
   const str = (o, s) => [...s].forEach((c, i) => view.setUint8(o + i, c.charCodeAt(0)));

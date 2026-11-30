@@ -22,4 +22,5 @@ Base URL: http://127.0.0.1:8765. Keys are kept in the macOS Keychain as `forge-a
 ## Optional
 
 - [Evaluation sets](/api/evals): closed-book and retrieval scores per model
-- [Roadmap](/api/roadmap)
+- [Roadmap](/docs/ROADMAP.md)
+- [Research](/docs/RESEARCH.md)

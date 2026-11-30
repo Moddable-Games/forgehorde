@@ -1,0 +1,104 @@
+{
+ "id": "rd-flow",
+ "name": "RD Flow 64",
+ "order": 6,
+ "summary": "Real 64 x 64 pixel art from words with RD Flow 64 (Retro Diffusion, 271M), run on this machine: drawn pixel by pixel on the grid with its own palette (or yours) and real transparency, no upscaling or downscaling. Items, characters, creatures, props, buildings, icons and small landscapes; no lettering, crowded scenes lose detail. It draws best from a long plain description (120-200 words): write one, or let the local model write it from a short idea. About 6.5 GB while it runs.",
+ "category": "image",
+ "runtime": "audio",
+ "entry": "run.py",
+ "heavy": true,
+ "outputs": [
+  "image"
+ ],
+ "results": [
+  "rd-*.png"
+ ],
+ "inputs": {
+  "prompt": {
+   "type": "text",
+   "label": "Description",
+   "required": true,
+   "multiline": true,
+   "max_length": 2000,
+   "help": "Say what it is, its shape, colours and materials, its pose or angle, in plain sentences. A short idea works with Write the description on."
+  },
+  "expand": {
+   "type": "choice",
+   "label": "Write the description",
+   "default": "local",
+   "choices": [
+    {
+     "value": "local",
+     "label": "From my idea, with the local model (Qwen 3.5 4B through Ollama)"
+    },
+    {
+     "value": "off",
+     "label": "Off: use my words as they are"
+    }
+   ],
+   "help": "The model was trained on 120-200 word descriptions; the local model writes one from a short idea, with Retro Diffusion's own instructions. The description used is kept as caption.txt."
+  },
+  "background": {
+   "type": "choice",
+   "label": "Background",
+   "default": "transparent",
+   "choices": [
+    {
+     "value": "transparent",
+     "label": "Transparent sprite"
+    },
+    {
+     "value": "opaque",
+     "label": "Full-frame picture"
+    }
+   ]
+  },
+  "palette": {
+   "type": "text",
+   "label": "Palette",
+   "max_length": 4000,
+   "default": "",
+   "help": "Lock every pixel to these colours: hex values separated by commas (\"#1a1c2c, #5d275d, ...\"). Empty: the model picks its own (about 37 colours)."
+  },
+  "count": {
+   "type": "number",
+   "label": "Images",
+   "default": 4,
+   "min": 1,
+   "max": 16,
+   "step": 1,
+   "help": "From the seed, seed + 1, ...; the description is read once, so more images cost little."
+  },
+  "seed": {
+   "type": "number",
+   "label": "Seed",
+   "default": 7,
+   "min": 0,
+   "max": 2147483647,
+   "step": 1
+  },
+  "guidance": {
+   "type": "number",
+   "label": "Guidance",
+   "default": 4,
+   "min": 1,
+   "max": 8,
+   "step": 0.5,
+   "help": "3-4 is best; higher swells the subject and flattens colour."
+  },
+  "steps": {
+   "type": "number",
+   "label": "Steps",
+   "default": 16,
+   "min": 8,
+   "max": 48,
+   "step": 1
+  }
+ },
+ "model": "Retro-Diffusion/rd-flow-64 (RD Flow 64, 271M, and its prompt reader: the first 27 layers of Qwen3-VL-4B-Instruct); qwen3.5:4b through Ollama for the description",
+ "model_name": "RD Flow 64",
+ "licence": "RD Flow 64 Model License 1.0 (Astropulse, 2026-11-25): the model is non-commercial and may not be shipped in, or called by, a commercial product; the images are yours to use commercially; images may not be used to train or improve any AI model. Prompt reader: Apache 2.0 (Qwen). Inference code: MIT (github.com/Retro-Diffusion/rd-flow-64, commit 5ba5abd, read 2026-11-28).",
+ "source": "https://huggingface.co/Retro-Diffusion/rd-flow-64",
+ "group": "Generate",
+ "pick": "RD Flow 64 (pixel art)"
+}

@@ -1,0 +1,78 @@
+{
+ "id": "rig-walk",
+ "name": "Rig walk",
+ "order": 12,
+ "model_name": "No model (OpenBone rig)",
+ "summary": "A Neon Knights character's walk sheet from a bone rig built on its own idle picture: the body is cut into parts (from its SAM cut-outs), each part becomes a bending mesh on bones, the legs reach their feet by IK, so knees bend and boots roll. All four directions in Studio's walk layout (4096 x 1536), a preview, the new walk beside the current one, the parts each view was cut into, and the rigs themselves (they open in OpenBone's editor). About 30 seconds.",
+ "category": "image",
+ "runtime": "audio",
+ "entry": "run.py",
+ "heavy": false,
+ "inputs": {
+  "character": {
+   "type": "choice",
+   "label": "Character",
+   "default": "NPC_CLUB_01",
+   "choices_from": "characters.json",
+   "help": "Characters whose legs have been cut out (art/npcs/PARTS). Arms swing only where they were cut out too; a far leg cut on its own keeps its own pixels."
+  },
+  "stride": {
+   "type": "number",
+   "label": "Stride (share of leg length)",
+   "default": 0.19,
+   "min": 0.05,
+   "max": 0.4,
+   "step": 0.01,
+   "help": "How far each foot reaches forward and back in the side views."
+  },
+  "step": {
+   "type": "number",
+   "label": "Foot lift, side views (share of leg)",
+   "default": 0.095,
+   "min": 0.0,
+   "max": 0.25,
+   "step": 0.005
+  },
+  "swing": {
+   "type": "number",
+   "label": "Arm swing (degrees)",
+   "default": 14,
+   "min": 0,
+   "max": 40,
+   "step": 1
+  },
+  "bob": {
+   "type": "number",
+   "label": "Body bob (px)",
+   "default": 3,
+   "min": 0,
+   "max": 12,
+   "step": 0.5
+  },
+  "front_step": {
+   "type": "number",
+   "label": "Foot lift, front and back (share of leg)",
+   "default": 0.07,
+   "min": 0.0,
+   "max": 0.2,
+   "step": 0.005
+  },
+  "sway": {
+   "type": "number",
+   "label": "Sway over the standing leg, front and back (px)",
+   "default": 2.5,
+   "min": 0,
+   "max": 10,
+   "step": 0.5
+  }
+ },
+ "outputs": [
+  "image",
+  "file"
+ ],
+ "model": null,
+ "licence": "OpenBone (MIT, UXCentury/open-bone) run locally; the character art is the project's own",
+ "source": "https://github.com/UXCentury/open-bone",
+ "group": "Characters",
+ "pick": "Rig walk"
+}

@@ -7,6 +7,8 @@ const DOCS = [
   ["API.md", "REST API"],
   ["MCP.md", "MCP"],
   ["PLUGINS.md", "Writing a tool"],
+  ["ROADMAP.md", "Roadmap"],
+  ["RESEARCH.md", "Research"],
 ];
 
 export async function render(view, [name]) {

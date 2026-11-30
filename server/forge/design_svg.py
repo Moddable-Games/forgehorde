@@ -128,6 +128,8 @@ def _layer(layer, defs, used, notes):
         body = (f'<text font-family="\'{_q(ps)}\', \'{fam}\'" font-size="{size:.3f}" font-weight="{info.get("weight", 400)}"'
                 + (' font-style="italic"' if info.get("italic") else "")
                 + (f' letter-spacing="{sp:.3f}"' if sp else "")
+                + (f' {_paint(layer["stroke"], w, len(lines) * lh, defs, "stroke")} stroke-width="{2 * float(layer["stroke_width"]):.3f}"'
+                   ' stroke-linejoin="round" paint-order="stroke"' if layer.get("stroke") and float(layer.get("stroke_width") or 0) > 0 else "")
                 + f' xml:space="preserve" style="font-kerning:none" {fill}>' + "".join(spans) + "</text>")
     elif t == "image":
         mime, data = _picture(layer["src"])
@@ -135,6 +137,38 @@ def _layer(layer, defs, used, notes):
         flip = f' transform="translate({w:.3f} 0) scale(-1 1)"' if layer.get("flip") else ""
         body = (f'<image width="{w:.3f}" height="{h:.3f}" preserveAspectRatio="{aspect}"{flip} '
                 f'href="data:{mime};base64,{base64.b64encode(data).decode()}"/>')
+    elif t == "balloon":
+        from . import design_balloon as B
+        pieces = B.outline(layer)
+        parts = []
+        ew = float(layer.get("edge_width", 1.5))
+        if layer.get("edge", "#111111") and ew > 0:
+            dash = f' stroke-dasharray="{ew * 4:.2f} {ew * 3:.2f}"' if layer.get("shape") == "whisper" else ""
+            parts += [f'<path d="{d}" fill="none" {_paint(layer.get("edge", "#111111"), w, h, defs, "stroke")} '
+                      f'stroke-width="{2 * ew:.3f}" stroke-linejoin="round"{dash}/>' for d in pieces]
+        parts += [f'<path d="{d}" {_paint(layer.get("bg", "#ffffff"), w, h, defs)}/>' for d in pieces]
+        for tl in B.all_words(layer):   # its own words, then each linked part's
+            lines, lh = R.text_lines(tl)
+            tl["y"] += max(0.0, (tl["h"] - len(lines) * lh) / 2)
+            parts.append(_layer(tl, defs, used, notes))
+        body = "".join(parts)
+    elif t == "panel":
+        parts = []
+        if layer.get("fill"):
+            parts.append(f'<rect width="{w:.3f}" height="{h:.3f}" {_paint(layer["fill"], w, h, defs)}/>')
+        if layer.get("src"):
+            img = R.picture(layer["src"])
+            iw, ih = img.width(), img.height()
+            src, _ = R.panel_rects(iw, ih, w, h, layer.get("zoom", 1), layer.get("focus") or (0.5, 0.5))
+            mime, data = _picture(layer["src"])
+            parts.append(f'<svg width="{w:.3f}" height="{h:.3f}" viewBox="{src.x():.3f} {src.y():.3f} {src.width():.3f} {src.height():.3f}" '
+                         f'preserveAspectRatio="none" overflow="hidden"><image width="{iw}" height="{ih}" '
+                         f'href="data:{mime};base64,{base64.b64encode(data).decode()}"/></svg>')
+        bw = float(layer.get("border_width", 4))
+        if layer.get("border", "#000000") and bw > 0:
+            parts.append(f'<rect x="{bw / 2:.3f}" y="{bw / 2:.3f}" width="{w - bw:.3f}" height="{h - bw:.3f}" fill="none" '
+                         f'{_paint(layer.get("border", "#000000"), w, h, defs, "stroke")} stroke-width="{bw:.3f}"/>')
+        body = "".join(parts)
     elif t == "shape":
         kind = layer.get("shape", "rect")
         fill = _paint(None if kind == "line" else layer.get("fill"), w, h, defs)

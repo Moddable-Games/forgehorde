@@ -1,6 +1,9 @@
 {
  "id": "voice-check",
  "name": "Voice check",
+ "group": "Listen",
+ "pick": "Voice check (Whisper against the script)",
+ "order": 9,
  "summary": "Listens to Neon Knights' recorded lines with Whisper and compares what was heard with the script, the way CLAP checks the ambience beds. Finds misread names, dropped or doubled words, lines cut short and recordings missing for a script line. Native-language lines are checked against their own text.",
  "category": "audio",
  "runtime": "audio",

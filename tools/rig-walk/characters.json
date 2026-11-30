@@ -1,0 +1,86 @@
+[
+ {
+  "value": "BOTTLE_GIRL",
+  "label": "Bottle Girl (arms still)"
+ },
+ {
+  "value": "COSPLAY_GIRL",
+  "label": "Cosplay Girl (arms still)"
+ },
+ {
+  "value": "GRAY_HAIRED_TECHWEAR",
+  "label": "Gray Haired Techwear (arms swing, own far leg)"
+ },
+ {
+  "value": "MARA_VENN",
+  "label": "Mara Venn (arms still)"
+ },
+ {
+  "value": "MOHAWK",
+  "label": "Mohawk (arms still)"
+ },
+ {
+  "value": "NPC_CAPSULE_04",
+  "label": "Capsule 04 (arms swing)"
+ },
+ {
+  "value": "NPC_CLINIC_03",
+  "label": "Clinic 03 (arms swing)"
+ },
+ {
+  "value": "NPC_CLUB_01",
+  "label": "Club 01 (arms swing)"
+ },
+ {
+  "value": "NPC_CLUB_04",
+  "label": "Club 04 (arms still)"
+ },
+ {
+  "value": "NPC_GARAGE_02",
+  "label": "Garage 02 (arms still, own far leg)"
+ },
+ {
+  "value": "NPC_KONBINI_02",
+  "label": "Konbini 02 (arms still, own far leg)"
+ },
+ {
+  "value": "NPC_KONBINI_03",
+  "label": "Konbini 03 (arms still)"
+ },
+ {
+  "value": "NPC_NOODLE_03",
+  "label": "Noodle 03 (arms still)"
+ },
+ {
+  "value": "NPC_NOODLE_05",
+  "label": "Noodle 05 (arms still)"
+ },
+ {
+  "value": "NPC_REPAIR_02",
+  "label": "Repair 02 (arms still)"
+ },
+ {
+  "value": "NPC_SHRINE_05",
+  "label": "Shrine 05 (arms swing, own far leg)"
+ },
+ {
+  "value": "NPC_STREET_01",
+  "label": "Street 01 (arms swing)"
+ },
+ {
+  "value": "NPC_STREET_05",
+  "label": "Street 05 (arms still)"
+ },
+ {
+  "value": "ROGUE",
+  "label": "Rogue (arms still)"
+ },
+ {
+  "value": "RUGGED_GRAY_HAIRED_MAN",
+  "label": "Rugged Gray Haired Man (arms swing)"
+ },
+ {
+  "value": "SAILOR",
+  "label": "Sailor (arms still)"
+ }
+]

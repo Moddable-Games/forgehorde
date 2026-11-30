@@ -1,24 +1,134 @@
 {
  "id": "audio-notes",
- "name": "Audio to notes",
- "model_name": "Basic Pitch",
- "summary": "Turns a sound into notes: a MIDI file for LMMS or a DAW, and the notes as a list. Best on one instrument, so split a song into stems first. Seconds per song, on the CPU.",
+ "name": "To notes",
+ "group": "Split",
+ "pick": "To notes (Basic Pitch)",
+ "order": 11,
+ "model_name": "Basic Pitch or drum onsets",
+ "summary": "Turns a sound into notes: a MIDI file for LMMS or a DAW, and the notes as a list. Best on one instrument, so split a song into stems first. Pitched sounds go through Basic Pitch; a drum stem gets its own pass that finds kick, snare and hat hits as General MIDI drum notes and cuts one clean hit of each as a sample. Seconds per song, on the CPU.",
  "category": "audio",
  "runtime": "music",
  "entry": "run.py",
  "heavy": false,
  "inputs": {
-  "audio": {"type": "audio", "label": "Sound", "required": true, "help": "WAV, MP3, FLAC or Ogg, or a stem from the Gallery."},
-  "onset": {"type": "number", "label": "Note start sensitivity", "default": 0.5, "min": 0.05, "max": 0.95, "step": 0.05,
-            "help": "Lower finds more notes (and more false ones)."},
-  "frame": {"type": "number", "label": "Note hold sensitivity", "default": 0.3, "min": 0.05, "max": 0.95, "step": 0.05},
-  "min_ms": {"type": "number", "label": "Shortest note (ms)", "default": 128, "min": 10, "max": 1000, "step": 1},
-  "low_hz": {"type": "number", "label": "Lowest pitch (Hz)", "default": 0, "min": 0, "max": 4000, "step": 1, "help": "0 = no limit."},
-  "high_hz": {"type": "number", "label": "Highest pitch (Hz)", "default": 0, "min": 0, "max": 8000, "step": 1, "help": "0 = no limit."},
-  "bpm": {"type": "number", "label": "Tempo for the MIDI file", "default": 0, "min": 0, "max": 300, "step": 1, "help": "0 = leave the default 120."}
+  "audio": {
+   "type": "audio",
+   "label": "Sound",
+   "required": true,
+   "help": "WAV, MP3, FLAC or Ogg, or a stem from the Gallery."
+  },
+  "kind": {
+   "type": "choice",
+   "label": "Kind of sound",
+   "default": "pitched",
+   "choices": [
+    {
+     "value": "pitched",
+     "label": "Pitched: melody, bass, chords, voice (Basic Pitch)"
+    },
+    {
+     "value": "drums",
+     "label": "Drums: kick, snare and hat hits, with a sample of each"
+    }
+   ]
+  },
+  "sensitivity": {
+   "type": "number",
+   "label": "Hit sensitivity",
+   "default": 0.07,
+   "min": 0.01,
+   "max": 0.5,
+   "step": 0.01,
+   "show_when": {
+    "kind": [
+     "drums"
+    ]
+   },
+   "help": "Lower finds quieter hits (and more bleed)."
+  },
+  "onset": {
+   "type": "number",
+   "label": "Note start sensitivity",
+   "default": 0.5,
+   "min": 0.05,
+   "max": 0.95,
+   "step": 0.05,
+   "help": "Lower finds more notes (and more false ones).",
+   "show_when": {
+    "kind": [
+     "pitched"
+    ]
+   }
+  },
+  "frame": {
+   "type": "number",
+   "label": "Note hold sensitivity",
+   "default": 0.3,
+   "min": 0.05,
+   "max": 0.95,
+   "step": 0.05,
+   "show_when": {
+    "kind": [
+     "pitched"
+    ]
+   }
+  },
+  "min_ms": {
+   "type": "number",
+   "label": "Shortest note (ms)",
+   "default": 128,
+   "min": 10,
+   "max": 1000,
+   "step": 1,
+   "show_when": {
+    "kind": [
+     "pitched"
+    ]
+   }
+  },
+  "low_hz": {
+   "type": "number",
+   "label": "Lowest pitch (Hz)",
+   "default": 0,
+   "min": 0,
+   "max": 4000,
+   "step": 1,
+   "help": "0 = no limit.",
+   "show_when": {
+    "kind": [
+     "pitched"
+    ]
+   }
+  },
+  "high_hz": {
+   "type": "number",
+   "label": "Highest pitch (Hz)",
+   "default": 0,
+   "min": 0,
+   "max": 8000,
+   "step": 1,
+   "help": "0 = no limit.",
+   "show_when": {
+    "kind": [
+     "pitched"
+    ]
+   }
+  },
+  "bpm": {
+   "type": "number",
+   "label": "Tempo for the MIDI file",
+   "default": 0,
+   "min": 0,
+   "max": 300,
+   "step": 1,
+   "help": "0 = leave the default 120."
+  }
  },
- "outputs": ["file", "json"],
+ "outputs": [
+  "file",
+  "json"
+ ],
  "model": "spotify/basic-pitch 0.4.0, ICASSP 2022 model (ONNX)",
- "licence": "Apache 2.0 (GitHub API, read 2026-11-16).",
+ "licence": "Apache 2.0 (GitHub API, read 2026-11-16). Drum pass: librosa (ISC) and SciPy (BSD-3-Clause).",
  "source": "https://github.com/spotify/basic-pitch"
 }

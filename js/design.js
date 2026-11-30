@@ -1,4 +1,4 @@
-// Design editor (Studio section, #design[/<id>]): our own editor for posters, social cards
+// Design editor (Edit section, #design[/<id>]): our own editor for posters, social cards
 // and other graphics, drawn with CanvasKit (Skia) so the page matches every export (the
 // server draws PNG, PDF, print PDF, SVG and PSD with the same engine). A design is the
 // master copy: pictures from the Gallery, text in real fonts, shapes, traced vectors,
@@ -8,6 +8,8 @@
 import { el, get, send } from "./api.js";
 import * as D from "./design/doc.js";
 import * as K from "./design/draw.js";
+import * as C from "./design/comic.js";
+import * as BL from "./design/balloon.js";
 import * as ISF from "./fx/isf.js";
 import * as FX from "./fx/controls.js";
 
@@ -155,7 +157,8 @@ async function save(asCopy = false) {
   if (asCopy) { delete body.id; body.name = `${s.doc.name} (copy)`; }
   try {
     const saved = await send("PUT", "/api/designs", { design: body, base_rev: asCopy ? null : s.doc.rev });
-    Object.assign(s.doc, { id: saved.id, rev: saved.rev, name: saved.name, by: saved.by });
+    Object.assign(s.doc, { id: saved.id, rev: saved.rev, name: saved.name, by: saved.by,
+      description: saved.description, set: saved.set, tags: saved.tags });
     // ids the server gave new pages and layers
     saved.pages.forEach((p, i) => { if (s.doc.pages[i]) s.doc.pages[i].id = p.id; });
     if (!s.doc.pages.some((p) => p.id === s.page)) s.page = s.doc.pages[0].id;
@@ -194,10 +197,66 @@ async function checkServer() {
   note(`Updated: ${theirs.by} saved revision ${theirs.rev}.`);
 }
 
+// The saved designs, grouped by set (sets in name order, newest design first in each; designs
+// in no set last). The sets also fill the Details panel's suggestions.
 async function refreshList() {
   const list = await get("/api/designs").catch(() => []);
+  const option = (x) => el("option", { value: x.id, selected: x.id === s.doc?.id }, x.name);
+  const sets = [...new Set(list.map((x) => x.set).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   s.ui.list.replaceChildren(el("option", { value: "" }, list.length ? "Open a design..." : "No saved designs yet"),
-    ...list.map((x) => el("option", { value: x.id, selected: x.id === s.doc?.id }, x.name)));
+    ...(sets.length ? [...sets.map((set) => el("optgroup", { label: set }, list.filter((x) => x.set === set).map(option))),
+      list.some((x) => !x.set) ? el("optgroup", { label: "In no set" }, list.filter((x) => !x.set).map(option)) : null]
+      : list.map(option)));
+  s.ui.sets.replaceChildren(...sets.map((set) => el("option", { value: set })));
+}
+
+// ---- details: the words about a design (description, set, tags, template) -------------------------
+// Kept with the design; Keep in Gallery files the export under the set (else Designs) with the
+// name, description and tags already filled in for Curate.
+
+const splitTags = (v) => v.split(",").map((t) => t.trim()).filter(Boolean);
+
+function detailsPanel() {
+  const u = s.ui;
+  const set = (key, value) => { s.doc[key] = value; touch(); u.detailsBtn.textContent = detailsLabel(); };
+  u.description = el("textarea", { rows: 2, maxlength: 4000, "aria-label": "Description",
+    placeholder: "What it is for, where it will be used", oninput: (e) => set("description", e.target.value) });
+  u.set = el("input", { list: "design-sets", maxlength: 80, "aria-label": "Set",
+    placeholder: "for example Issue 1, Places posters", oninput: (e) => set("set", e.target.value.trim()) });
+  u.tags = el("input", { list: "curate-tags", "aria-label": "Tags", placeholder: "Comma between tags",
+    onchange: (e) => set("tags", splitTags(e.target.value)) });
+  u.template = el("input", { type: "checkbox", onchange: (e) => set("template", e.target.checked) });
+  u.sets = el("datalist", { id: "design-sets" });
+  const tags = el("datalist", { id: "curate-tags" });
+  get("/api/gallery/tags").then((list) => tags.append(...list.map((t) => el("option", { value: t.tag })))).catch(() => {});
+  return el("div.design-details", { hidden: true },
+    el("label.field.design-details-wide", {}, el("span.label", {}, "Description"), u.description),
+    el("label.field", {}, el("span.label", {}, "Set"), u.set),
+    el("label.field", {}, el("span.label", {}, "Tags"), u.tags),
+    el("label.design-details-check", {}, u.template, " Offer as a template (in New design)"),
+    el("div.design-details-foot.design-details-wide", {},
+      el("p.design-hint", {}, "Saved with the design. Keep in Gallery files its exports in the set as their collection (Designs when there is none), titled, described and tagged from here."),
+      el("button.small", { type: "button", onclick: () => showDetails(false) }, "Done")),
+    u.sets, tags);
+}
+
+const detailsLabel = () => (s.doc?.set ? `Details (${s.doc.set})` : "Details");
+
+function showDetails(open) {
+  const u = s.ui;
+  u.details.hidden = !open;
+  u.detailsBtn.setAttribute("aria-expanded", String(open));
+  if (open) u.description.focus();
+}
+
+function fillDetails() {
+  const u = s.ui;
+  if (!s.doc || u.details.contains(document.activeElement)) return;
+  u.description.value = s.doc.description || "";
+  u.set.value = s.doc.set || "";
+  u.tags.value = (s.doc.tags || []).join(", ");
+  u.template.checked = !!s.doc.template;
+  u.detailsBtn.textContent = detailsLabel();
 }
 
 async function pickDesign(id) {
@@ -220,7 +279,9 @@ function newDesign(presetId) {
   s.doc.name = preset.name;
   drawBar();
   history.replaceState(null, "", "#design");
-  note("New design. Add text, shapes or pictures from the left.");
+  note("New design. Name it and fill in its details (or close them), then add text, shapes or pictures from the left.");
+  showDetails(true);
+  s.ui.name.select();
 }
 
 // ---- layout -------------------------------------------------------------------------------
@@ -230,6 +291,9 @@ function layout() {
   const u = s.ui;
   u.list = el("select", { "aria-label": "Open a design", onchange: (e) => pickDesign(e.target.value) });
   u.name = el("input.design-name", { "aria-label": "Design name", oninput: (e) => { s.doc.name = e.target.value; touch(); } });
+  u.detailsBtn = el("button.small", { type: "button", "aria-expanded": "false", title: "Description, set, tags, template",
+    onclick: () => showDetails(u.details.hidden) }, "Details");
+  u.details = detailsPanel();
   u.newMenu = el("select", { "aria-label": "New design", onchange: (e) => { newDesign(e.target.value); e.target.value = ""; } });
   u.addPage = el("select", { "aria-label": "Add a page", onchange: (e) => { addPage(e.target.value); e.target.value = ""; } });
   u.format = el("select", { "aria-label": "Export format" });
@@ -249,15 +313,16 @@ function layout() {
   u.inspector = el("aside.design-inspector", { "aria-label": "Inspector" });
   bindStage();
   return el("div.design", {},
-    el("div.design-bar", {}, u.list, u.name, u.newMenu,
+    el("div.design-bar", {}, u.list, u.name, u.detailsBtn, u.newMenu,
       el("button.small", { type: "button", onclick: () => u.psd.click(), title: "Open a Photoshop file as a new design" }, "Open PSD"), u.psd,
       el("button.small", { type: "button", onclick: () => undo(true), title: "Undo (Cmd-Z)" }, "Undo"),
       el("button.small", { type: "button", onclick: () => undo(false), title: "Redo (Shift-Cmd-Z)" }, "Redo"),
       el("span.design-spacer"),
       u.format,
       el("button.small", { type: "button", onclick: () => exportAs(false), title: "Save, then download the file" }, "Download"),
-      el("button.small", { type: "button", onclick: () => exportAs(true), title: "Save, then keep the file in the Gallery (collection Designs)" }, "Keep in Gallery"),
+      el("button.small", { type: "button", onclick: () => exportAs(true), title: "Save, then keep the file in the Gallery, in the design's set (Designs when it has none)" }, "Keep in Gallery"),
       el("button.small.primary", { type: "button", onclick: () => save(), title: "Save (Cmd-S)" }, "Save")),
+    u.details,
     el("div.design-pagebar", {}, u.pages, u.addPage,
       el("span.design-spacer"),
       el("button.small", { type: "button", onclick: toggleProof, title: "How the colours will print (CMYK), from the saved design" }, "Print colours"),
@@ -272,7 +337,11 @@ function layout() {
           el("button.small", { type: "button", onclick: () => add("shape", { shape: "ellipse" }) }, "Ellipse"),
           el("button.small", { type: "button", onclick: () => add("shape", { shape: "line", stroke: "#111111", stroke_width: 4, fill: null }) }, "Line"),
           el("button.small", { type: "button", onclick: () => u.picture.click(), title: "A picture from this computer" }, "Picture file"), u.picture,
-          el("button.small", { type: "button", onclick: () => add("effect"), title: "Weather, glitch, halftone... over everything below it" }, "Effect")),
+          el("button.small", { type: "button", onclick: () => add("effect"), title: "Weather, glitch, halftone... over everything below it" }, "Effect"),
+          el("button.small", { type: "button", onclick: () => add("panel"), title: "A comic panel: a framed picture you can pan, zoom, swap and redraw" }, "Panel"),
+          el("button.small", { type: "button", onclick: () => add("balloon"), title: "A speech balloon: drag the dot at its tail's tip onto the speaker" }, "Balloon"),
+          el("button.small", { type: "button", onclick: () => add("balloon", { shape: "caption" }), title: "A caption box for narration" }, "Caption"),
+          el("button.small", { type: "button", onclick: () => addSfx(), title: "A sound effect: big outlined lettering" }, "Sound effect")),
         el("h3.design-head", {}, "Layers"), u.layers,
         el("h3.design-head", {}, "Gallery pictures"), u.search, u.bin),
       u.stage,
@@ -353,6 +422,7 @@ function drawAll() {
 function drawBar() {
   const u = s.ui;
   if (document.activeElement !== u.name) u.name.value = s.doc.name;
+  fillDetails();
   u.pages.replaceChildren(...s.doc.pages.map((pg) => el("button.small.design-page" + (pg.id === s.page ? ".on" : ""), {
     type: "button", role: "tab", "aria-selected": String(pg.id === s.page), title: D.sizeLabel(pg),
     onclick: () => { s.page = pg.id; s.sel = null; s.proofOn = false; fit(true); drawAll(); } }, pg.name)));
@@ -505,6 +575,16 @@ function handles(l) {
   const len = Math.hypot(tx - cx, ty - cy) || 1;
   out.push([s.ox + (tx + (tx - cx) / len * 24 / s.zoom) * s.zoom, s.oy + (ty + (ty - cy) / len * 24 / s.zoom) * s.zoom]);
   if (l.type === "text") { out[4] = out[6] = [NaN, NaN]; }       // text height follows its words
+  if (l.type === "balloon") {
+    if (l.tail) {                                                    // 9: the tail's tip
+      const [x, y] = toWorld(bx, l.tail[0], l.tail[1]);
+      out.push([s.ox + x * s.zoom, s.oy + y * s.zoom]);
+    } else out.push([NaN, NaN]);
+    for (const q of l.parts || []) {                                 // 10 on: each linked part's centre
+      const [x, y] = toWorld(bx, q.x + q.w / 2, q.y + q.h / 2);
+      out.push([s.ox + x * s.zoom, s.oy + y * s.zoom]);
+    }
+  }
   return out;
 }
 
@@ -519,6 +599,7 @@ function hit(px, py) {
     const [lx, ly] = toLocal(bx, px, py);
     const pad = 4 / s.zoom;
     if (lx >= -pad && ly >= -pad && lx <= bx.w + pad && ly <= bx.h + pad) return l;
+    if (l.type === "balloon" && (l.parts || []).some((q) => lx >= q.x - pad && ly >= q.y - pad && lx <= q.x + q.w + pad && ly <= q.y + q.h + pad)) return l;
   }
   return null;
 }
@@ -545,7 +626,7 @@ function bindStage() {
     if (h >= 0) {
       const l = selected();
       remember();
-      s.drag = { mode: h === 8 ? "rotate" : "resize", h, start: { ...boxOf(l), size: l.size }, px, py, changed: false };
+      s.drag = { mode: h === 8 ? "rotate" : h === 9 ? "tail" : h >= 10 ? "part" : "resize", h, start: { ...boxOf(l), size: l.size }, px, py, changed: false };
       return;
     }
     const l = hit(px, py);
@@ -555,7 +636,8 @@ function bindStage() {
     drawInspector();
     if (l) {
       remember();
-      s.drag = { mode: "move", px, py, moved: false };
+      // a balloon's tail tip stays on its speaker while the balloon moves
+      s.drag = { mode: "move", px, py, moved: false, tip: l.type === "balloon" && l.tail ? [l.x + l.tail[0], l.y + l.tail[1]] : null };
     }
     schedule();
   });
@@ -566,7 +648,18 @@ function bindStage() {
     const l = selected();
     if (!l) return;
     const [px, py] = toPage(e);
-    if (d.mode === "move") dragMove(l, d, px, py, e);
+    if (d.mode === "move") {
+      dragMove(l, d, px, py, e);
+      if (d.tip) l.tail = [d.tip[0] - l.x, d.tip[1] - l.y];
+    } else if (d.mode === "part") {                                  // a linked part, dragged by its centre
+      const q = l.parts[d.h - 10], [lx, ly] = toLocal(boxOf(l), px, py);
+      q.x = Math.round((lx - q.w / 2) * 10) / 10;
+      q.y = Math.round((ly - q.h / 2) * 10) / 10;
+      d.changed = true;
+    } else if (d.mode === "tail") {
+      l.tail = toLocal(boxOf(l), px, py).map((v) => Math.round(v * 10) / 10);
+      d.changed = true;
+    }
     else if (d.mode === "rotate") {
       const bx = boxOf(l), cx = bx.x + bx.w / 2, cy = bx.y + bx.h / 2;
       let a = Math.atan2(py - cy, px - cx) * 180 / Math.PI + 90;
@@ -590,7 +683,7 @@ function bindStage() {
   c.addEventListener("pointerup", end);
   c.addEventListener("pointercancel", end);
   c.addEventListener("dblclick", () => {
-    if (selected()?.type === "text") s.ui.inspector.querySelector("textarea")?.focus();
+    if (["text", "balloon"].includes(selected()?.type)) s.ui.inspector.querySelector("textarea")?.focus();
   });
   c.addEventListener("wheel", (e) => {
     e.preventDefault();
@@ -604,7 +697,11 @@ function bindStage() {
     e.preventDefault();
     const at = toPage(e);
     const pick = e.dataTransfer.getData("application/x-forge-picture");
-    if (pick) { addPicture(JSON.parse(pick).src, JSON.parse(pick).name, at); return; }
+    if (pick) {
+      const target = panelAt(at);
+      if (target) { change(() => { C.setPicture(target, JSON.parse(pick).src); s.sel = target.id; }); return; }
+      addPicture(JSON.parse(pick).src, JSON.parse(pick).name, at); return;
+    }
     for (const f of e.dataTransfer.files) {
       if (/\.psd$/i.test(f.name)) importPsd(f);
       else if (f.type.startsWith("image/")) addFile(f, at);
@@ -698,6 +795,12 @@ function onKey(e) {
   if (e.key === "Escape") { s.sel = null; drawAll(); return; }
   if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); removeLayer(l); return; }
   if (cmd && e.key.toLowerCase() === "d") { e.preventDefault(); duplicate(l); return; }
+  // Cmd-] forward, Cmd-[ back; with Shift, all the way to the front or back
+  if (cmd && (e.code === "BracketRight" || e.code === "BracketLeft")) {
+    e.preventDefault();
+    reorder(l, (e.code === "BracketRight" ? 1 : -1) * (e.shiftKey ? Infinity : 1));
+    return;
+  }
   if (cmd && e.key.toLowerCase() === "c") { s.clip = D.clone(l); note("Copied the layer."); return; }
   const step = e.shiftKey ? 10 : 1;
   const arrows = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
@@ -787,12 +890,30 @@ function removeLayer(l) {
   change(() => { list.splice(i, 1); s.sel = null; });
 }
 
-// by: +1 forward (towards the viewer), -1 back; within the layer's own list
+// by: +1 forward (towards the viewer), -1 back, Infinity / -Infinity to the front or back;
+// within the layer's own list
 function reorder(l, by) {
   const [list, i] = D.locate(page().layers, l.id);
-  const j = i + by;
-  if (j < 0 || j >= list.length) return;
+  const j = Math.max(0, Math.min(list.length - 1, i + by));
+  if (j === i) return;
   change(() => { list.splice(i, 1); list.splice(j, 0, l); });
+}
+
+// A layer dragged in the layers list onto another: in front of it (dropped on its top half) or
+// behind it, in that layer's list, so a layer can also go into or out of a group. A group never
+// goes inside itself.
+function moveLayer(id, targetId, front) {
+  if (id === targetId) return;
+  const [from, i] = D.locate(page().layers, id) || [];
+  if (!from) return;
+  const l = from[i];
+  if (l.type === "group" && D.locate(l.layers || [], targetId)) return;
+  change(() => {
+    from.splice(i, 1);
+    const [list, j] = D.locate(page().layers, targetId);
+    list.splice(front ? j + 1 : j, 0, l);
+    s.sel = l.id;
+  });
 }
 
 function sizeOf(src) {
@@ -884,7 +1005,8 @@ function drawLayers() {
     const on = l.id === s.sel;
     const label = l.name || (l.type === "text" ? (l.text || "").slice(0, 30) : l.type);
     const warn = s.checks.some((c) => c.layer === l.id && c.level !== "note");
-    const item = el("li.design-layer" + (on ? ".on" : "") + (l.hidden ? ".hidden" : ""), { "data-depth": String(Math.min(depth, 3)) },
+    const item = el("li.design-layer" + (on ? ".on" : "") + (l.hidden ? ".hidden" : ""), { "data-depth": String(Math.min(depth, 3)),
+      draggable: "true", title: "Drag up or down to change what is in front" },
       el("button.design-layer-name", { type: "button", "aria-pressed": String(on),
         onclick: () => { s.sel = l.id; drawLayers(); drawInspector(); schedule(); } },
         el("span.design-layer-kind", {}, KIND[l.type === "shape" ? l.shape || "rect" : l.type] || l.type), el("span.design-layer-label", {}, label),
@@ -895,13 +1017,31 @@ function drawLayers() {
         onclick: () => change(() => { l.locked = !l.locked; }) }, l.locked ? "Unlock" : "Lock"),
       el("button.small.danger.design-toggle", { type: "button", title: "Delete this layer (undo brings it back)", "aria-label": `Delete ${label}`,
         onclick: () => removeLayer(l) }, "\u00d7"));
+    // drag to reorder: the drop line shows above (in front of) or below (behind) the row
+    const half = (e) => e.clientY < item.getBoundingClientRect().top + item.offsetHeight / 2;
+    item.addEventListener("dragstart", (e) => { e.dataTransfer.setData("application/x-forge-layer", l.id); e.dataTransfer.effectAllowed = "move"; item.classList.add("dragging"); });
+    item.addEventListener("dragend", () => item.classList.remove("dragging"));
+    item.addEventListener("dragover", (e) => {
+      if (!e.dataTransfer.types.includes("application/x-forge-layer")) return;
+      e.preventDefault();
+      item.classList.toggle("drop-above", half(e));
+      item.classList.toggle("drop-below", !half(e));
+    });
+    item.addEventListener("dragleave", () => item.classList.remove("drop-above", "drop-below"));
+    item.addEventListener("drop", (e) => {
+      const id = e.dataTransfer.getData("application/x-forge-layer");
+      item.classList.remove("drop-above", "drop-below");
+      if (!id) return;
+      e.preventDefault();
+      moveLayer(id, l.id, half(e));
+    });
     const kids = l.type === "group" ? [...(l.layers || [])].reverse().map((c) => row(c, depth + 1)) : [];
     return [item, ...kids];
   };
   const rows = [...page().layers].reverse().flatMap((l) => row(l, 0));
   s.ui.layers.replaceChildren(...(rows.length ? rows : [el("li.design-hint", {}, "No layers yet: add text, a shape or a picture.")]));
 }
-const KIND = { effect: "FX", text: "T", image: "Pic", rect: "Rect", ellipse: "Oval", line: "Line", path: "Path", vector: "Vec", group: "Grp" };
+const KIND = { balloon: "Bal", panel: "Pnl", effect: "FX", text: "T", image: "Pic", rect: "Rect", ellipse: "Oval", line: "Line", path: "Path", vector: "Vec", group: "Grp" };
 
 // ---- Gallery pictures ------------------------------------------------------------------------------
 
@@ -925,7 +1065,11 @@ function drawBin() {
   const shown = s.gallery.filter((m) => !q || `${m.name} ${m.file} ${m.tool}`.toLowerCase().includes(q)).slice(0, 200);
   s.ui.bin.replaceChildren(...(shown.length ? shown.map((m) => el("button.design-pic", {
     type: "button", draggable: "true", title: `Add to the page (or drag onto it)\n${m.name}`,
-    onclick: () => addPicture(m.src, m.name),
+    onclick: () => {
+      const l = s.sel && D.find(page(), s.sel);
+      if (l?.type === "panel") { change(() => C.setPicture(l, m.src)); note(`Put into ${l.name || "the panel"}; its last picture is kept in its versions.`); }
+      else addPicture(m.src, m.name);
+    },
     ondragstart: (e) => { e.dataTransfer.setData("application/x-forge-picture", JSON.stringify({ src: m.src, name: m.name })); e.dataTransfer.effectAllowed = "copy"; } },
   el("img", { src: m.thumb, alt: "", loading: "lazy" }))) : [el("p.design-hint", {}, "No pictures yet. Pictures the tools make appear here.")]));
 }
@@ -1077,6 +1221,7 @@ function pagePanel(pg) {
       el("button.small", { type: "button", onclick: () => fit(true) }, "Fit in view"),
       el("button.small.danger", { type: "button", onclick: removePage, disabled: s.doc.pages.length < 2 }, "Delete page")),
     el("p.design-hint", {}, "Click a layer to change it. Drag to move, corners to resize, the top dot to turn. Alt turns snapping off; space and drag moves the view."),
+    ...comicPagePanel(pg),
     ...brandPanel(),
     el("label.design-check", {}, el("input", { type: "checkbox", checked: !!s.doc.template,
       onchange: (e) => change(() => { s.doc.template = e.target.checked; }) }), "Offer this design as a template"),
@@ -1112,8 +1257,10 @@ function effectPanel(l) {
     field("Strength", slider(l.opacity ?? 1, 0, 1, 0.01, (v) => { l.opacity = v; })),
     el("p.design-hint", {}, "It changes everything below it on the page. Moving effects show the moment you pick; exports keep the picture made when you save."),
     el("div.design-row", {},
-      el("button.small", { type: "button", onclick: () => reorder(l, 1), title: "Towards the front" }, "Forward"),
-      el("button.small", { type: "button", onclick: () => reorder(l, -1), title: "Towards the back" }, "Back"),
+      el("button.small", { type: "button", onclick: () => reorder(l, Infinity), title: "In front of everything (Cmd-Shift-])" }, "To front"),
+      el("button.small", { type: "button", onclick: () => reorder(l, 1), title: "One step towards the front (Cmd-])" }, "Forward"),
+      el("button.small", { type: "button", onclick: () => reorder(l, -1), title: "One step towards the back (Cmd-[)" }, "Back"),
+      el("button.small", { type: "button", onclick: () => reorder(l, -Infinity), title: "Behind everything (Cmd-Shift-[)" }, "To back"),
       el("button.small.danger", { type: "button", onclick: () => removeLayer(l), title: "Delete" }, "Delete")),
   ];
 }
@@ -1122,7 +1269,8 @@ function layerPanel(l) {
   if (l.type === "effect") return effectPanel(l);
   const group = l.type === "group";
   const out = [
-    el("h3.design-head", {}, { text: "Text", image: "Picture", shape: "Shape", vector: "Traced vector", group: "Group" }[l.type]),
+    el("h3.design-head", {}, { text: "Text", image: "Picture", shape: "Shape", vector: "Traced vector", group: "Group", panel: "Comic panel",
+      balloon: l.shape === "caption" ? "Caption" : "Balloon" }[l.type]),
     field("Name", el("input", { value: l.name || "", onchange: (e) => change(() => { l.name = e.target.value.slice(0, 80); }) })),
   ];
   if (l.type === "text") {
@@ -1134,7 +1282,12 @@ function layerPanel(l) {
     field("Line height", num(l.line ?? 1.2, (v) => { l.line = v; }, { min: 0.5, max: 5, step: 0.05, digits: 2 })),
     field("Letter spacing", num(l.spacing || 0, (v) => { l.spacing = v; }, { min: -200, max: 2000, step: 0.1 })),
     field("Align", pick([["left", "Left"], ["centre", "Centre"], ["right", "Right"]], l.align || "left", (v) => { l.align = v; })),
-    ...fillControls(() => l.fill, (v) => { l.fill = v; }, false));
+    ...fillControls(() => l.fill, (v) => { l.fill = v; }, false),
+    el("label.design-check", {}, el("input", { type: "checkbox", checked: !!l.stroke,
+      onchange: (e) => change(() => { l.stroke = e.target.checked ? "#111111" : null; l.stroke_width = e.target.checked ? Math.max(1, Math.round(l.size / 16)) : 0; }) }),
+    "Outline (for sound effects)"),
+    l.stroke ? field("Outline colour", colourInput(l.stroke, (v) => { l.stroke = v; })) : null,
+    l.stroke ? field("Outline width", num(l.stroke_width || 0, (v) => { l.stroke_width = v; }, { min: 0, max: 500, step: 0.5 })) : null);
   }
   if (l.type === "shape") {
     out.push(field("Shape", pick([["rect", "Rectangle"], ["ellipse", "Ellipse"], ["line", "Line"], ...(l.shape === "path" ? [["path", "Path"]] : [])],
@@ -1169,6 +1322,8 @@ function layerPanel(l) {
         k.logos = [l.src, ...k.logos.filter((x) => x !== l.src)].slice(0, 12);
         saveKit(k); } }, "Use as the kit's logo")) : null);
   }
+  if (l.type === "panel") out.push(...panelControls(l));
+  if (l.type === "balloon") out.push(...balloonControls(l));
   if (!group) {
     out.push(el("h3.design-head", {}, "Position"),
       el("div.design-grid", {},
@@ -1182,8 +1337,10 @@ function layerPanel(l) {
     field("Blend", pick(D.BLENDS.map((b) => [b, D.BLEND_LABEL[b] || b]), l.blend || "normal", (v) => { l.blend = v; })),
     ...effectControls(l),
     el("div.design-row", {},
-      el("button.small", { type: "button", onclick: () => reorder(l, 1), title: "Towards the front" }, "Forward"),
-      el("button.small", { type: "button", onclick: () => reorder(l, -1), title: "Towards the back" }, "Back"),
+      el("button.small", { type: "button", onclick: () => reorder(l, Infinity), title: "In front of everything (Cmd-Shift-])" }, "To front"),
+      el("button.small", { type: "button", onclick: () => reorder(l, 1), title: "One step towards the front (Cmd-])" }, "Forward"),
+      el("button.small", { type: "button", onclick: () => reorder(l, -1), title: "One step towards the back (Cmd-[)" }, "Back"),
+      el("button.small", { type: "button", onclick: () => reorder(l, -Infinity), title: "Behind everything (Cmd-Shift-[)" }, "To back"),
       el("button.small", { type: "button", onclick: () => duplicate(l), title: "Cmd-D" }, "Duplicate"),
       el("button.small.danger", { type: "button", onclick: () => removeLayer(l), title: "Delete" }, "Delete")));
   return out;
@@ -1258,7 +1415,7 @@ async function exportAs(keep) {
     if (keep) {
       const out = await send("POST", `/api/designs/${s.doc.id}/keep`, { format: fmt, page: pg.id });
       note(`Kept in the Gallery${out.notes?.length ? ` (${out.notes.join("; ")})` : ""}.`, false,
-        el("a", { href: `#gallery/Designs/${out.job}` }, "Open in the Gallery"));
+        el("a", { href: `#gallery/${encodeURIComponent(s.doc.set || "Designs")}/${out.job}` }, "Open in the Gallery"));
       loadBin(gen);
       return;
     }
@@ -1272,4 +1429,199 @@ async function exportAs(keep) {
     setTimeout(() => URL.revokeObjectURL(url), 30000);
     note(`Downloaded ${name}${notes.length ? ` (${notes.join("; ")})` : ""}.`);
   } catch (e) { note(e.message, true); }
+}
+
+// ---- comic pages (js/design/comic.js) ----------------------------------------------------------------
+
+// The front-most panel under a page point, if any.
+function panelAt([x, y]) {
+  const hits = [...D.walk(page().layers)].filter((l) => l.type === "panel" && !l.hidden && !l.locked
+    && x >= l.x && x <= l.x + l.w && y >= l.y && y <= l.y + l.h);
+  return hits.at(-1) || null;
+}
+
+function styleControls(st, set, inherited) {
+  return [
+    field("Look", pick(C.LOOKS, st.look, (v) => set({ ...st, look: v, strength: v === "manga" ? 0.75 : 0.55 }))),
+    field("Strength", num(st.strength, (v) => set({ ...st, strength: v }), { min: 0.2, max: 0.95, step: 0.05, digits: 2 }),
+      "How far the redraw may move from the picture: colour holds the subject up to about 0.55, manga up to about 0.75"),
+    st.look === "manga" ? field("Spot colour", pick(C.SPOTS, st.spot, (v) => set({ ...st, spot: v })), "The one colour kept in a black-and-white panel") : null,
+    field("Model", pick(C.MODELS, st.model, (v) => set({ ...st, model: v }))),
+    inherited ? el("p.design-hint", {}, inherited) : null,
+  ];
+}
+
+function panelControls(l) {
+  const c = l.comic || {};
+  const own = !!c.style;
+  const st = C.styleOf(s.doc, l);
+  const versions = c.versions || [];
+  const setComic = (patch) => { l.comic = { ...(l.comic || {}), ...patch }; };
+  return [
+    l.src ? null : el("p.design-hint", {}, "Empty: drag a Gallery picture onto it, or select it and click a picture in the Gallery."),
+    field("Script panel", el("input", { value: c.ref || "", placeholder: "e.g. 2.3", onchange: (e) => change(() => setComic({ ref: e.target.value.slice(0, 20) })) })),
+    field("Zoom", slider(l.zoom ?? 1, 1, 4, 0.05, (v) => { l.zoom = v; })),
+    el("div.design-grid", {},
+      field("Focus across", slider(l.focus?.[0] ?? 0.5, 0, 1, 0.01, (v) => { l.focus = [v, l.focus?.[1] ?? 0.5]; })),
+      field("Focus down", slider(l.focus?.[1] ?? 0.5, 0, 1, 0.01, (v) => { l.focus = [l.focus?.[0] ?? 0.5, v]; }))),
+    field("Border", colourInput(l.border || "#000000", (v) => { l.border = v; })),
+    field("Border width", num(l.border_width ?? 4, (v) => { l.border_width = v; }, { min: 0, max: 200, step: 0.5 })),
+    field("Empty fill", colourInput(l.fill || "#e8e6ee", (v) => { l.fill = v; })),
+    el("h3.design-head", {}, "Redraw style"),
+    el("label.design-check", {}, el("input", { type: "checkbox", checked: own,
+      onchange: (e) => change(() => setComic({ style: e.target.checked ? C.styleOf(s.doc, { comic: {} }) : null })) }),
+    "Own style (instead of the issue's)"),
+    ...(own ? styleControls(st, (v) => change(() => setComic({ style: v }))) : [el("p.design-hint", {},
+      `The issue's style: ${C.LOOKS.find(([k]) => k === st.look)[1]}, strength ${st.strength}${st.look === "manga" ? `, spot ${st.spot}` : ""}.`)]),
+    field("Tags for the redraw", el("textarea.design-text", { rows: 3, placeholder: "solo, hooded figure, face hidden in shadow, rooftop, night, rain",
+      onchange: (e) => change(() => setComic({ tags: e.target.value.slice(0, 600) })) }, c.tags || ""),
+      "Short tags: the model reads about 75 tokens, look tags first"),
+    field("Avoid", el("input", { value: c.avoid || "", placeholder: "face, skin", onchange: (e) => change(() => setComic({ avoid: e.target.value.slice(0, 300) })) })),
+    el("div.design-row", {}, el("button.small", { type: "button", disabled: !l.src, title: "Redraw this panel's picture in its style (heavy queue: a few minutes)",
+      onclick: (e) => redrawPanel(l, e.currentTarget) }, "Redraw")),
+    versions.length ? el("h3.design-head", {}, `Versions (${versions.length})`) : null,
+    versions.length ? el("div.design-versions", {}, ...versions.map((v) => el("button.design-pic" + (v === l.src ? ".on" : ""), {
+      type: "button", title: v === l.src ? "In the panel now" : "Use this version", "aria-pressed": String(v === l.src),
+      onclick: () => change(() => { l.src = v; }) }, el("img", { src: D.urlOf(v), alt: "", loading: "lazy" })))) : null,
+  ].filter(Boolean);
+}
+
+async function redrawPanel(l, button) {
+  button.disabled = true;
+  const id = l.id, from = l.src;
+  try {
+    note("Redrawing: it is in the Jobs queue and goes into the panel when done.");
+    const src = await C.redraw(s.doc, l, (st) => { if (st === "running") note("Redrawing the panel now..."); });
+    const now = D.find(page(), id);
+    if (!now) { note("Redraw done (kept in the Gallery); the panel was deleted."); return; }
+    change(() => C.setPicture(now, src));
+    note(now.src === src && from !== src ? "Redrawn. The picture before it is kept in the panel's versions." : "Redrawn.");
+  } catch (e) {
+    note(`Could not redraw it: ${e.message}`, true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function comicPagePanel(pg) {
+  const st = { ...C.DEFAULT_STYLE, ...(s.doc.comic?.style || {}) };
+  return [
+    el("h3.design-head", {}, "Comic"),
+    el("div.design-row", {},
+      el("select", { "aria-label": "Panel layout", onchange: (e) => {
+        const id = e.target.value; e.target.value = "";
+        if (!id) return;
+        const panels = C.layoutPanels(pg, id);
+        change(() => { pg.layers.push(...panels); s.sel = null; });
+        note(`Added ${panels.length} empty panels. Drag Gallery pictures onto them.`);
+      } }, el("option", { value: "" }, "Add a panel layout..."), C.LAYOUTS.map((l) => el("option", { value: l.id }, l.name)))),
+    el("p.design-hint", {}, "The issue's redraw style: every panel uses it unless the panel has its own."),
+    ...styleControls(st, (v) => change(() => { s.doc.comic = { ...(s.doc.comic || {}), style: v }; })),
+  ];
+}
+
+// ---- lettering: balloons, captions, sound effects ------------------------------------------------------
+
+function addSfx() {
+  const pg = page(), size = Math.round(Math.min(pg.width, pg.height) / 8);
+  add("text", { name: "Sound effect", text: "KRAK", font: "Bangers-Regular", size, align: "centre", rotate: -8,
+    fill: { type: "linear", angle: 90, stops: [[0, "#fff36b"], [1, "#ff3d2e"]] }, stroke: "#111111", stroke_width: Math.max(1, size / 16),
+    w: size * 4, h: size * 1.2, x: (pg.width - size * 4) / 2, y: (pg.height - size * 1.2) / 2 });
+}
+
+// Whether the words fit the balloon: lines used against lines with room.
+function balloonFit(l) {
+  const t = BL.words(l), trash = [];
+  const font = K.makeFont ? K.makeFont(t.font || "InstrumentSans-Regular", t.size, trash) : null;
+  if (!font) return null;
+  const { lines, lh } = K.textLines(t, font);
+  trash.forEach((x) => x.delete?.());
+  const room = Math.floor((t.h + 0.01) / lh);
+  return { ok: lines.length <= room && lines.every((ln) => ln.width <= t.w + 0.5), used: lines.length, room };
+}
+
+// The smallest balloon of the same proportions (and centre) that holds the words.
+function fitBalloon(l) {
+  const aspect = (l.w || 1) / (l.h || 1);
+  let lo = 10, hi = 4000;
+  for (let i = 0; i < 30; i++) {
+    const mid = (lo + hi) / 2;
+    const fit = balloonFit({ ...l, w: mid, h: mid / aspect });
+    if (fit?.ok) hi = mid; else lo = mid;
+  }
+  change(() => {
+    const cx = l.x + l.w / 2, cy = l.y + l.h / 2, tip = l.tail ? [l.x + l.tail[0], l.y + l.tail[1]] : null;
+    l.w = Math.round(hi * 10) / 10; l.h = Math.round(hi / aspect * 10) / 10;
+    l.x = cx - l.w / 2; l.y = cy - l.h / 2;
+    if (tip) l.tail = [tip[0] - l.x, tip[1] - l.y];
+  });
+}
+
+function balloonControls(l) {
+  const fit = balloonFit(l);
+  return [
+    el("textarea.design-text", { rows: 3, "aria-label": "Words",
+      oninput: (e) => { l.text = e.target.value; touch(); schedule(); },
+      onchange: () => drawInspector(), onfocus: () => remember() }, l.text || ""),
+    fit && !fit.ok ? el("p.design-warn", { role: "status" },
+      `The words do not fit: ${fit.used} lines, room for ${fit.room}. Fit the balloon to the words, or cut some.`) : null,
+    el("div.design-row", {}, el("button.small", { type: "button", onclick: () => fitBalloon(l), title: "Resize to just hold the words (same proportions and centre)" }, "Fit to words")),
+    field("Shape", pick(BL.SHAPES, l.shape || "speech", (v) => {
+      l.shape = v;
+      if (v === "caption") l.tail = null;
+      else if (!l.tail) l.tail = [l.w * 0.3, l.h * 1.6];
+    })),
+    ...fontControls(l),
+    field("Size (pt)", num(l.size, (v) => { l.size = v; }, { min: 1, max: 2000 })),
+    field("Line height", num(l.line ?? 1.15, (v) => { l.line = v; }, { min: 0.5, max: 5, step: 0.05, digits: 2 })),
+    field("Words colour", colourInput(l.ink || "#111111", (v) => { l.ink = v; })),
+    ...fillControls(() => l.bg ?? "#ffffff", (v) => { l.bg = v; }),
+    field("Edge colour", colourInput(l.edge || "#111111", (v) => { l.edge = v; })),
+    field("Edge width", num(l.edge_width ?? 1.5, (v) => { l.edge_width = v; }, { min: 0, max: 200, step: 0.25, digits: 2 })),
+    l.shape === "caption" ? null : el("label.design-check", {}, el("input", { type: "checkbox", checked: !!l.tail,
+      onchange: (e) => change(() => { l.tail = e.target.checked ? [l.w * 0.3, l.h * 1.6] : null; }) }), "Tail (drag its tip onto the speaker)"),
+    l.tail ? field("Tail curve", slider(l.tail_bend ?? 0.15, -0.5, 0.5, 0.01, (v) => { l.tail_bend = v; })) : null,
+    ["thought", "shout"].includes(l.shape) ? el("div.design-row", {}, el("button.small", { type: "button",
+      onclick: () => change(() => { l.seed = Math.floor(Math.random() * 1e9); }), title: "A new irregular outline" }, "New outline")) : null,
+    ...linkedControls(l),
+  ].filter(Boolean);
+}
+
+// Linked balloons: more of the same speaker's words as lobes of this balloon, joined into one
+// shape. Each part is dragged by the dot at its centre.
+function linkedControls(l) {
+  const parts = l.parts || [];
+  const rows = parts.map((q, i) => {
+    const fit = balloonFit(BL.partLayer(l, i));
+    return el("div.design-part", {},
+      el("div.design-row", {}, el("strong", {}, `Linked balloon ${i + 2}`),
+        el("button.small", { type: "button", onclick: () => fitPart(l, i), title: "Resize to just hold the words (same proportions and centre)" }, "Fit to words"),
+        el("button.small.danger", { type: "button", onclick: () => change(() => { l.parts.splice(i, 1); if (!l.parts.length) delete l.parts; }) }, "Remove")),
+      el("textarea.design-text", { rows: 2, "aria-label": `Words of linked balloon ${i + 2}`,
+        oninput: (e) => { q.text = e.target.value; touch(); schedule(); }, onchange: () => drawInspector(), onfocus: () => remember() }, q.text || ""),
+      fit && !fit.ok ? el("p.design-warn", { role: "status" }, `These words do not fit: ${fit.used} lines, room for ${fit.room}.`) : null);
+  });
+  const add = el("button.small", { type: "button", disabled: parts.length >= BL.MAX_PARTS,
+    title: "More words from the same speaker, joined to this balloon as one shape",
+    onclick: () => change(() => {
+      const last = parts.length ? parts[parts.length - 1] : { x: 0, y: 0, w: l.w, h: l.h };
+      const w = Math.round(l.w * 0.85 * 10) / 10, h = Math.round(l.h * 0.85 * 10) / 10;
+      l.parts = [...parts, { text: "", x: Math.round((last.x + last.w * 0.35) * 10) / 10, y: Math.round((last.y + last.h * 0.8) * 10) / 10, w, h }];
+    }) }, "Add a linked balloon");
+  return [el("h4.design-sub", {}, "Linked balloons"), ...rows, el("div.design-row", {}, add)];
+}
+
+function fitPart(l, i) {
+  const q = l.parts[i], aspect = (q.w || 1) / (q.h || 1);
+  let lo = 10, hi = 4000;
+  for (let k = 0; k < 30; k++) {
+    const mid = (lo + hi) / 2;
+    const fit = balloonFit({ ...BL.partLayer(l, i), w: mid, h: mid / aspect });
+    if (fit?.ok) hi = mid; else lo = mid;
+  }
+  change(() => {
+    const cx = q.x + q.w / 2, cy = q.y + q.h / 2;
+    q.w = Math.round(hi * 10) / 10; q.h = Math.round(hi / aspect * 10) / 10;
+    q.x = Math.round((cx - q.w / 2) * 10) / 10; q.y = Math.round((cy - q.h / 2) * 10) / 10;
+  });
 }

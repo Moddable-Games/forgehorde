@@ -39,8 +39,11 @@ export function clipDefaults(c) {
 }
 
 export function toJson(doc) {
-  const { id, name, width, height, fps, length, background, tracks } = doc;
-  return { id, name, width, height, fps, length, background, tracks: JSON.parse(JSON.stringify(tracks)) };
+  const { id, name, width, height, fps, length, background, tracks, master, bpm, beat0 } = doc;
+  const out = { id, name, width, height, fps, length, background, tracks: JSON.parse(JSON.stringify(tracks)) };
+  if (master) out.master = { ...master };
+  if (bpm) { out.bpm = bpm; out.beat0 = beat0 || 0; }
+  return out;
 }
 
 // "job:<job>/<file>" -> /api/outputs/<job>/<file>; "upload:<id>" -> /api/uploads/<id>

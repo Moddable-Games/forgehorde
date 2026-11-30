@@ -4,7 +4,9 @@
 //
 // Fonts and pictures load once and are kept; every frame's Skia objects are freed.
 import { urlOf } from "./doc.js";
+import * as B from "./balloon.js";
 import * as ISF from "../fx/isf.js";
+import { effectKey } from "./effect-key.js";
 
 let CK = null;
 let loading = null;
@@ -170,12 +172,19 @@ function drawText(c, layer, trash) {
   const w = +(layer.w || 0);
   const paint = fillPaint(layer.fill ?? "#000000", w, lines.length * lh, trash);
   if (!paint) return;
+  let outline = null;
+  if (layer.stroke && +layer.stroke_width > 0) {   // under the fill (sound effects); design_render._draw_text
+    outline = new CK.Paint(); trash.push(outline);
+    outline.setAntiAlias(true); outline.setStyle(CK.PaintStyle.Stroke); outline.setStrokeWidth(2 * layer.stroke_width);
+    outline.setStrokeJoin(CK.StrokeJoin.Round); outline.setColor(colour(layer.stroke));
+  }
   lines.forEach((ln, k) => {
     if (!ln.s) return;
     const x0 = layer.align === "centre" ? (w - ln.width) / 2 : layer.align === "right" ? w - ln.width : 0;
     const base = k * lh + (lh - (m.descent - m.ascent)) / 2 - m.ascent;
     const pos = new Float32Array(ln.glyphs.length * 2);
     ln.xs.forEach((x, i) => { pos[2 * i] = x0 + x; pos[2 * i + 1] = base; });
+    if (outline) c.drawGlyphs(ln.glyphs, pos, 0, 0, font, outline);
     c.drawGlyphs(ln.glyphs, pos, 0, 0, font, paint);
   });
 }
@@ -192,6 +201,75 @@ export function imageRects(iw, ih, w, h, fit) {
     return [[0, 0, iw, ih], [(w - dw) / 2, (h - dh) / 2, (w + dw) / 2, (h + dh) / 2]];
   }
   return [[0, 0, iw, ih], [0, 0, w, h]];
+}
+
+// A comic panel: the picture covers the box, zoomed about the point of the picture at focus,
+// kept inside the picture (design_render.panel_rects).
+export function panelRects(iw, ih, w, h, zoom = 1, focus = [0.5, 0.5]) {
+  const k = Math.max(w / iw, h / ih) * Math.max(1, +zoom || 1), sw = w / k, sh = h / k;
+  const sx = Math.min(Math.max(focus[0] * iw - sw / 2, 0), iw - sw);
+  const sy = Math.min(Math.max(focus[1] * ih - sh / 2, 0), ih - sh);
+  return [[sx, sy, sx + sw, sy + sh], [0, 0, w, h]];
+}
+
+// A comic balloon or caption (balloon.js): pieces stroked at twice the edge width, filled on
+// top, then the words, vertically centred in the inner area (design_render._draw_balloon).
+function drawBalloon(c, layer, trash) {
+  const pieces = B.outline(layer).map((d) => CK.Path.MakeFromSVGString(d)).filter(Boolean);
+  trash.push(...pieces);
+  const ew = +(layer.edge_width ?? 1.5), edge = layer.edge === undefined ? "#111111" : layer.edge;
+  if (edge && ew > 0) {
+    const p = new CK.Paint(); trash.push(p);
+    p.setAntiAlias(true); p.setStyle(CK.PaintStyle.Stroke); p.setStrokeWidth(2 * ew);
+    p.setStrokeJoin(CK.StrokeJoin.Round); p.setColor(colour(edge));
+    if (layer.shape === "whisper") { const fx = CK.PathEffect.MakeDash([ew * 4, ew * 3], 0); trash.push(fx); p.setPathEffect(fx); }
+    for (const pc of pieces) c.drawPath(pc, p);
+  }
+  const fill = fillPaint(layer.bg ?? "#ffffff", +layer.w || 0, +layer.h || 0, trash);
+  if (fill) for (const pc of pieces) c.drawPath(pc, fill);
+  for (const t of B.allWords(layer)) {   // its own words, then each linked part's
+    const font = makeFont(t.font || "InstrumentSans-Regular", t.size, trash);
+    if (!font) return;
+    const { lines, lh } = textLines(t, font);
+    c.save();
+    c.translate(t.x, t.y + Math.max(0, (t.h - lines.length * lh) / 2));
+    drawText(c, t, trash);
+    c.restore();
+  }
+}
+
+function drawPanel(c, layer, trash) {
+  const w = +layer.w, h = +layer.h;
+  if (layer.fill) {
+    const p = new CK.Paint(); trash.push(p);
+    p.setColor(colour(layer.fill));
+    c.drawRect([0, 0, w, h], p);
+  }
+  if (layer.src) {
+    const img = picture(layer.src);
+    if (img) {
+      const [src, dst] = panelRects(img.width(), img.height(), w, h, layer.zoom ?? 1, layer.focus || [0.5, 0.5]);
+      const p = new CK.Paint(); trash.push(p);
+      p.setAntiAlias(true);
+      c.save();
+      c.clipRect([0, 0, w, h], CK.ClipOp.Intersect, true);
+      c.drawImageRectCubic(img, src, dst, 1 / 3, 1 / 3, p);
+      c.restore();
+    } else {
+      const p = new CK.Paint(); trash.push(p);
+      p.setColor(CK.Color(128, 128, 128, img === null ? 0.5 : 0.15));
+      c.drawRect([0, 0, w, h], p);
+    }
+  }
+  const bw = +(layer.border_width ?? 4), border = layer.border === undefined ? "#000000" : layer.border;
+  if (border && bw > 0) {
+    const p = new CK.Paint(); trash.push(p);
+    p.setAntiAlias(true);
+    p.setStyle(CK.PaintStyle.Stroke);
+    p.setStrokeWidth(bw);
+    p.setColor(colour(border));
+    c.drawRect([bw / 2, bw / 2, w - bw / 2, h - bw / 2], p);
+  }
 }
 
 function drawImage(c, layer, trash) {
@@ -257,7 +335,7 @@ function drawVector(c, layer, trash) {
   }
 }
 
-const DRAW = { text: drawText, image: drawImage, shape: drawShape, vector: drawVector, effect: () => {} };
+const DRAW = { text: drawText, image: drawImage, shape: drawShape, vector: drawVector, effect: () => {}, panel: drawPanel, balloon: drawBalloon };
 
 // ---- layers and pages ------------------------------------------------------------------------
 
@@ -354,11 +432,7 @@ export function clearEffects() {
   fxCache.clear();
 }
 
-// What an effect's picture is made from: everything under it plus its own settings.
-export function effectKey(page, index) {
-  const l = page.layers[index];
-  return JSON.stringify([page.width, page.height, page.background, page.layers.slice(0, index), l.plugin, l.params || {}, +l.time || 0]);
-}
+export { effectKey };   // shared with the server's bake page (js/bake.js), in ./effect-key.js
 
 // The page under layer `index` with the effect applied, as RGBA pixels at `scale` pixels
 // per point: { width, height, pixels } or null while the effect (or a picture) loads.

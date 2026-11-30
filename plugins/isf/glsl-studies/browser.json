@@ -1,0 +1,10 @@
+{
+ "skip": {
+  "Ceramics 06 Hand blown glass seeds and striae": "draws black with the default settings",
+  "Foams 05 Natural cork lenticels and cells": "draws black with the default settings",
+  "Fur 05 Lion mane": "draws black with the default settings",
+  "Metals 03 Metallic flake clearcoat car paint": "draws black with the default settings",
+  "Metals 08 Electroplated chrome blistering": "draws black with the default settings",
+  "Thermal 03 Lichtenberg electrical breakdown": "draws black with the default settings"
+ }
+}

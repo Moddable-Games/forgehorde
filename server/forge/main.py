@@ -10,10 +10,10 @@ import contextlib
 import time
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import audit, bench, children, evals, events, jobs, mcp_server, pages, pixelfx, tools, wam  # noqa: F401  (bench, evals and tools register job kinds)
+from . import audit, bench, children, evals, events, jobs, mcp_server, pages, pixelfx, scene_editor, tools, wam  # noqa: F401  (bench, evals and tools register job kinds)
 from .auth import UI_COOKIE, UI_TOKEN, identify, is_local
 from .config import ROOT, SETTINGS, VERSION
 from .routes import api
@@ -88,6 +88,18 @@ def index(request: Request):
     return response
 
 
+BAKE_PAGE = ('<!doctype html><meta charset="utf-8"><title>ForgeHorde bake</title>'
+             '<script type="module" src="/js/bake.js"></script>')
+
+
+@web.get("/bake")
+def bake_page(request: Request):
+    """The headless page that bakes effect layers for API saves (server/forge/bake.py)."""
+    if not is_local(request.client.host if request.client else ""):
+        return JSONResponse({"error": "local only"}, 403)
+    return HTMLResponse(BAKE_PAGE, headers={"Cache-Control": "no-store"})
+
+
 for folder in ("css", "js", "img", "fonts"):
     if (ROOT / folder).exists():
         web.mount(f"/{folder}", StaticFiles(directory=ROOT / folder), name=folder)
@@ -129,6 +141,22 @@ def pixelfx_file(path: str, request: Request):
         response.headers["Cache-Control"] = "no-cache"
     if file.suffix == ".html":
         response.headers["Content-Security-Policy"] = pixelfx.frame_policy(f"{request.url.scheme}://{request.url.netloc}")
+    return response
+
+
+@web.get("/scene-editor/{path:path}")
+def scene_editor_file(path: str, request: Request):
+    """three.js's editor for the Scene page's sandboxed frame (server/forge/scene_editor.py)."""
+    file = scene_editor.resolve(path)
+    if not file:
+        return JSONResponse({"error": "no such file"}, 404)
+    response = FileResponse(file, media_type=scene_editor.media_type(file))
+    response.headers["Access-Control-Allow-Origin"] = "*"   # the frame's origin is opaque ("null")
+    response.headers["Cross-Origin-Resource-Policy"] = "cross-origin"
+    if file.suffix == ".html":
+        response.headers["Content-Security-Policy"] = scene_editor.policy(f"{request.url.scheme}://{request.url.netloc}", file)
+    if file.parent == scene_editor.HOST:
+        response.headers["Cache-Control"] = "no-cache"
     return response
 
 

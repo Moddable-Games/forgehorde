@@ -66,6 +66,8 @@ function context() {
   glCanvas = document.createElement("canvas");
   gl = glCanvas.getContext("webgl", { preserveDrawingBuffer: true, premultipliedAlpha: false, alpha: true });
   if (!gl) throw new Error("WebGL is not available, so effects cannot be drawn");
+  // float pass buffers (FLOAT: true, e.g. reaction-diffusion's state): read, filtered and drawn into
+  for (const ext of ["OES_texture_float", "OES_texture_float_linear", "WEBGL_color_buffer_float"]) gl.getExtension(ext);
   glCanvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); renderers.clear(); gl = null; });
   // The renderer unbinds the active texture unit (bindTexture(TEXTURE_2D, null)) just before
   // each draw call, which leaves the input picture unbound and every effect sampling black.
@@ -80,9 +82,86 @@ function context() {
   return gl;
 }
 
+// ---- WebGL2 studies ("GLSL": "300 es" in the header; plugins/isf/glsl-studies) ----------
+// Plain GLSL ES 3.00 fragment shaders (uResolution, uTime, out fragColor): drawn on their own
+// WebGL2 canvas with one full-screen triangle, since the ISF renderer is WebGL1.
+
+let gl2 = null, gl2Canvas = null;
+
+function context2() {
+  if (gl2) return gl2;
+  gl2Canvas = document.createElement("canvas");
+  gl2 = gl2Canvas.getContext("webgl2", { preserveDrawingBuffer: true, premultipliedAlpha: false, alpha: true });
+  if (!gl2) throw new Error("WebGL2 is not available, so these studies cannot be drawn");
+  gl2Canvas.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    for (const [id, r] of renderers) if (r.webgl2) renderers.delete(id);
+    gl2 = null;
+  });
+  return gl2;
+}
+
+const TRIANGLE = `#version 300 es
+void main() {
+  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+function compile2(fs) {
+  const g = context2();
+  const body = fs.replace(/^\s*\/\*[\s\S]*?\*\/\s*/, "");   // the header comment: #version must come first
+  const shader = (type, src) => {
+    const sh = g.createShader(type);
+    g.shaderSource(sh, src);
+    g.compileShader(sh);
+    if (!g.getShaderParameter(sh, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(sh) || "did not compile");
+    return sh;
+  };
+  const program = g.createProgram();
+  g.attachShader(program, shader(g.VERTEX_SHADER, TRIANGLE));
+  g.attachShader(program, shader(g.FRAGMENT_SHADER, body));
+  g.linkProgram(program);
+  if (!g.getProgramParameter(program, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(program) || "did not link");
+  return { webgl2: true, program, vao: g.createVertexArray() };
+}
+
+function draw2(id, r, params, time, w, h) {
+  const g = context2();
+  if (gl2Canvas.width !== w || gl2Canvas.height !== h) { gl2Canvas.width = w; gl2Canvas.height = h; }
+  g.viewport(0, 0, w, h);
+  g.useProgram(r.program);
+  g.bindVertexArray(r.vao);
+  const at = (name) => g.getUniformLocation(r.program, name);
+  g.uniform2f(at("uResolution"), w, h);
+  g.uniform1f(at("uTime"), time);
+  for (const [name, v] of Object.entries(info(id)?.set || {})) {
+    if (Number.isInteger(v)) g.uniform1i(at(name), v); else g.uniform1f(at(name), v);
+  }
+  for (const i of controls(id)) {
+    const v = params?.[i.NAME] ?? defaults(id)[i.NAME];
+    if (i.TYPE === "float" && v !== undefined) g.uniform1f(at(i.NAME), v);
+  }
+  g.drawArrays(g.TRIANGLES, 0, 3);
+  return gl2Canvas;
+}
+
 // Fetch, compile and keep an effect; resolves true when it can be drawn.
 export async function prepare(id) {
   if (renderers.has(id)) return !renderers.get(id).error;
+  if (info(id)?.glsl === "300 es") {
+    const [pack, name] = id.split("/");
+    const r = await fetch(`/api/plugins/isf/${encodeURIComponent(pack)}/${encodeURIComponent(name)}.fs`, { credentials: "same-origin" });
+    if (renderers.has(id)) return !renderers.get(id).error;
+    try {
+      if (!r.ok) throw new Error("not found");
+      renderers.set(id, compile2(await r.text()));
+    } catch (e) {
+      renderers.set(id, { error: String(e.message || e) });
+      console.warn(`Study ${id} did not compile:`, e);
+    }
+    onReady();
+    return !renderers.get(id).error;
+  }
   if (!sources.has(id)) {
     const [pack, name] = id.split("/");
     const base = `/api/plugins/isf/${encodeURIComponent(pack)}/${encodeURIComponent(name)}`;
@@ -196,6 +275,7 @@ export function apply(id, params, input, time, w, h) {
   const r = renderers.get(id);
   if (!r) { prepare(id).catch(() => {}); return null; }
   if (r.error) return null;
+  if (r.webgl2) return draw2(id, r, params, time, w, h);
   if (glCanvas.width !== w || glCanvas.height !== h) { glCanvas.width = w; glCanvas.height = h; }
   for (const i of info(id)?.inputs || []) {
     if (i.TYPE === "image") {   // uploaded by draw() itself (see prepare)

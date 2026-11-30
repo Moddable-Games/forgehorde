@@ -1,0 +1,107 @@
+{
+ "id": "captions",
+ "name": "Captions",
+ "group": "Listen",
+ "pick": "Captions (Whisper)",
+ "order": 7,
+ "summary": "Subtitles from what is said in a sound or a film's voice track: Whisper large-v3-turbo on this machine writes each line with its times, as SRT and WebVTT files and as captions the Video editor lays on a caption track. Can also translate speech into English captions. About 3 GB while it runs; a minute of speech takes seconds.",
+ "category": "audio",
+ "runtime": "audio",
+ "entry": "run.py",
+ "heavy": true,
+ "outputs": [
+  "text"
+ ],
+ "results": [
+  "captions.srt",
+  "captions.vtt",
+  "captions.json"
+ ],
+ "inputs": {
+  "audio": {
+   "type": "audio",
+   "label": "Speech",
+   "required": true,
+   "help": "WAV, MP3, FLAC or Ogg, or a sound from the Gallery."
+  },
+  "language": {
+   "type": "choice",
+   "label": "Language spoken",
+   "default": "auto",
+   "choices": [
+    {
+     "value": "auto",
+     "label": "Find out by listening"
+    },
+    {
+     "value": "english",
+     "label": "English"
+    },
+    {
+     "value": "japanese",
+     "label": "Japanese"
+    },
+    {
+     "value": "chinese",
+     "label": "Chinese"
+    },
+    {
+     "value": "korean",
+     "label": "Korean"
+    },
+    {
+     "value": "french",
+     "label": "French"
+    },
+    {
+     "value": "spanish",
+     "label": "Spanish"
+    },
+    {
+     "value": "german",
+     "label": "German"
+    },
+    {
+     "value": "italian",
+     "label": "Italian"
+    },
+    {
+     "value": "portuguese",
+     "label": "Portuguese"
+    },
+    {
+     "value": "hindi",
+     "label": "Hindi"
+    }
+   ]
+  },
+  "task": {
+   "type": "choice",
+   "label": "Captions in",
+   "default": "transcribe",
+   "choices": [
+    {
+     "value": "transcribe",
+     "label": "The language spoken"
+    },
+    {
+     "value": "translate",
+     "label": "English (translated)"
+    }
+   ]
+  },
+  "max_chars": {
+   "type": "number",
+   "label": "Longest caption (characters)",
+   "default": 84,
+   "min": 30,
+   "max": 200,
+   "step": 2,
+   "help": "Longer lines are split at the word nearest their middle; 84 is two lines of 42, the usual subtitle limit."
+  }
+ },
+ "model": "openai/whisper-large-v3-turbo",
+ "model_name": "Whisper large-v3-turbo",
+ "licence": "MIT (Whisper code and weights)",
+ "source": "https://huggingface.co/openai/whisper-large-v3-turbo"
+}

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-For coding agents (Codex, Aider, Continue, Claude Code and others) working in or with ForgeHorde.
+For coding agents (Codex, Aider, Continue and others) working in or with ForgeHorde.
 
 ## What this is
 
@@ -19,7 +19,7 @@ Start it with `bin/forge`; it serves `http://127.0.0.1:8765`.
 
 Every call needs `Authorization: Bearer <key>`. Keys are scoped (`chat`, `run-tools`, `read-outputs`, `admin`), made with `bin/forge-key new <agent> <scopes> --quiet` and kept in the macOS Keychain as `forge-agent-<agent>`. Read a key inline where it is used and never write it to a file, log, issue or commit.
 
-Anything that needs the owner's say (a review, a decision) goes to `POST /api/reviews` and shows on the Overview under Waiting on you; read the answer back from `GET /api/reviews`. Agents cannot decide reviews.
+Anything that needs the owner's say (a review, a decision) goes to `POST /api/reviews` and shows on the Jobs page under Waiting on you; read the answer back from `GET /api/reviews`. Agents cannot decide reviews.
 
 Heavy jobs (anything loading a model of a few GB) run one at a time on a 16 GB machine; light jobs have their own lane. Queue work rather than running models beside a job.
 
@@ -30,7 +30,7 @@ Heavy jobs (anything loading a model of a few GB) run one at a time on a 16 GB m
 | `server/forge/` | FastAPI server: routes, jobs and lanes, backends, tools, bench, corpus, retrieval, evals, OpenAI endpoint, MCP |
 | `js/`, `css/`, `index.html` | the browser UI (ES modules, no build step) |
 | `tools/<id>/` | tool plug-ins: `tool.json` + `run.py`, see `docs/PLUGINS.md` |
-| `catalog/` | data: projects, roadmap, research cards, corpora sources, evaluation sets |
+| `catalog/` | data: bench tasks, corpora sources, evaluation sets, design presets; roadmap and research are in docs/ROADMAP.md and docs/RESEARCH.md, open work in GitHub issues |
 | `bin/` | start script, key tool, corpus and eval scripts, `forge-copy` (copy an output with its provenance) |
 | `data/` | runtime state (jobs, outputs, keys, logs); never committed |
 

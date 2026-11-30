@@ -289,7 +289,7 @@ def _automation(w, root, tc, holder, t, param):
 def _sample_clips(w, tr, t, bpm):
     for old in tr.findall("sampletco"):
         tr.remove(old)
-    for c in t.get("clips") or []:
+    for c in _passes(t.get("clips") or [], bpm, w, t["name"]):
         if c.get("offset", 0) > 0.0005:
             src = w.trimmed(c, t["name"]) or ""
         else:
@@ -298,10 +298,53 @@ def _sample_clips(w, tr, t, bpm):
                                         "muted": "1" if c.get("mute") else "0", "src": src})
 
 
+def _passes(clips, bpm, w, name):
+    """Loop clips (js/audio/doc.js) as one plain clip per pass: LMMS's sample clips play once.
+    A loop fitted to the tempo plays at its own speed in LMMS (no stretch there), so its passes
+    run at the sound's length and the song gets a warning."""
+    out = []
+    for c in clips:
+        if not c.get("loop"):
+            out.append(c)
+            continue
+        if c.get("fit"):
+            w.warnings.append(f"{name}: a loop fitted to the tempo plays at its own speed in LMMS")
+        step = c["loop"] * bpm / 60          # beats per pass at the sound's own speed
+        at, end = c["at"], c["at"] + c["span"]
+        while at < end - 1e-6:
+            length = min(c["loop"], (end - at) * 60 / bpm)
+            out.append({**{k: v for k, v in c.items() if k not in ("loop", "span", "fit", "pitch")}, "at": at, "length": length})
+            at += step
+    return out
+
+
+def _split_drums(song):
+    """Each drum machine track (js/audio/doc.js) as one sample-player track per kit sound it
+    uses, each playing its own hits: LMMS's sample player holds one sound."""
+    if not any(t.get("drum") for t in song.get("tracks") or []):
+        return song
+    tracks = []
+    for t in song["tracks"]:
+        if not t.get("drum"):
+            tracks.append(t)
+            continue
+        keys = (t.get("sampler") or {}).get("keys") or {}
+        for row in t["drum"].get("kit") or []:
+            p, src = int(row["p"]), keys.get(str(row["p"])) or keys.get(row["p"])
+            notes = [n for n in t.get("notes") or [] if int(n["p"]) == p]
+            if not src or not notes:
+                continue
+            tracks.append({**{k: v for k, v in t.items() if k not in ("drum", "sampler", "notes", "id", "name")},
+                           "id": f"{t['id']}-{p}", "name": f"{t['name']} {row.get('name', p)}",
+                           "sampler": {"src": src, "base": p, "oneshot": True}, "notes": notes})
+    return {**song, "tracks": tracks}
+
+
 def build(song, folder=None, mark=False):
     """(project XML bytes, warnings) for a song; `folder`: where the project will be saved
     (samples that need copying go beside it); `mark`: each track carries its song track id
     (attribute forgeid, for rendering tracks one at a time)."""
+    song = _split_drums(song)
     w = Writer(song, folder)
     info = song.get("lmms") or {}
     base = lmms.stored_project(info.get("project"))

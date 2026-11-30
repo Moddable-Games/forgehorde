@@ -1,23 +1,53 @@
 {
  "id": "sound-check",
  "name": "Sound check",
+ "group": "Listen",
+ "pick": "Sound check (CLAP, MOSS-Audio)",
+ "order": 8,
  "summary": "Does a sound match its description? CLAP scores it against your words and a set of other everyday sounds (a few seconds, a pass when your words are its best match). MOSS-Audio says what it hears and what the sound lacks or adds compared with your words (about a minute). They catch different things, so both is the default: CLAP's score decides, MOSS-Audio's notes say what to fix.",
  "category": "audio",
  "runtime": "audio",
  "entry": "run.py",
  "heavy": true,
  "inputs": {
-  "audio": {"type": "audio", "label": "Sound", "required": true, "help": "WAV, MP3, FLAC or Ogg, or a sound from the Gallery. The first 30 seconds are checked."},
-  "description": {"type": "text", "label": "What it should sound like", "required": true, "multiline": true, "max_length": 600,
-                  "help": "The prompt it was made from, or how you would describe it."},
-  "check": {"type": "choice", "label": "Check with", "default": "both",
-            "choices": [
-             {"value": "both", "label": "Both: CLAP's score and MOSS-Audio's notes (about 1-2 min)"},
-             {"value": "clap", "label": "CLAP only: a score and a pass (seconds)"},
-             {"value": "moss", "label": "MOSS-Audio only: what it hears, what differs (about 1-2 min)"}],
-            "help": "In a test on 12 library sounds (2026-11-20) MOSS-Audio's notes were often right (one siren where several were asked for, a hum with no crackle) but it also misheard some (arcade bleeps as bells), and it calls nearly everything a mismatch, so read its notes as hints."}
+  "audio": {
+   "type": "audio",
+   "label": "Sound",
+   "required": true,
+   "help": "WAV, MP3, FLAC or Ogg, or a sound from the Gallery. The first 30 seconds are checked."
+  },
+  "description": {
+   "type": "text",
+   "label": "What it should sound like",
+   "required": true,
+   "multiline": true,
+   "max_length": 600,
+   "help": "The prompt it was made from, or how you would describe it."
+  },
+  "check": {
+   "type": "choice",
+   "label": "Check with",
+   "default": "both",
+   "choices": [
+    {
+     "value": "both",
+     "label": "Both: CLAP's score and MOSS-Audio's notes (about 1-2 min)"
+    },
+    {
+     "value": "clap",
+     "label": "CLAP only: a score and a pass (seconds)"
+    },
+    {
+     "value": "moss",
+     "label": "MOSS-Audio only: what it hears, what differs (about 1-2 min)"
+    }
+   ],
+   "help": "In a test on 12 library sounds (2026-11-20) MOSS-Audio's notes were often right (one siren where several were asked for, a hum with no crackle) but it also misheard some (arcade bleeps as bells), and it calls nearly everything a mismatch, so read its notes as hints."
+  }
  },
- "outputs": ["json"],
+ "outputs": [
+  "json"
+ ],
  "model": "laion/larger_clap_general + OpenMOSS-Team/MOSS-Audio-4B-Thinking",
  "model_name": "CLAP, MOSS-Audio 4B Thinking",
  "licence": "CLAP: Apache 2.0. MOSS-Audio 4B Thinking weights: Apache 2.0 (model card). MOSS-Audio's inference code (github.com/OpenMOSS/MOSS-Audio, kept in .cache, not in this repository) names a LICENSE file that is missing from the repository (checked 2026-11-20): fine to run locally, not to ship.",

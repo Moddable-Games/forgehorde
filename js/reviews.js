@@ -1,4 +1,4 @@
-// "Waiting on you" on the Overview: reviews and decisions agents have asked the
+// "Waiting on you" on the Jobs page: reviews and decisions agents have asked the
 // owner for, each with links to what to look at, a note and two answers. The
 // answer is saved in ForgeHorde (data/reviews.json), where agents read it back.
 // Decided reviews fold into a short list below.

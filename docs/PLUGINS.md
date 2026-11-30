@@ -36,6 +36,8 @@ A tool is a folder in `tools/` with a manifest and a script. ForgeHorde finds it
 - `audio`: the same for sounds (WAV, MP3, FLAC, Ogg up to 120 MB; the form shows a player). The same upload route takes them (MCP `upload_image` too, despite its name).
 - `points`: clicks on an image input (`"image": "<input name>"`), as `[[x, y, 1], [x, y, 0]]` in the image's pixels: 1 = keep, 0 = leave out (shift-click in the form). `min` and `max` bound the count.
 - `help` on any input adds a line of guidance under it.
+- `show_when` (`{"<choice input>": [values]}`) shows an input only while each named choice holds one of those values, as the Music tool shows lyrics for ACE-Step only and the source sound for its source modes; a hidden input is not sent, so the tool gets its default.
+- `other` on a `multi` input (`{"type": "number"|"text", "min", "max", "placeholder"}`) adds a box for values of one's own beside the listed choices, comma-separated, each checked like a field of that type (the redraw strength takes any value from 0.05 to 1).
 - `"checker": true` marks a tool whose files are check reports or repaired copies of existing art (the art check): the Gallery hides them unless Show check outputs is ticked.
 - Inputs are checked against the manifest before a job is queued: unknown names, out-of-range numbers and values not in the choices are refused.
 - `licence` and `source` show on the tool's page. Fill them in from the source, not from memory.
@@ -62,4 +64,4 @@ The UI shows audio files as players, images inline, and other files as links. Pi
 1. Folder and manifest, licence read from the source.
 2. Run the script by hand once with a JSON line on stdin.
 3. Open the Tools page, run it, check the output plays or shows.
-4. Add it to the roadmap as done.
+4. Record it: the model or repository in docs/RESEARCH.md (licence, fit, verdict), the step in docs/ROADMAP.md, and close its GitHub issue.

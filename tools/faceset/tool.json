@@ -1,0 +1,94 @@
+{
+ "id": "faceset",
+ "name": "Faceset",
+ "order": 13,
+ "summary": "A character's faceset for dialogue boxes from one picture of them (a sprite, turnaround or illustration): 12 head-and-shoulders expressions drawn by FLUX.2 Klein, each an edit of the first so face, framing and light stay the same, laid out in RPGJS Studio's format (1024 x 1024, 3 x 4 cells of 341 x 256, Studio's expression order) with a labelled check sheet. Heavy: 12 pictures, about 12 minutes with Klein 4B, 25 with 9B.",
+ "category": "image",
+ "runtime": "mflux",
+ "entry": "run.py",
+ "heavy": true,
+ "outputs": [
+  "image"
+ ],
+ "inputs": {
+  "character": {
+   "type": "image",
+   "label": "Character",
+   "required": true,
+   "help": "Any picture of the character: a game sprite, a turnaround, an illustration or a Cast picture. The face is drawn to match it."
+  },
+  "words": {
+   "type": "text",
+   "label": "Who they are",
+   "multiline": true,
+   "max_length": 600,
+   "help": "Optional: how they look, in words (hair, eyes, make-up, what they wear). Helps when the picture is small, such as a pixel sprite."
+  },
+  "model": {
+   "type": "choice",
+   "label": "Model",
+   "default": "flux2-klein-9b",
+   "choices": [
+    {
+     "value": "flux2-klein-9b",
+     "label": "FLUX.2 Klein 9B (non-commercial, about 2 min a face)"
+    },
+    {
+     "value": "flux2-klein-4b",
+     "label": "FLUX.2 Klein 4B (Apache 2.0, about 1 min a face)"
+    }
+   ]
+  },
+  "style": {
+   "type": "choice",
+   "label": "Style",
+   "default": "anime",
+   "choices": [
+    {
+     "value": "anime",
+     "label": "Anime illustration (like the Studio facesets)"
+    },
+    {
+     "value": "photo",
+     "label": "Photorealistic"
+    },
+    {
+     "value": "comic",
+     "label": "Comic ink and colour"
+    },
+    {
+     "value": "pixel",
+     "label": "Pixel art"
+    }
+   ]
+  },
+  "face": {
+   "type": "choice",
+   "label": "Face",
+   "default": "shown",
+   "choices": [
+    {
+     "value": "shown",
+     "label": "Shown"
+    },
+    {
+     "value": "hidden",
+     "label": "Never shown (a hood or mask: expressions from the eyes, the head and the hands)"
+    }
+   ]
+  },
+  "seed": {
+   "type": "number",
+   "label": "Seed",
+   "default": 7,
+   "min": 0,
+   "max": 2147483647,
+   "step": 1
+  }
+ },
+ "model": "mflux-community/flux2-klein-9b-mflux-q4, flux2-klein-4b-mflux-q4 (mflux 0.24.0)",
+ "licence": "FLUX.2 Klein 4B Apache 2.0; FLUX.2 Klein 9B FLUX non-commercial licence (read from the model cards, 2026-11-15). mflux MIT.",
+ "source": "https://github.com/mflux-community/mflux",
+ "group": "Characters",
+ "pick": "Faceset"
+}

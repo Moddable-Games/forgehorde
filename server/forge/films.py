@@ -90,6 +90,34 @@ def _move(m, what):
             _num(m[k], lo, hi, f"{what} {k}")
 
 
+MOD_SHAPES = ("pulse", "saw", "sine", "square")
+MOD_BANDS = ("all", "low", "mid", "high")
+
+
+def _check_mods(mods, what, audio_tracks):
+    """Modulators on an effect (js/fx/mods.js): [{param, source: beat|sound, depth -1..1, ...}]."""
+    if mods is None:
+        return
+    if not isinstance(mods, list) or len(mods) > 8:
+        raise ValueError(f"{what}: mods is a list of at most 8 modulators")
+    for m in mods:
+        if not isinstance(m, dict) or not isinstance(m.get("param"), str) or len(m["param"]) > 80:
+            raise ValueError(f"{what}: a modulator names the setting it moves (param)")
+        _num(m.get("depth", 0.5), -1, 1, f"{what} modulator depth")
+        if m.get("source") == "beat":
+            if m.get("shape", "pulse") not in MOD_SHAPES:
+                raise ValueError(f"{what}: a beat modulator's shape is one of {', '.join(MOD_SHAPES)}")
+            _num(m.get("every", 1), 0.25, 8, f"{what} modulator repeat (beats)")
+            _num(m.get("release", 0.5), 0.02, 8, f"{what} modulator release (beats)")
+        elif m.get("source") == "sound":
+            if m.get("track") not in audio_tracks:
+                raise ValueError(f"{what}: a sound modulator follows one of the film's sound tracks (track id)")
+            if m.get("band", "all") not in MOD_BANDS:
+                raise ValueError(f"{what}: a sound modulator's band is one of {', '.join(MOD_BANDS)}")
+        else:
+            raise ValueError(f"{what}: a modulator's source is beat or sound")
+
+
 def _check(doc):
     _num(doc.get("width", 1280), 16, 4096, "width")
     _num(doc.get("height", 720), 16, 4096, "height")
@@ -99,10 +127,22 @@ def _check(doc):
     if len(tracks) > MAX_TRACKS:
         raise ValueError(f"at most {MAX_TRACKS} tracks")
     clips = 0
+    if doc.get("master"):
+        _num(doc["master"].get("lufs", -14), -36, -6, "the loudness target (LUFS)")
+    if doc.get("bpm") is not None:
+        _num(doc["bpm"], 20, 300, "the tempo (bpm)")
+        _num(doc.get("beat0", 0), 0, 3600, "the first beat (s)")
+    audio_tracks = {t.get("id") for t in tracks if t.get("kind") == "audio"}
     for t in tracks:
         kind = t.get("kind")
         if kind not in TYPES:
             raise ValueError("a track's kind is visual or audio")
+        if t.get("duck"):
+            if kind != "audio" or not any(u.get("id") == t["duck"].get("under") and u is not t and u.get("kind") == "audio" for u in tracks):
+                raise ValueError("a sound track ducks under another sound track")
+            _num(t["duck"].get("amount", 9), 0, 40, "a duck's amount (dB)")
+            _num(t["duck"].get("threshold", 0.05), 0.001, 1, "a duck's threshold")
+            _num(t["duck"].get("release", 0.25), 0.03, 3, "a duck's release (s)")
         for c in t.get("clips") or []:
             what = f"clip {c.get('id')!r}"
             if c.get("type") not in TYPES[kind]:
@@ -129,6 +169,7 @@ def _check(doc):
                         last = k["t"]
                         if k.get("ease", "linear") not in KEY_EASES:
                             raise ValueError(f"{what}: a key's ease is one of {', '.join(KEY_EASES)}")
+                _check_mods(c.get("mods"), what, audio_tracks)
             elif c["type"] != "text" and not SRC.match(str(c.get("src", ""))):
                 raise ValueError(f"{what}: src is job:<job>/<file> or upload:<id>, not {c.get('src')!r}")
             if c["type"] == "text" and len(str(c.get("text", ""))) > 2000:
@@ -170,13 +211,49 @@ def save(doc, who, base_rev=None):
     stored = get(fid) if doc.get("id") else None
     if stored and base_rev is not None and int(base_rev) != stored.get("rev", 0):
         raise Conflict(stored)
-    out = {k: doc[k] for k in ("width", "height", "fps", "length", "background", "tracks") if k in doc} | {
+    out = {k: doc[k] for k in ("width", "height", "fps", "length", "background", "tracks", "master", "bpm", "beat0") if k in doc} | {
         "id": fid, "name": (doc.get("name") or "Untitled film")[:80],
         "updated": round(time.time(), 3), "by": who, "rev": (stored or {}).get("rev", 0) + 1}
+    if stored:   # the version this one replaces, kept (versions())
+        _keep_version(stored)
     tmp = _path(fid).with_suffix(".tmp")
     tmp.write_text(json.dumps(out))
     tmp.replace(_path(fid))
     return out
+
+
+# ---- versions: every saved film kept, so a change (a person's or an agent's) can be undone
+# from any editor, and an earlier cut opened again --------------------------------------
+HISTORY = STORE / "history"
+MAX_VERSIONS = 200   # per film; the oldest go first
+
+
+def _keep_version(doc):
+    folder = HISTORY / doc["id"]
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{int(doc.get('rev', 0)):06d}.json").write_text(json.dumps(doc))
+    old = sorted(folder.glob("*.json"))
+    for p in old[:-MAX_VERSIONS]:
+        p.unlink()
+
+
+def versions(fid):
+    """The film's earlier saves, newest first: [{rev, by, updated, name, length, clips}]."""
+    _path(fid)
+    folder = HISTORY / fid
+    out = []
+    for p in sorted(folder.glob("*.json"), reverse=True) if folder.exists() else []:
+        d = json.loads(p.read_text())
+        out.append({"rev": d.get("rev"), "by": d.get("by"), "updated": d.get("updated"), "name": d.get("name"),
+                    "length": d.get("length"), "clips": sum(len(t.get("clips") or []) for t in d.get("tracks") or [])})
+    return out
+
+
+def version(fid, rev):
+    """One earlier save as it was (its own rev; save it back with the current base_rev to restore it)."""
+    _path(fid)
+    p = HISTORY / fid / f"{int(rev):06d}.json"
+    return json.loads(p.read_text()) if p.exists() else None
 
 
 def delete(fid):
@@ -203,10 +280,134 @@ def sources(doc):
     return seen
 
 
+def _sound_spans(doc):
+    """Seconds where a sound clip plays on an unmuted sound track: [(from, to)], merged."""
+    spans = sorted((c.get("at", 0), c.get("at", 0) + c.get("length", 0)) for t in doc.get("tracks") or []
+                   if t.get("kind") == "audio" and not t.get("mute") for c in t.get("clips") or [])
+    out = []
+    for a, b in spans:
+        if out and a <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], b))
+        else:
+            out.append((a, b))
+    return out
+
+
+def check_render(path, doc):
+    """What a render should be, checked on the file with ffmpeg: its length and frame count,
+    black stretches, two seconds or more of silence where a sound clip plays, and loudness against the film's
+    target. [{check, ok, said}]; a check ffmpeg cannot run is left out."""
+    import re
+    import subprocess
+    from .renders import ffmpeg
+    exe = ffmpeg()
+    if not exe:
+        return []
+    fps, length = doc.get("fps", 30), doc.get("length", 10)
+    spans = _sound_spans(doc)
+    filters = ["-vf", "blackdetect=d=0.5:pix_th=0.08"]
+    if spans:
+        filters += ["-af", "silencedetect=n=-55dB:d=2,ebur128=peak=true"]
+    run = subprocess.run([exe, "-hide_banner", "-nostats", "-i", str(path), *filters, "-f", "null", "-"],
+                         capture_output=True, timeout=900)
+    log = run.stderr.decode(errors="replace")
+    out = []
+    frames = [int(m) for m in re.findall(r"frame=\s*(\d+)", log)]
+    dur = re.search(r"Duration: (\d+):(\d+):([\d.]+)", log)
+    if frames:
+        want = round(length * fps)
+        out.append({"check": "frames", "ok": abs(frames[-1] - want) <= 1,
+                    "said": f"{frames[-1]} frames, {want} expected ({length} s at {fps} fps)"})
+    elif dur:
+        h, m, sec = dur.groups()
+        got = int(h) * 3600 + int(m) * 60 + float(sec)
+        out.append({"check": "length", "ok": abs(got - length) <= 2 / fps + 0.05, "said": f"{got:.2f} s, {length} s expected"})
+    black = [(float(a), float(b)) for a, b in re.findall(r"black_start:([\d.]+) black_end:([\d.]+)", log)]
+    out.append({"check": "black", "ok": not black,
+                "said": "no black stretches" if not black else "black: " + ", ".join(f"{a:.1f}-{b:.1f} s" for a, b in black[:6])})
+    if spans:
+        quiet = [(float(a), float(b)) for a, b in zip(re.findall(r"silence_start: ([\d.]+)", log), re.findall(r"silence_end: ([\d.]+)", log))]
+        bad = [(a, b) for a, b in quiet if any(min(b, y) - max(a, x) >= 2 for x, y in spans)]   # pauses in speech are fine
+        out.append({"check": "silence", "ok": not bad,
+                    "said": "sound wherever a sound clip plays" if not bad else
+                    "silent where a sound clip plays: " + ", ".join(f"{a:.1f}-{b:.1f} s" for a, b in bad[:6])})
+        lufs = re.findall(r"I:\s+(-?[\d.]+) LUFS", log)
+        peak = re.findall(r"Peak:\s+(-?[\d.]+|-inf) dBFS", log)
+        if lufs:
+            target = (doc.get("master") or {}).get("lufs")
+            i = float(lufs[-1])
+            p = float(peak[-1]) if peak and peak[-1] != "-inf" else None
+            ok = (target is None or abs(i - target) <= 1 or (p is not None and p > -1.6)) and (p is None or p <= 0)
+            said = f"{i:.1f} LUFS" + (f" (target {target})" if target else "") + (f", true peak {p:.1f} dBTP" if p is not None else "")
+            out.append({"check": "loudness", "ok": ok, "said": said})
+    return out
+
+
+def subtitles(doc):
+    """The film's caption tracks (a visual track with "captions": true, its text clips) as
+    {"srt": text, "vtt": text}, or None when it has none."""
+    cues = sorted((c["at"], c["at"] + c["length"], " ".join(str(c.get("text", "")).split()))
+                  for t in doc.get("tracks") or [] if t.get("captions") and not t.get("hidden")
+                  for c in t.get("clips") or [] if c.get("type") == "text" and str(c.get("text", "")).strip())
+    if not cues:
+        return None
+
+    def stamp(sec, sep):
+        ms = int(round(sec * 1000))
+        return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d}{sep}{ms % 1000:03d}"
+    srt = "\n".join(f"{n}\n{stamp(a, ',')} --> {stamp(b, ',')}\n{text}\n" for n, (a, b, text) in enumerate(cues, 1))
+    vtt = "WEBVTT\n\n" + "\n".join(f"{stamp(a, '.')} --> {stamp(b, '.')}\n{text}\n" for a, b, text in cues)
+    return {"srt": srt, "vtt": vtt}
+
+
+MAX_FRAMES = 48
+
+
+def frame_times(doc, times=None, count=None):
+    """The seconds to grab: `times` as given (inside the film), else `count` spread evenly
+    (the middle of each equal part), else 12."""
+    length = float(doc.get("length") or 10)
+    if times:
+        out = [round(min(max(0.0, float(t)), length), 3) for t in times][:MAX_FRAMES]
+    else:
+        n = int(min(MAX_FRAMES, max(1, count or 12)))
+        out = [round((i + 0.5) * length / n, 3) for i in range(n)]
+    return out
+
+
+def keep_frames(fid, body, who):
+    """Frames grabbed in the browser (js/film/frames.js: PNGs as base64 with their seconds,
+    and a contact sheet) into the Gallery as one job (collection Films). {job, files}."""
+    import base64
+    from . import renders
+    doc = get(fid)
+    if not doc:
+        raise ValueError("no such film")
+    frames = body.get("frames") or []
+    if not frames or len(frames) > MAX_FRAMES:
+        raise ValueError(f"1 to {MAX_FRAMES} frames")
+    name = renders.stem(doc["name"], "film")
+    png = lambda b: base64.b64decode(b) if base64.b64decode(b[:12])[:4] == b"\x89PNG" else None  # noqa: E731
+    extra = {}
+    for f in frames:
+        data = png(f["png"])
+        if not data:
+            raise ValueError("frames are PNG pictures")
+        extra[f"{name}-{float(f['t']):07.2f}s.png".replace(" ", "")] = data
+    sheet = png(body.get("sheet") or "")
+    if not sheet:
+        raise ValueError("a contact sheet (PNG) comes with the frames")
+    times = [float(f["t"]) for f in frames]
+    return renders.keep("video-editor", f"{doc['name']}: frames", f"{name}-contact-sheet.png", sheet, None, None,
+                        {"film": fid, "rev": doc.get("rev"), "frames": times},
+                        {"film": fid, "rev": doc.get("rev"), "frames": times, "sources": sources(doc)}, who, "Films", extra)
+
+
 def publish(fid, data, who):
     """A recording of a film (WebM bytes from the editor) into the Gallery as a finished
     job (renders.keep): the WebM, plus an H.264 MP4 copy so tools that take an MP4 can
-    use it. The provenance names the film, its revision and every source it was cut from."""
+    use it, and the caption tracks as SRT and VTT subtitles when it has any; checked
+    first (check_render). The provenance names the film, its revision and every source it was cut from."""
     from . import renders
     doc = get(fid)
     if not doc:
@@ -214,8 +415,15 @@ def publish(fid, data, who):
     if data[:4] != b"\x1a\x45\xdf\xa3":
         raise ValueError("a render is a WebM file")
     name = renders.stem(doc["name"], "film")
-    return renders.keep("video-editor", doc["name"], f"{name}.webm", data,
+    import tempfile
+    with tempfile.NamedTemporaryFile(suffix=".webm") as tmp:
+        tmp.write(data)
+        tmp.flush()
+        checks = check_render(tmp.name, doc)
+    kept = renders.keep("video-editor", doc["name"], f"{name}.webm", data,
                         ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-r", str(doc.get("fps", 30)),
                          "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"], "mp4",
                         {"film": fid, "rev": doc.get("rev")},
-                        {"film": fid, "rev": doc.get("rev"), "sources": sources(doc)}, who, "Films")
+                        {"film": fid, "rev": doc.get("rev"), "sources": sources(doc), "checks": checks}, who, "Films",
+                        {f"{name}.{k}": v.encode() for k, v in (subtitles(doc) or {}).items()})
+    return {**kept, "checks": checks}

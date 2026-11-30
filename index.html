@@ -4,26 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ForgeHorde</title>
-<link rel="stylesheet" href="css/fonts.css?v=0.8.8">
-<link rel="stylesheet" href="css/tokens.css?v=0.8.8">
-<link rel="stylesheet" href="css/forge.css?v=0.8.8">
-<script type="module" src="js/app.js?v=0.8.8"></script>
+<link rel="stylesheet" href="css/fonts.css?v=0.11.0">
+<link rel="stylesheet" href="css/tokens.css?v=0.11.0">
+<link rel="stylesheet" href="css/forge.css?v=0.11.0">
+<script type="module" src="js/app.js?v=0.11.0"></script>
 </head>
 <body>
 <header class="bar">
   <div class="brand-wrap">
     <a class="brand" href="#chat"><span class="brand-mark"></span>ForgeHorde</a>
-    <a class="waiting-badge" id="waiting" href="#overview" hidden></a>
+    <a class="waiting-badge" id="waiting" href="#jobs" hidden></a>
   </div>
   <nav class="nav" id="nav" aria-label="Sections">
-    <a href="#chat" data-group="chat">Chat</a>
-    <a href="#tools" data-group="tools">Tools</a>
-    <a href="#gallery" data-group="gallery">Gallery</a>
-    <a href="#sprite" data-group="studio">Studio</a>
-    <a href="#jobs" data-group="jobs">Jobs</a>
-    <a href="#evals" data-group="tests">Tests</a>
-    <a href="#overview" data-group="notes">Notes</a>
-    <a href="#keys" data-group="admin">Admin</a>
+    <a href="#chat" data-group="plan">Plan</a>
+    <a href="#cast" data-group="define">Define</a>
+    <a href="#tools" data-group="design">Ideate</a>
+    <a href="#sprite" data-group="edit">Edit</a>
+    <a href="#gallery" data-group="curate">Curate</a>
+    <a href="#jobs" data-group="analyze">Analyze</a>
+    <a href="#keys" data-group="govern">Govern</a>
   </nav>
   <form class="search-box" id="search-form" role="search">
     <input type="search" id="search-input" name="q" placeholder="Search everything" aria-label="Search everything" autocomplete="off">
@@ -39,7 +38,7 @@
 <main id="view" class="view"></main>
 
 <footer class="foot">
-  <span>ForgeHorde <span id="version">0.8.8</span></span>
+  <span>ForgeHorde <span id="version">0.11.0</span></span>
   <span id="queue"></span>
 </footer>
 </body>

@@ -49,7 +49,9 @@ claude mcp add-json forge '{"type": "http", "url": "http://127.0.0.1:8765/mcp",
 | `run_bench(task, models, run_tests?)` | run-tools | queue a bench run |
 | `list_documents(kind)` | read-outputs | Studio documents: `sprite`, `song`, `film` or `design`, newest first |
 | `get_document(kind, doc_id)` | read-outputs | one sprite, song, film or design (schemas in API.md) |
-| `save_document(kind, document_json, base_rev?)` | run-tools | create or replace one; a stale `base_rev` is refused so a person's edits in the open editor are never lost; the open editor follows the save |
+| `save_document(kind, document_json, base_rev?)` | run-tools | create or replace one; a stale `base_rev` is refused so a person's edits in the open editor are never lost; the open editor follows the save; a design's changed effect layers are baked before it returns (as the editor's Save) |
+| `render_document(kind, doc_id)` | run-tools | a sprite, song or film rendered as its editor's Gallery button does (headless browser, the editor's own code): GIF or PNG, WAV and MP3, WebM and MP4 (a film is drawn frame by frame, then checked: `checks`; caption tracks also as SRT and VTT). Returns `{job, files, checks}` |
+| `film_frames(film_id, times?, count?)` | run-tools | look at a film without rendering it: frames at `times` (seconds) or `count` spread over it (default 12), as PNGs plus a contact sheet with each frame's time, in the Gallery. Returns `{job, files}` |
 | `import_lmms(path, name?)` | run-tools | an LMMS project on this machine as a new song: notes, beat and bassline (unrolled), effects, volume and pan automation; instruments the browser cannot play sampled by LMMS. Returns `{id, rev, warnings, missing}` |
 | `export_lmms(song_id, place, folder?, name?, replace?)` | admin | a song saved as an LMMS project into a save place; one that came from LMMS is written over its original, so what only LMMS has stays |
 | `render_lmms(song_id)` | run-tools | LMMS renders the song into the Gallery beside the editor's mix; returns a task |

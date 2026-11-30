@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PBR material</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #16181c; color: #ccc; font: 12px sans-serif; overflow: hidden; }
+  #note { position: fixed; left: 10px; bottom: 8px; opacity: 0.8; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "/pages/lib/three/build/three.module.js", "three/addons/": "/pages/lib/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="note">Drag to turn. The material on a sphere and a tile, room lighting, filmic tone mapping.</div>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+const MAPS = __MAPS__;
+const REPEAT = __REPEAT__;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x16181c);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 100);
+camera.position.set(0, 1.2, 4.2);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0.4, 0);
+
+const loader = new THREE.TextureLoader();
+function tex(url, colour, repeat) {
+  const t = loader.load(url);
+  t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeat, repeat);
+  t.anisotropy = 8;
+  return t;
+}
+function material(repeat) {
+  const orm = tex(MAPS.orm, false, repeat);
+  return new THREE.MeshStandardMaterial({ map: tex(MAPS.basecolor, true, repeat), normalMap: tex(MAPS.normal, false, repeat),
+    aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1 });
+}
+const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.8, 128, 64), material(1));
+sphere.position.set(0, 0.8, 0);
+scene.add(sphere);
+const tile = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), material(REPEAT));
+tile.rotation.x = -Math.PI / 2;
+scene.add(tile);
+const key = new THREE.DirectionalLight(0xffffff, 1.2);
+key.position.set(3, 4, 2);
+scene.add(key);
+addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+renderer.setAnimationLoop(() => { sphere.rotation.y += 0.003; controls.update(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>

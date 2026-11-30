@@ -1,7 +1,8 @@
 {
  "id": "image-models",
- "name": "Image models",
- "summary": "Pictures from a prompt with the newer image models, run on this machine: Z-Image-Turbo, FLUX.2 Klein 4B and 9B (mflux on MLX, 4-bit). FLUX.2 Klein can also take reference images, to keep a character or object the same across pictures. The engine runs sandboxed: no network, writes only in a temporary folder. Heavy: 9-12 GB while it runs.",
+ "name": "Generate",
+ "order": 1,
+ "summary": "Pictures from a prompt with the newer image models, run on this machine: Z-Image-Turbo, FLUX.2 Klein 4B and 9B (mflux on MLX, 4-bit). FLUX.2 Klein can also take reference images, to keep a character or object the same across pictures. The engine runs sandboxed: no network, writes only in a temporary folder. Heavy: 9-12 GB while it runs. A pixel art style (a LoRA on Klein 4B) can be added, with a true-pixel copy.",
  "category": "image",
  "runtime": "mflux",
  "entry": "run.py",
@@ -33,6 +34,51 @@
      "label": "Z-Image-Turbo (Apache 2.0, about 3 min, no references)"
     }
    ]
+  },
+  "style": {
+   "type": "choice",
+   "label": "Style",
+   "default": "",
+   "choices": [
+    {
+     "value": "",
+     "label": "None"
+    },
+    {
+     "value": "pixel-art",
+     "label": "Pixel art (adirik LoRA)"
+    }
+   ],
+   "help": "FLUX.2 Klein 4B only. Pixel art: the adirik pixel art LoRA (Apache 2.0), chosen in the pixel LoRA trial of 2026-11-24 (docs/trials/pixel-loras.md). Ask for a plain flat magenta background for cut-outs, and add True pixels for a real pixel copy."
+  },
+  "lora_scale": {
+   "type": "number",
+   "label": "Style strength",
+   "default": 1.0,
+   "min": 0,
+   "max": 2,
+   "step": 0.05,
+   "help": "How strongly the style applies (1 = as trained)."
+  },
+  "pixels": {
+   "type": "choice",
+   "label": "True pixels",
+   "default": "",
+   "choices": [
+    {
+     "value": "",
+     "label": "No cut"
+    },
+    {
+     "value": "8",
+     "label": "8 px blocks to 1 px (a 1024 picture becomes 128 px)"
+    },
+    {
+     "value": "16",
+     "label": "16 px blocks to 1 px (a 1024 picture becomes 64 px)"
+    }
+   ],
+   "help": "Also save a copy cut to real pixels: each block becomes one pixel of its commonest colour. 8 px suits buildings and props (a 1024 picture becomes 128 px); 16 px is very coarse."
   },
   "reference": {
    "type": "image",
@@ -98,6 +144,8 @@
   "image"
  ],
  "model": "mflux-community/flux2-klein-4b-mflux-q4, flux2-klein-9b-mflux-q4, z-image-turbo-mflux-q4 (mflux 0.24.0)",
- "licence": "Per model, read from each model card on Hugging Face (2026-11-15): FLUX.2 Klein 4B and Z-Image-Turbo Apache 2.0; FLUX.2 Klein 9B FLUX non-commercial licence. mflux MIT. Each picture's provenance names its own model and licence.",
- "source": "https://github.com/mflux-community/mflux"
+ "licence": "Per model, read from each model card on Hugging Face (2026-11-15): FLUX.2 Klein 4B and Z-Image-Turbo Apache 2.0; FLUX.2 Klein 9B FLUX non-commercial licence. mflux MIT. Each picture's provenance names its own model and licence. Pixel art style: adirik/pixel-art-lora-flux.2-klein-4B, Apache 2.0.",
+ "source": "https://github.com/mflux-community/mflux",
+ "group": "Generate",
+ "pick": "Z-Image and FLUX.2 Klein"
 }
