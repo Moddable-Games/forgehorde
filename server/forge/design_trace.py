@@ -65,10 +65,10 @@ def trace(layer, detail="medium"):
     img.putalpha(img.getchannel("A").point(lambda a: 255 if a >= 128 else 0))
     buf = io.BytesIO()
     img.save(buf, "PNG")
-    svg = vtracer.convert_raw_image_to_svg(buf.getvalue(), img_format="png", colormode="color",
-                                           hierarchical="stacked", mode="spline", corner_threshold=60,
-                                           length_threshold=4.0, splice_threshold=45, path_precision=2,
-                                           **DETAIL[detail])
+    config = vtracer.Config(clustering="color-cluster", hierarchical="stacked", mode="spline", corner_threshold=60,
+                            length_threshold=4.0, splice_threshold=45, path_precision=2, optimize=0,
+                            **DETAIL[detail])   # VTracer 1.0 (optimize 0: plain paths, as 0.6 wrote)
+    svg = vtracer.convert_bytes(buf.getvalue(), config, "png")
     # the vector keeps the layer's own box (so it turns about the same centre); a picture
     # fitted inside it ("contain") is moved into place within the view instead
     w, h = float(layer["w"]), float(layer["h"])

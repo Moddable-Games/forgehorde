@@ -4,7 +4,7 @@
 //
 // Page -> frame: open {project, lighting}, lighting {...}, import {files: [File]},
 //   material {name, maps: {basecolor, normal, roughness, metallic, ao, height}: Blob, onto},
-//   picture {id, long}, model {id}
+//   picture {id, long}, model {id}, camera {id}
 // Frame -> page: ready, changed {project}, settings {value}, file {name, blob} (the editor's own
 //   exports and renders), picture {id, blob}, model {id, blob}, selection {name, mesh}, error {message}
 import * as THREE from "three";
@@ -353,6 +353,14 @@ async function model() {
   return new Blob([buffer], { type: "model/gltf-binary" });
 }
 
+// The viewport's camera and shape, for the Lit render (which draws the scene in its own frame).
+function viewCamera() {
+  const c = editor.viewportCamera, view = viewport.dom.getBoundingClientRect();
+  c.updateMatrixWorld(true);
+  return { camera: { position: c.position.toArray(), quaternion: c.quaternion.toArray(), fov: c.fov ?? 50, near: c.near, far: c.far },
+    aspect: view.width / Math.max(1, view.height) };
+}
+
 // ---- messages from the Scene page ----------------------------------------------------
 
 window.addEventListener("message", async (e) => {
@@ -387,6 +395,8 @@ window.addEventListener("message", async (e) => {
     } else if (m.type === "model") {
       working("Writing the GLB...");
       try { send({ type: "model", id: m.id, blob: await model() }); } finally { working(""); }
+    } else if (m.type === "camera") {
+      send({ type: "camera", id: m.id, ...viewCamera() });
     }
   } catch (err) {
     send({ type: "error", id: m.id, message: err.message || String(err) });

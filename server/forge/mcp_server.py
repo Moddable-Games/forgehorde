@@ -16,10 +16,12 @@ from mcp.server.mcpserver.exceptions import ToolError
 from . import audit, backends, bench, brands, cast, locations, conversations, design_layers, design_trace, design_out, design_psd, design_render, designs, events, films, fonts, jobs, lmms, songs, sprites, tools, uploads
 from . import bake as bake_fx
 from .auth import current, identify
+from . import codemode, mcp_skills, mcp_tasks
 from .config import VERSION
 
 server = MCPServer(
     name="forge",
+    extensions=[mcp_skills.Skills(), mcp_tasks.Tasks()],
     version=VERSION,
     instructions=("ForgeHorde runs local AI models on Mark's machine. Use list_models then chat to talk to a local "
                   "LLM; list_tools then run_tool to start a tool job (voices, image cut-outs, and more as they are added; "
@@ -27,12 +29,16 @@ server = MCPServer(
                   "then get_job until it is done and read_output for its files. Heavy jobs run one at a time. "
                   "Studio's editors keep documents a person edits in the browser at the same time: sprites (pixel art), "
                   "songs (Audio editor) and films (Video editor). list_documents, get_document, then save_document with "
-                  "the rev you read; the editor open in the browser follows the save. Schemas: docs/API.md."),
+                  "the rev you read; the editor open in the browser follows the save. Schemas: docs/API.md. "
+                  "ForgeHorde serves skills (how to run jobs, which models suit published work, covered-face facesets): "
+                  "list_skills, then read_skill for the one that fits, before your first run_tool."),
 )
 
 
 def _need(scope):
     c = current.get()
+    if c and not scope:
+        return c   # open to every valid key
     if not c or scope not in c.scopes:
         raise PermissionError(f"this key lacks the '{scope}' scope")
     return c
@@ -88,6 +94,70 @@ async def chat(model: str, message: str, system: str = "", conversation_id: str 
     convo["messages"].append({"role": "assistant", **answer, "model": model, "at": time.strftime("%H:%M")})
     conversations.save(convo)
     return {"conversation_id": convo["id"], "answer": answer["content"], "stats": answer["stats"]}
+
+
+@server.tool()
+@_logged("list_skills", "")
+async def list_skills() -> list[dict]:
+    """ForgeHorde's skills: name, description and the skill:// address of each file. The same as the
+    io.modelcontextprotocol/skills extension, for clients without it. read_skill gives a file's text."""
+    return [{"name": s.name, "description": s.frontmatter["description"],
+             "files": [s.uri(rel) for rel in s.files]} for s in mcp_skills.SKILLS.values()]
+
+
+@server.tool()
+@_logged("read_skill", "")
+async def read_skill(uri: str) -> str:
+    """One skill file's text, by its skill:// address from list_skills (start with SKILL.md;
+    supporting files are named relative to it)."""
+    skill, rel = mcp_skills.find(uri)
+    return skill.files[rel]
+
+
+@server.tool()
+@_logged("search", "read-outputs")
+async def search(code: str) -> dict:
+    """Code Mode: find tools, functions and skills by running JavaScript against `catalog`
+    ({tools: [{id, name, group, category, summary, heavy, inputs, outputs, model_name, licence}],
+    functions: [{name, description, parameters}], skills: [{name, description, uri}]}) and returning
+    only what you need. Example: return catalog.tools.filter(t => t.category === "image").map(t => ({id: t.id, inputs: Object.keys(t.inputs)}))
+    Runs in a sandbox (no network or files). Returns {ok, value, error, logs}."""
+    return await codemode.run_script(server, current.get(), "search", code, wall_s=codemode.SEARCH_WALL_S)
+
+
+EXECUTE_DOC = ("""Code Mode: run one JavaScript script that chains ForgeHorde tools, instead of many tool calls.
+    Intermediate results stay on this machine; only what the script returns (and console.log lines)
+    comes back. The script is the body of an async function, with:
+
+    """ + codemode.API + """
+
+    Example: const face = await forge.run("faceset", {character: "job:<id>/sheet.png", covered: "both", model: "flux2-klein-4b"},
+    {collection: "Cast", label: "Guard faceset"}); return {checks: face.result.data, job: face.job}
+
+    The script runs as a job in the script lane (one at a time), with your key's scopes; it is never
+    run twice. If it finishes within wait_s seconds you get {job, ok, value, error, logs, jobs};
+    otherwise you get the job: poll get_job (or collect it as an MCP task). Group its tool jobs with
+    collection; label names the script in the queue.""")
+
+
+@server.tool(description=EXECUTE_DOC)
+@_logged("execute", "run-tools")
+async def execute(code: str, collection: str = "", label: str = "", wait_s: int = 20) -> dict:
+    c = current.get()
+    job = jobs.submit("code-mode", {"code": code, "scopes": sorted(c.scopes), "collection": collection or None,
+                                    "label": label or "Code Mode script", "tool": "code-mode"},
+                      c.name, lane="script")
+    deadline = time.time() + max(0, min(wait_s, 60))
+    while time.time() < deadline:
+        await asyncio.sleep(0.25)
+        done = jobs.get(job["id"])
+        if done and done["status"] in ("done", "failed", "cancelled"):
+            r = done.get("result") or {}
+            return {"job": done["id"], "ok": done["status"] == "done", "value": r.get("value"),
+                    "error": r.get("error") or done.get("error"), "logs": r.get("logs", []), "jobs": r.get("jobs", [])}
+    now = jobs.get(job["id"])   # still running: a short note, not the whole job (the script is the agent's own text)
+    return {"id": now["id"], "status": now["status"], "lane": "script", "jobs": now["params"].get("children", []),
+            "next": "get_job(id) (or tasks/get) until done; the result holds {ok, value, error, logs, jobs}"}
 
 
 @server.tool()
@@ -276,6 +346,9 @@ async def run_bench(task: str, models: list[str], run_tests: bool = True) -> dic
     """Queue a coding bench run: the task to each model in turn, then its tests on each answer. task "all" runs
     every task and returns a scoreboard (passed, tok/s, time per model) in the job's result."""
     return bench.submit(task, models, current.get().name, run_tests)
+
+
+codemode.install(server)
 
 
 def app():

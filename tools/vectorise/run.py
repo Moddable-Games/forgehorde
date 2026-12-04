@@ -125,18 +125,25 @@ def on_grey(img):
 
 
 def trace_vtracer(img, i, palette_rgb, group, W, H):
-    """VTracer: fast, every setting of its own. Returns the SVG text and its (d, fill) paths."""
+    """VTracer 1.0: fast, every setting of its own (colormode picks its clustering: colour clusters,
+    black and white, or watershed regions). Returns the SVG text and its (d, fill) paths."""
     import vtracer
     hierarchical = "cutout" if group else i.get("hierarchical", "stacked")
     buf = io.BytesIO()
     img.save(buf, "PNG")
-    raw = vtracer.convert_raw_image_to_svg(
-        buf.getvalue(), img_format="png", colormode=i.get("colormode", "color"), hierarchical=hierarchical,
+    clustering = {"color": "color-cluster", "binary": "bw", "watershed": "watershed"}[i.get("colormode", "color")]
+    config = vtracer.Config(
+        clustering=clustering, hierarchical=hierarchical,
         mode=i.get("mode", "spline"), filter_speckle=int(i.get("filter_speckle", 4)),
         color_precision=int(i.get("color_precision", 6)), layer_difference=int(i.get("layer_difference", 16)),
         corner_threshold=int(i.get("corner_threshold", 60)), length_threshold=float(i.get("length_threshold", 4.0)),
         max_iterations=int(i.get("max_iterations", 10)), splice_threshold=int(i.get("splice_threshold", 45)),
-        path_precision=int(i.get("path_precision", 3)))
+        path_precision=int(i.get("path_precision", 3)),
+        watershed_detail=int(i.get("watershed_detail", 128)),
+        simplify=float(i["simplify"]) if float(i.get("simplify", 0) or 0) > 0 else None,
+        max_colors=int(i["max_colors"]) if int(i.get("max_colors", 0) or 0) > 0 else None,
+        optimize=0)   # plain absolute paths: the shapes are read back below
+    raw = vtracer.convert_bytes(buf.getvalue(), config, "png")
     paths = []
     for tag in _TAG.findall(raw):
         a = dict(_ATTR.findall(tag))

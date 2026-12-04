@@ -22,7 +22,7 @@ export async function render(view, [arg] = []) {
   const focus = KEEP[arg] ? null : arg;
   const list = el("div.job-list", {});
   const bar = el("div.queue-bar", {});
-  view.append(pageHead("Jobs", "Tool runs, bench runs, evaluations and model downloads, newest first. Two lanes: one heavy job (a big model) and one light job (image checks, small models) run at a time; the rest wait in line, urgent first, overnight last. Each finished job records its memory peak."),
+  view.append(pageHead("Jobs", "Tool runs, bench runs, evaluations and model downloads, newest first. Three lanes: one heavy job (a big model), one light job (image checks, small models) and one Code Mode script (which waits on the others) run at a time; the rest wait in line, urgent first, overnight last. Each finished job records its memory peak."),
     await reviewsPanel(),
     tabs(FILTERS.map(([f, label]) => [f ? `#jobs/${f}` : "#jobs", label]), KEEP[arg] ? `#jobs/${arg}` : "#jobs"), bar, list);
   let barSig = "";
@@ -75,7 +75,7 @@ export async function render(view, [arg] = []) {
 
 // The lanes at the top of the page: what runs, how many wait and for how long, pause and
 // resume, and cancelling every waiting job of one collection.
-const LANE_NAMES = { heavy: "Heavy lane", light: "Light lane" };
+const LANE_NAMES = { heavy: "Heavy lane", light: "Light lane", script: "Script lane" };
 
 function queueBar(queue, redraw) {
   const rows = Object.entries(queue).map(([lane, q]) => {
@@ -127,7 +127,7 @@ function queuePlaces(queue) {
 // Jobs from before the two lanes have no lane and count as heavy.
 function linePlaces(jobs) {
   const places = {};
-  for (const lane of ["heavy", "light"]) {
+  for (const lane of ["heavy", "light", "script"]) {
     jobs.filter((j) => (j.lane || "heavy") === lane && j.status === "queued")
       .sort((a, b) => a.queued - b.queued)
       .forEach((j, i) => { places[j.id] = `${lane} lane, ${i === 0 ? "next" : `${ordinal(i + 1)} in line`}`; });

@@ -50,7 +50,7 @@ export async function render(view, [arg]) {
   const pickers = {};   // image input name -> its click stage (for a points input)
   for (const [name, spec] of Object.entries(tool.inputs || {})) {
     let input;
-    if (spec.type === "image" || spec.type === "audio" || spec.type === "video") {
+    if (["image", "audio", "video", "model"].includes(spec.type)) {
       const field = imageInput(spec, (url) => pickers[name]?.show(url), given[name]);
       fields[name] = { spec, value: field.value, node: field.node };
       form.append(field.node);
@@ -97,8 +97,9 @@ export async function render(view, [arg]) {
     }
     if (given[name] !== undefined) input.value = given[name];
     else if (spec.default !== undefined) input.value = spec.default;
+    const meter = spec.max_tokens ? tokenMeter(spec, input, () => fields) : null;
     const node = el("label.field", {}, el("span.label", {}, spec.label || name), input,
-      spec.help ? el("span.hint", {}, spec.help) : null);
+      meter, spec.help ? el("span.hint", {}, spec.help) : null);
     fields[name] = { spec, node, input, value: () => (spec.type === "number" ? Number(input.value) : input.value) };
     form.append(node);
   }
@@ -173,16 +174,17 @@ function lastRun(jobs, toolId) {
 // job:<id>/<file>) starts it filled, as when the Gallery sends a file over.
 function imageInput(spec, onImage, preset) {
   let id = preset || null;
-  const sound = spec.type === "audio", video = spec.type === "video";
-  const what = sound ? "a sound" : video ? "a video" : "a picture";
+  const sound = spec.type === "audio", video = spec.type === "video", model = spec.type === "model";
+  const what = sound ? "a sound" : video ? "a video" : model ? "a 3D model" : "a picture";
   const status = el("span.hint", {}, preset ? `Using ${preset.startsWith("job:") ? `${what} from the gallery` : "an earlier upload"}. Pick a file to replace it.` : spec.help || "");
   const src = preset ? (preset.startsWith("job:") ? `/api/outputs/${preset.slice(4)}` : `/api/uploads/${preset}`) : null;
   const preview = sound ? el("audio.input-preview", { controls: true, preload: "none", hidden: !preset, src })
     : video ? el("video.input-preview", { controls: true, muted: true, loop: true, preload: "metadata", hidden: !preset, src })
+    : model ? el("span.input-preview.hint", { hidden: true })   // a GLB has no preview here; the Scene editor shows it
     : el("img.input-preview", { alt: "", hidden: !preset, src });
-  if (preset && !sound && !video) setTimeout(() => onImage(preview.src));
+  if (preset && !sound && !video && !model) setTimeout(() => onImage(preview.src));
   const file = el("input", { type: "file", accept: video ? "video/mp4,video/webm,.mp4,.webm" : sound ? "audio/wav,audio/x-wav,audio/mpeg,audio/flac,audio/ogg,.wav,.mp3,.flac,.ogg"
-    : "image/png,image/jpeg,image/webp,image/gif" });
+    : model ? "model/gltf-binary,.glb" : "image/png,image/jpeg,image/webp,image/gif" });
   // Remove: the input goes back to empty (nothing is sent for it), as if never filled in.
   const remove = el("button.small.ghost", { type: "button", hidden: !preset, onclick: () => {
     id = null;
@@ -192,7 +194,7 @@ function imageInput(spec, onImage, preset) {
     preview.hidden = true;
     remove.hidden = true;
     status.textContent = spec.help || "";
-    if (!sound && !video) onImage(null);
+    if (!sound && !video && !model) onImage(null);
   } }, `Remove ${what}`);
   file.addEventListener("change", async () => {
     const f = file.files[0];
@@ -207,15 +209,14 @@ function imageInput(spec, onImage, preset) {
       id = body.id;
       status.textContent = `${f.name}, ${(f.size / 1e6).toFixed(2)} MB, uploaded`;
       const url = URL.createObjectURL(f);
-      preview.src = url;
-      preview.hidden = false;
+      if (!model) { preview.src = url; preview.hidden = false; }
       remove.hidden = false;
-      if (!sound && !video) onImage(url);
+      if (!sound && !video && !model) onImage(url);
     } catch (e) {
       status.textContent = `Upload failed: ${e.message}`;
     }
   });
-  return { node: el("label.field", {}, el("span.label", {}, spec.label || (sound ? "Sound" : video ? "Video" : "Image")), file, preview,
+  return { node: el("label.field", {}, el("span.label", {}, spec.label || (sound ? "Sound" : video ? "Video" : model ? "3D model" : "Image")), file, preview,
     el("div.row", {}, status, remove)), value: () => id };
 }
 
@@ -271,4 +272,45 @@ function follow(jobId, box, finished) {
       else box.append(outputs(job));
     }
   }, 1500);
+}
+
+
+// A prompt's length in the model's own tokens, counted by the server as you type (a text input's
+// "max_tokens" and "tokenizer" in tool.json, docs/PLUGINS.md). The words the model never reads are
+// shown greyed under the box. "max_tokens_when" limits the count to some settings, e.g. only while
+// an SDXL model is ticked: {"model": ["animagine", "illustrious"]} (choice or ticked boxes).
+function tokenMeter(spec, input, fields) {
+  const meter = el("span.token-meter", { "aria-live": "polite" });
+  const applies = () => Object.entries(spec.max_tokens_when || {}).every(([other, values]) => {
+    const f = fields()[other];
+    if (!f) return true;
+    const v = [].concat(f.value()).map(String);
+    return v.some((x) => values.map(String).includes(x));
+  });
+  let timer = null, asked = 0;
+  const update = () => {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      if (!input.value.trim() || !applies()) { meter.replaceChildren(); return; }
+      const mine = ++asked;
+      try {
+        const r = await send("POST", "/api/tokens", { text: input.value, tokenizer: spec.tokenizer || "clip", limit: spec.max_tokens,
+          before: spec.token_before || "", after: spec.token_after || "" });
+        if (mine !== asked) return;   // a newer count is on its way
+        const over = r.tokens > r.limit;
+        meter.classList.toggle("over", over);
+        const parts = [el("span.token-count", {}, `${r.tokens} of ${r.limit} tokens`
+          + (r.added ? `, ${r.added} of them the tool's own words` : "") + ` (${r.counter}).`)];
+        if (r.unread.trim()) parts.push(" The model never reads: ", el("span.token-unread", {}, r.unread.trim()));
+        else if (r.added_unread) parts.push(" Your words fit; the tool's quality tags at the end are cut.");
+        meter.replaceChildren(...parts);
+      } catch { meter.replaceChildren(); }
+    }, 300);
+  };
+  input.addEventListener("input", update);
+  // a ticked model or a changed choice can switch the count on or off
+  setTimeout(() => Object.keys(spec.max_tokens_when || {}).forEach((other) =>
+    fields()[other]?.node?.addEventListener("change", update)), 0);
+  update();
+  return meter;
 }

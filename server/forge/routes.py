@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from . import bake as bake_fx
+from . import token_count
 from . import audit, backends, brands, cast, curation, drumkits, scripts, usage, locations, isf, bench, design_layers, design_out, design_trace, design_psd, design_render, designs, fonts, gallery, conversations, corpus, evals, films, events, history, jobs, keys, lmms, lmms_export, lmms_import, memory, ladder, pages, pixelfx, places, retrieve, reviews, scene_editor, scenes, search, song_from_audio, songs, sprites, tools, uploads, wam
 from .auth import Caller, caller, scoped
 from .config import CATALOG, DATA, VERSION
@@ -241,6 +242,23 @@ def tool_run(tool_id: str, body: ToolRun, c: Caller = Depends(scoped("run-tools"
     try:
         return tools.submit(tool_id, body.inputs, c.name, body.collection, body.label, body.priority)
     except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+class TokenCount(BaseModel):
+    text: str = Field("", max_length=20000)
+    tokenizer: str = "clip"
+    limit: int = 77
+    before: str = Field("", max_length=2000)   # words the tool puts before the text
+    after: str = Field("", max_length=2000)    # and after it
+
+
+@api.post("/tokens")
+def tokens(body: TokenCount, c: Caller = Depends(caller)):
+    """How much of a prompt a model reads (tool forms' token counter)."""
+    try:
+        return token_count.count(body.text, body.tokenizer, body.limit, body.before, body.after)
+    except (ValueError, FileNotFoundError) as e:
         raise HTTPException(400, str(e))
 
 

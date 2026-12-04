@@ -14,7 +14,9 @@
    "required": true,
    "multiline": true,
    "max_length": 1500,
-   "help": "What to draw. For pixel styles, say \"pixel art\"; for a floor, describe the surface seen straight from above."
+   "help": "What to draw. For pixel styles, say \"pixel art\"; for a floor, describe the surface seen straight from above.",
+   "max_tokens": 77,
+   "tokenizer": "clip"
   },
   "negative": {
    "type": "text",

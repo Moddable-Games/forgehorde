@@ -1,0 +1,66 @@
+{
+ "id": "talking-clip",
+ "name": "Talking clip",
+ "group": "Characters",
+ "pick": "Talking clip (Catchlight)",
+ "order": 16,
+ "summary": "A Talking rig speaking a voice, as a video and as an editable clip. Catchlight's own lip sync hears the voice offline and its mouth shapes, frame by frame, become a clip in the rig (with blinks and a slow head sway); the clip opens in the Catchlight editor like any other animation, and catchlight-cli renders it, with the voice laid under the picture. Run it again on the result's rig to add more lines: each is its own clip. Light: seconds for a short line.",
+ "category": "video",
+ "runtime": "forge",
+ "entry": "run.py",
+ "heavy": false,
+ "results": ["*.mp4", "*.webm"],
+ "model": "Catchlight 0.6.0 (lip sync, animations, catchlight-cli)",
+ "licence": "Catchlight MIT or Apache 2.0 (hyperlogue/catchlight)",
+ "source": "https://github.com/hyperlogue/catchlight",
+ "inputs": {
+  "rig": {
+   "type": "image",
+   "label": "Talking rig result",
+   "required": true,
+   "help": "Any picture from a Talking rig result (the rig or its mouth sheet) or an earlier Talking clip result: the rig beside it speaks, and an earlier result's clips are kept."
+  },
+  "voice": {
+   "type": "audio",
+   "label": "Voice",
+   "required": true,
+   "help": "WAV, MP3, FLAC or Ogg, or a sound from the Gallery: one speaker, little music under it."
+  },
+  "name": {
+   "type": "text",
+   "label": "Clip name",
+   "default": "Speech",
+   "max_length": 60,
+   "help": "The clip's name in the rig. A clip of the same name is replaced."
+  },
+  "motion": {
+   "type": "choice",
+   "label": "Motion",
+   "default": "sway",
+   "choices": [
+    {"value": "sway", "label": "Blinks and a slow head sway"},
+    {"value": "still", "label": "Blinks only"}
+   ]
+  },
+  "reader": {
+   "type": "choice",
+   "label": "Mouth reading",
+   "default": "fitted",
+   "choices": [
+    {"value": "fitted", "label": "Fitted (Catchlight's default: a small network trained on speech)"},
+    {"value": "formants", "label": "Formants (rules on the vowels; try it if the mouth looks samey)"}
+   ]
+  },
+  "background": {
+   "type": "choice",
+   "label": "Background",
+   "default": "white",
+   "choices": [
+    {"value": "white", "label": "White (MP4)"},
+    {"value": "transparent", "label": "Transparent (WebM with alpha)"}
+   ]
+  },
+  "height": {"type": "number", "label": "Video height (px)", "default": 840, "min": 240, "max": 2160, "step": 2},
+  "seed": {"type": "number", "label": "Seed (blinks)", "default": 7, "min": 0, "max": 2147483647, "step": 1}
+ }
+}

@@ -438,3 +438,13 @@ Asked for: talking heads that run locally, and speech that can laugh, whisper an
 - Effort: Ideas only (AGPL-3.0: no code copied). Needs: Nothing.
 - Next: Add engine exports to the Sprite sheet manifest (RPG Maker 3 x 4 matches RPGJS-style 4-direction sheets; Aseprite JSON, Godot SpriteFrames) and a preview page where arrow keys walk the character.
 - Checked: 2026-11-16: licence from the GitHub API, README and source layout read
+
+### [Unlimited-SVG](https://huggingface.co/baidu/Unlimited-SVG)
+
+- Area: image (vector). Fit 4 of 5, effort 2 of 5.
+- What: Baidu's picture-to-SVG model (DeepSeek-OCR based, 3B parameters, 0.5B active): one image in, one SVG out, redrawn rather than traced, with shapes in groups the model names by part.
+- Licence: MIT (model card); MLX conversion Xylolabs/Unlimited-SVG-MLX-8bit, MIT (model card)
+- Fit: The PyTorch release is unusable on this Mac (bf16 emulated, 1-3 tokens a second). The MLX 8-bit build with mlx-vlm 0.8.1 runs at about 95 tokens a second: 2-3 minutes a picture, 7-11 GB. Greedy decoding loops ("0 0 0 ..." to the token cap); temperature 0.6 gave a complete SVG on the hero, DJ Neon, NOODLE_BAR_01 and the Shaman photo. 160-344 shapes, 8-17 gradients, parts drawn whole under what covers them (a torso complete under the top, the back hair one shape), so a part can be recoloured, moved or hidden alone. Weak: lettering comes back as invented glyphs; details simplified (a sloped roof drawn flat, a raised hand as a stub).
+- Effort: Its own venv (.cache/envs/unlimited-svg-mlx) and the 3.7 GB model in .cache/models. Needs: Nothing more.
+- Next: The Redraw as vector tool (2026-12-04) keeps every preparation step as its own setting until we know what suits each kind of picture; try the 4-bit build; a Talking rig from the SVG parts.
+- Checked: 2026-12-04: licences read on both model cards; trials in forgehorde #48

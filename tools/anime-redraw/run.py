@@ -25,6 +25,7 @@ from PIL import Image, ImageDraw
 
 HUB = Path(os.environ.get("HF_HUB_CACHE", Path.home() / ".cache/huggingface/hub"))
 QUALITY = "masterpiece, high score, great score, absurdres"
+# tool.json's prompt counter (token_before, token_after) repeats QUALITY and the manga look's words: change both together.
 NEGATIVE = ("lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, "
             "worst quality, low quality, low score, bad score, average score, signature, watermark, username, blurry")
 LOOKS = {"colour": ("anime coloring, vivid colours", ""),

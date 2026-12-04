@@ -1,0 +1,49 @@
+{
+ "id": "mesh-cleanup",
+ "name": "Clean mesh",
+ "group": "3D",
+ "order": 11,
+ "summary": "A dense generated model (TripoSR, TRELLIS, a Scene editor GLB) rebuilt with the number of faces you ask for, unwrapped, and its colour and surface detail baked onto the new mesh: a GLB ready for a game or for editing. Triangles keep every part, thin poles and cables included. Quads (QuadriFlow, the method after Instant Meshes) give even, editable topology for things you will reshape or animate, but a model with holes or crossing parts is first closed by a voxel pass that drops anything thinner than about 1/150 of the model. Runs in Blender on this Mac, seconds to a minute.",
+ "category": "3d",
+ "runtime": "forge",
+ "entry": "run.py",
+ "heavy": false,
+ "licence": "Blender (GPL 3, used as a program; its output is yours), QuadriFlow (MIT) inside Blender; no model weights",
+ "source": "https://www.blender.org",
+ "model_name": "Blender QuadriFlow + Cycles bake",
+ "results": ["preview.png", "clean.glb", "basecolor.png", "normal.png", "stats.json"],
+ "inputs": {
+  "model": {
+   "type": "model",
+   "label": "Model (GLB)",
+   "required": true,
+   "help": "A GLB file, or one from the Gallery (Keep GLB in the Scene editor, a 3D tool's result)."
+  },
+  "method": {
+   "type": "choice",
+   "label": "New mesh",
+   "default": "triangles",
+   "choices": [
+    {"value": "triangles", "label": "Triangles: keeps every part and the outline (games)"},
+    {"value": "quads", "label": "Quads: even, editable topology (may drop very thin parts)"}
+   ]
+  },
+  "faces": {"type": "number", "label": "Faces", "default": 4000, "min": 200, "max": 100000, "step": 100,
+            "help": "About how many faces the new mesh has. Triangles: keep at least a quarter of a busy model's faces (cutting a 48,000-face kiosk to 3,000 tore it; 12,000 held). Props in a game: 2,000 to 15,000."},
+  "texture": {
+   "type": "choice",
+   "label": "Texture size",
+   "default": "1024",
+   "choices": [{"value": "512", "label": "512 px"}, {"value": "1024", "label": "1024 px"},
+               {"value": "2048", "label": "2048 px"}, {"value": "4096", "label": "4096 px"}]
+  },
+  "normals": {
+   "type": "choice",
+   "label": "Surface detail",
+   "default": "on",
+   "choices": [{"value": "on", "label": "Bake a normal map (the original's small bumps on the new mesh)"},
+               {"value": "off", "label": "Colour only"}]
+  }
+ },
+ "outputs": ["model"]
+}

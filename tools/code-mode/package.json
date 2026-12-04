@@ -1,0 +1,10 @@
+{
+  "name": "forgehorde-code-mode",
+  "private": true,
+  "type": "module",
+  "description": "Sandbox for Code Mode scripts: QuickJS in WebAssembly",
+  "dependencies": {
+    "quickjs-emscripten-core": "0.32.0",
+    "@jitl/quickjs-wasmfile-release-sync": "0.32.0"
+  }
+}

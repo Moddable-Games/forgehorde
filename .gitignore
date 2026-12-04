@@ -32,3 +32,9 @@ plugins/three/installed/
 
 # pixelfx effects for the Sprite editor: downloaded by plugins/pixelfx/install.py (MIT)
 plugins/pixelfx/installed/
+
+# Code Mode sandbox packages (npm install in tools/code-mode)
+tools/code-mode/node_modules/
+
+# catchlight-talk build (cargo build --release in tools/talking-rig/talk)
+tools/talking-rig/talk/target/

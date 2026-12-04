@@ -27,7 +27,33 @@ MODELS = {
     "dia": "mlx-community/Dia-1.6B-fp16",
     "chatterbox": "mlx-community/chatterbox-multilingual-v3",
     "voxcpm2": "mlx-community/VoxCPM2-8bit",
+    "higgs3": "bosonai/higgs-tts-3-4b",
 }
+
+# Higgs TTS 3 acts from control tags in the text. Plain instructions are turned into tags by keyword;
+# an instruction already holding <|...|> tags is used as written.
+HIGGS_WORDS = [
+    (("furious", "angry", "anger"), "<|emotion:anger|>"), (("shout",), "<|style:shouting|>"),
+    (("whisper",), "<|style:whispering|>"), (("sad", "tears", "grief"), "<|emotion:sadness|>"),
+    (("laugh", "teasing", "amused"), "<|emotion:amusement|>"), (("overjoyed", "excited", "thrilled"), "<|emotion:enthusiasm|>"),
+    (("calm", "matter-of-fact", "relaxed"), "<|emotion:contentment|>"), (("afraid", "scared", "terrified"), "<|emotion:fear|>"),
+    (("proud", "confident"), "<|emotion:pride|>"), (("thoughtful", "reflective"), "<|emotion:contemplation|>"),
+    (("surprised",), "<|emotion:surprise|>"), (("disgust",), "<|emotion:disgust|>"), (("slow",), "<|prosody:speed_slow|>"),
+    (("fast", "quick"), "<|prosody:speed_fast|>"), (("expressive", "dramatic"), "<|prosody:expressive_high|>"),
+]
+
+
+def higgs_text(text, instruct):
+    """Delivery tags first, then the line; a leading "Haha" gets its laughter tag."""
+    instruct = (instruct or "").strip()
+    if "<|" in instruct:
+        tags = instruct
+    else:
+        low = instruct.lower()
+        tags = "".join(tag for words, tag in HIGGS_WORDS if any(w in low for w in words))
+    if "<|sfx:laughter|>" not in text and re.match(r"\s*(ha){2,}|\s*he(he)+", text, re.I) and "laugh" in instruct.lower():
+        text = "<|sfx:laughter|>" + text
+    return tags + text
 
 
 def say(text):
@@ -49,7 +75,7 @@ def main():
     which = inputs.get("model", "qwen3-clone")
     text = inputs["text"].strip()
     ref, ref_text = inputs.get("voice"), (inputs.get("voice_text") or "").strip()
-    if which in ("qwen3-clone", "dia", "chatterbox", "voxcpm2") and not ref:
+    if which in ("qwen3-clone", "dia", "chatterbox", "voxcpm2", "higgs3") and not ref:
         raise SystemExit("This model speaks in a cloned voice: add a reference recording.")
     if which in ("qwen3-clone", "dia") and not ref_text:
         raise SystemExit("Add the words spoken in the reference recording (the model needs them to clone).")
@@ -72,6 +98,12 @@ def main():
         # spoken aloud ("Furious, shouting, hey!", heard by Whisper, 2026-11-30)
         if ref_text and not kw["instruct"]:
             kw.update(prompt_audio=ref, prompt_text=ref_text)
+    elif which == "higgs3":
+        text = higgs_text(text, inputs.get("instruct"))
+        say(f"Tagged line: {text}")
+        kw = dict(ref_audio=ref, temperature=1.0, max_new_tokens=2048)
+        if ref_text:
+            kw["ref_text"] = ref_text
     elif which == "chatterbox":
         kw = dict(ref_audio=ref, exaggeration=float(inputs.get("exaggeration", 0.5)), lang_code=inputs.get("language", "en"))
     say("Speaking...")
@@ -82,7 +114,7 @@ def main():
         rate = r.sample_rate
     if not parts:
         raise SystemExit("The model made no sound.")
-    stem = re.sub(r"[^A-Za-z0-9]+", "-", text.replace("[S1]", ""))[:40].strip("-") or "speech"
+    stem = re.sub(r"[^A-Za-z0-9]+", "-", re.sub(r"<\|[^|]*\|>", "", text.replace("[S1]", "")))[:40].strip("-") or "speech"
     out = outdir / f"{which}-{stem}.wav"
     audio = np.concatenate([p.reshape(-1) for p in parts])
     write_wav(out, audio, rate)

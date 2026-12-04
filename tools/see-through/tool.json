@@ -53,6 +53,15 @@
     {"value": "split", "label": "Split left and right (each eye, hand and ear its own layer)"}
    ]
   },
+  "precision": {
+   "type": "choice",
+   "label": "Precision",
+   "default": "fp16",
+   "choices": [
+    {"value": "fp16", "label": "float16 (native on every Apple GPU; faster, same layers)"},
+    {"value": "bf16", "label": "bfloat16 (the model's own; emulated on M1 Macs)"}
+   ]
+  },
   "seed": {"type": "number", "label": "Seed", "default": 42, "min": 0, "max": 2147483647, "step": 1}
  }
 }

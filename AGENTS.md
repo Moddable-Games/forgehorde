@@ -21,6 +21,8 @@ Every call needs `Authorization: Bearer <key>`. Keys are scoped (`chat`, `run-to
 
 Anything that needs the owner's say (a review, a decision) goes to `POST /api/reviews` and shows on the Jobs page under Waiting on you; read the answer back from `GET /api/reviews`. Agents cannot decide reviews.
 
+Over MCP, read the skills first (`list_skills`, or the Skills extension), and prefer Code Mode (`execute`) for anything that chains several tools: one script, with only its result coming back.
+
 Heavy jobs (anything loading a model of a few GB) run one at a time on a 16 GB machine; light jobs have their own lane. Queue work rather than running models beside a job.
 
 ## Working on the code
@@ -32,6 +34,8 @@ Heavy jobs (anything loading a model of a few GB) run one at a time on a 16 GB m
 | `tools/<id>/` | tool plug-ins: `tool.json` + `run.py`, see `docs/PLUGINS.md` |
 | `catalog/` | data: bench tasks, corpora sources, evaluation sets, design presets; roadmap and research are in docs/ROADMAP.md and docs/RESEARCH.md, open work in GitHub issues |
 | `bin/` | start script, key tool, corpus and eval scripts, `forge-copy` (copy an output with its provenance) |
+| `skills/` | guidance served over MCP as skills (`SKILL.md` + files); quote descriptions with colons |
+| `tools/code-mode/` | the Code Mode sandbox (QuickJS in WebAssembly; `npm install` there) |
 | `data/` | runtime state (jobs, outputs, keys, logs); never committed |
 
 Rules:

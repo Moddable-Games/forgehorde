@@ -40,7 +40,7 @@ from .config import DATA, SETTINGS
 
 JOBS = DATA / "jobs"
 OUTPUTS = DATA / "outputs"
-LANES = ("heavy", "light")
+LANES = ("heavy", "light", "script")   # script: Code Mode scripts, which wait on jobs in the other lanes
 PRIORITIES = {"urgent": 0, "normal": 1, "overnight": 2}
 OWN_OLLAMA = ("bench", "eval", "embed-index", "download")   # job kinds that use Ollama themselves
 _waiting: dict[str, set] = {lane: set() for lane in LANES}  # queued job ids per lane
@@ -114,12 +114,15 @@ def _signal(lane):
         _wake[lane].set()
 
 
-def submit(kind, params, who, heavy=True, priority="normal"):
+NO_RERUN = {"code-mode"}   # a script may already have queued its jobs: never run it twice
+
+
+def submit(kind, params, who, heavy=True, priority="normal", lane=None):
     if kind not in _runners:
         raise ValueError(f"unknown job kind {kind}")
     if priority not in PRIORITIES:
         raise ValueError(f"priority is one of {', '.join(PRIORITIES)}")
-    lane = "heavy" if heavy else "light"
+    lane = lane or ("heavy" if heavy else "light")
     now = time.time()
     job = {"id": time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6], "kind": kind, "params": params,
            "who": who, "lane": lane, "status": "queued", "queued": now, "started": None, "finished": None,
@@ -240,7 +243,8 @@ def queue():
         clock = 0.0
         if running:
             left = typical.get(_what(running))
-            clock = max(0.0, left - (time.time() - running["started"])) if left else 0.0
+            ran = time.time() - running["started"] if running.get("started") else 0.0   # just picked, not started yet
+            clock = max(0.0, left - ran) if left else 0.0
         line = []
         for j in _line(lane):
             took = typical.get(_what(j))
@@ -350,7 +354,9 @@ def start():
     for job in listing(limit=10_000):
         if job["status"] == "running":
             job["restarts"] = job.get("restarts", 0) + 1
-            if job["restarts"] > 1:
+            if job["kind"] in NO_RERUN:
+                job["status"], job["error"] = "failed", "ForgeHorde restarted while this script ran; scripts are not run twice"
+            elif job["restarts"] > 1:
                 job["status"], job["error"] = "failed", "ForgeHorde stopped twice while this job ran"
             else:
                 job["status"], job["started"] = "queued", None

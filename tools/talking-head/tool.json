@@ -15,7 +15,7 @@
    "type": "image",
    "label": "Portrait",
    "required": true,
-   "help": "A face from the front with the mouth closed: a faceset's neutral face or a head-and-shoulders portrait. Square works best. Works on anime facesets and photos alike, but high-resolution photorealistic portraits hold up best under scrutiny (2026-11-30 trial). The mouth must be visible."
+   "help": "A face from the front with the mouth closed: a faceset's neutral face or a head-and-shoulders portrait. Square works best. Works on anime facesets and photos alike, but high-resolution photorealistic portraits hold up best under scrutiny (2026-11-30 trial). A covered mouth or eyes (a mask, respirator or visor) also works: the head, brows and eyes move and no mouth is invented."
   },
   "speech": {
    "type": "audio",
@@ -95,6 +95,22 @@
    "type": "number",
    "label": "Seed",
    "default": 1
+  },
+  "covered_face": {
+   "type": "choice",
+   "label": "Covered faces",
+   "default": "auto",
+   "choices": [
+    {
+     "value": "auto",
+     "label": "Animate anyway (head, brows and eyes; a stored eye map stands in)"
+    },
+    {
+     "value": "off",
+     "label": "Stop with an error"
+    }
+   ],
+   "help": "When a mask or visor hides the features the model reads, it borrows a stored eye map of an uncovered face so the head still moves. The cover may flex slightly where a mouth would move."
   }
  },
  "outputs": [

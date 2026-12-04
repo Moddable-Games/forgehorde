@@ -158,7 +158,7 @@ async function save(asCopy = false) {
   try {
     const saved = await send("PUT", "/api/designs", { design: body, base_rev: asCopy ? null : s.doc.rev });
     Object.assign(s.doc, { id: saved.id, rev: saved.rev, name: saved.name, by: saved.by,
-      description: saved.description, set: saved.set, tags: saved.tags });
+      description: saved.description, set: saved.set, tags: saved.tags, commercial: saved.commercial });
     // ids the server gave new pages and layers
     saved.pages.forEach((p, i) => { if (s.doc.pages[i]) s.doc.pages[i].id = p.id; });
     if (!s.doc.pages.some((p) => p.id === s.page)) s.page = s.doc.pages[0].id;
@@ -226,6 +226,7 @@ function detailsPanel() {
   u.tags = el("input", { list: "curate-tags", "aria-label": "Tags", placeholder: "Comma between tags",
     onchange: (e) => set("tags", splitTags(e.target.value)) });
   u.template = el("input", { type: "checkbox", onchange: (e) => set("template", e.target.checked) });
+  u.commercial = el("input", { type: "checkbox", onchange: (e) => set("commercial", e.target.checked) });
   u.sets = el("datalist", { id: "design-sets" });
   const tags = el("datalist", { id: "curate-tags" });
   get("/api/gallery/tags").then((list) => tags.append(...list.map((t) => el("option", { value: t.tag })))).catch(() => {});
@@ -234,6 +235,7 @@ function detailsPanel() {
     el("label.field", {}, el("span.label", {}, "Set"), u.set),
     el("label.field", {}, el("span.label", {}, "Tags"), u.tags),
     el("label.design-details-check", {}, u.template, " Offer as a template (in New design)"),
+    el("label.design-details-check", {}, u.commercial, " For commercial use (exports warn about pictures from non-commercial models)"),
     el("div.design-details-foot.design-details-wide", {},
       el("p.design-hint", {}, "Saved with the design. Keep in Gallery files its exports in the set as their collection (Designs when there is none), titled, described and tagged from here."),
       el("button.small", { type: "button", onclick: () => showDetails(false) }, "Done")),
@@ -256,6 +258,7 @@ function fillDetails() {
   u.set.value = s.doc.set || "";
   u.tags.value = (s.doc.tags || []).join(", ");
   u.template.checked = !!s.doc.template;
+  u.commercial.checked = !!s.doc.commercial;
   u.detailsBtn.textContent = detailsLabel();
 }
 
@@ -1407,6 +1410,9 @@ async function toggleProof() {
   } catch (e) { note(e.message, true); }
 }
 
+// an export note that must not be missed (licences.py: non-commercial pictures in commercial work)
+const warned = (notes) => (notes || []).some((n) => n.startsWith("WARNING"));
+
 async function exportAs(keep) {
   if (s.dirty || !s.doc.id) { if (!(await save())) return; }
   const fmt = s.ui.format.value, pg = page();
@@ -1414,7 +1420,7 @@ async function exportAs(keep) {
   try {
     if (keep) {
       const out = await send("POST", `/api/designs/${s.doc.id}/keep`, { format: fmt, page: pg.id });
-      note(`Kept in the Gallery${out.notes?.length ? ` (${out.notes.join("; ")})` : ""}.`, false,
+      note(`Kept in the Gallery${out.notes?.length ? ` (${out.notes.join("; ")})` : ""}.`, warned(out.notes),
         el("a", { href: `#gallery/${encodeURIComponent(s.doc.set || "Designs")}/${out.job}` }, "Open in the Gallery"));
       loadBin(gen);
       return;
@@ -1427,7 +1433,7 @@ async function exportAs(keep) {
     const a = el("a", { href: url, download: name });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
-    note(`Downloaded ${name}${notes.length ? ` (${notes.join("; ")})` : ""}.`);
+    note(`Downloaded ${name}${notes.length ? ` (${notes.join("; ")})` : ""}.`, warned(notes));
   } catch (e) { note(e.message, true); }
 }
 

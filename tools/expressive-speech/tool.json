@@ -44,6 +44,10 @@
     {
      "value": "qwen3-acted",
      "label": "Qwen3-TTS acted (its own voices, acted to an instruction)"
+    },
+    {
+     "value": "higgs3",
+     "label": "Higgs TTS 3 4B (research and non-commercial; creator grant with credit): 21 emotions, whisper and shout, laughs and sighs as tags"
     }
    ],
    "help": "All five kept: each voice has its own character. Compared on Pim's six acted lines (collection \"Expressive speech 2026-11-30\"): VoxCPM2 sounded best; Chatterbox and Qwen3 always got the words right; Dia's (laughs) works but it garbled one line and looped on a leading (sighs)."
@@ -70,7 +74,7 @@
    "label": "How to act it (VoxCPM2, Qwen3-TTS acted)",
    "max_length": 200,
    "default": "",
-   "help": "Plain words, e.g. \"furious, shouting\", \"whispering, nervous\", \"laughing while speaking\"."
+   "help": "Plain words, e.g. \"furious, shouting\", \"whispering, nervous\", \"laughing while speaking\". Higgs TTS 3: plain words are turned into its tags (angry, shouting, whispering, sad, laughing, excited, calm...), or write its tags yourself, such as <|emotion:anger|><|style:shouting|>; sounds go inline in the text, such as <|sfx:sigh|>Uh."
   },
   "exaggeration": {
    "type": "number",

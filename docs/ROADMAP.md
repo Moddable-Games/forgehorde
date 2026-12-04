@@ -83,6 +83,7 @@ Done:
 - 3D model as code: a local 4B model writes a three.js page that builds a described model, with a GLB export; the Gallery shows it live and sandboxed, with a still on its tile Result: 2026-11-20, glb-coder tool (Qwen3.5-4B GLB-3D-Coder in Ollama, about 15 min per model).
 - Voice from a voice: a few seconds of speech give new lines in a voice close to it but not the same, a different voice per take Result: 2026-11-20, voice-clone tool (MOSS-TTS-Nano, about 15 s a take); Gallery sounds offer New voice from this.
 - Turn an object: one picture of an object redrawn from a new angle (TripoSR's turned view, then Klein in the original's style or as a photo), to make references at exactly the angle another model needs Result: 2026-11-20, turn-object tool. Stable when the prompt names the turned view as the thing to redraw and also says the angle in words (three seeds each, collection Re-angled references).
+- Redraw as vector: a picture redrawn as a small SVG whose shapes are grouped and named by part, each drawn whole, for recolouring, print and rig parts Result: 2026-12-04, unlimited-svg tool (Unlimited-SVG, MLX 8-bit, heavy lane, about 3 minutes a try). Preparation left open (transparency colour, crop to subject, margin, smooth or hard-pixel scaling, padding) with tries per run by seed or temperature sweep, a part sheet per try and settings.json beside the results, until we know what suits each kind of picture.
 
 ## 5. Sprite and map pipeline research
 

@@ -7,6 +7,12 @@
 import { el, get, send } from "./api.js";
 
 const FRAME = "/scene-editor/editor/forgehorde.html";
+const LIT_FRAME = "/scene-editor/editor/forgehorde-lit.html";
+// directed-lighting's looks (src/presets.js); "" is its plain daylight
+const LIT_LOOKS = [["", "daylight"], ["cyberpunk-wet", "Cyberpunk Wet"], ["golden-hour", "Golden Hour"],
+  ["nordic-fog", "Nordic Fog"], ["cathedral-chiaroscuro", "Cathedral Chiaroscuro"], ["desert-cinema", "Desert Cinema"],
+  ["overcast-archviz", "Overcast Archviz"], ["studio-neutral", "Studio Neutral"], ["bleach-bypass", "Bleach Bypass"],
+  ["noir-chiaroscuro", "Noir Chiaroscuro"], ["anime-cel-bright", "Anime Cel Bright"], ["bioluminescent-twilight", "Bioluminescent Twilight"]];
 const SETTINGS_KEY = "forge-scene-editor-settings";   // the editor's own settings (tone mapping, shortcuts)
 const MATERIAL_TOOL = "pbr-maps";
 const MAPS = ["basecolor", "normal", "roughness", "metallic", "ao", "height"];
@@ -35,7 +41,7 @@ export async function render(view, [sid]) {
     note("The editor is not installed: run .venv/bin/python plugins/three/install.py, then reload.", true);
     return;
   }
-  const onMessage = (e) => { if (s && e.source === s.frame?.contentWindow) fromFrame(e.data || {}); };
+  const onMessage = (e) => { if (s && (e.source === s.frame?.contentWindow || (s.lit && e.source === s.lit.contentWindow))) fromFrame(e.data || {}); };
   window.addEventListener("message", onMessage);
   await s.ready;
   if (mine !== gen) return;
@@ -60,7 +66,9 @@ function layout(info) {
     onchange: () => post({ type: "tiling", repeat: Number(ui.tiling.value) || 1 }) });
   ui.quality = el("select", { "aria-label": "Picture quality" },
     el("option", { value: "0" }, "Quick picture"), el("option", { value: "128" }, "Traced light, 128 samples"),
-    el("option", { value: "512" }, "Traced light, 512 samples"));
+    el("option", { value: "512" }, "Traced light, 512 samples"),
+    el("optgroup", { label: "Lit render (sky, sun shadows, fog, grade)" },
+      LIT_LOOKS.map(([id, label]) => el("option", { value: `lit:${id}` }, `Lit: ${label}`))));
   ui.add = el("select", { "aria-label": "Add from the Gallery", onchange: addFromGallery },
     el("option", { value: "" }, "Add from the Gallery..."));
   ui.onto = el("select", { "aria-label": "Where a material goes" },
@@ -168,13 +176,14 @@ function post(message) {
 }
 
 function fromFrame(m) {
-  if (m.type === "ready") s.readyOk();
+  if (m.type === "ready" && m.lit) s.litOk?.(m);
+  else if (m.type === "ready") s.readyOk();
   else if (m.type === "changed") save({ project: m.project });
   else if (m.type === "settings") { try { localStorage.setItem(SETTINGS_KEY, m.value); } catch { /* private window */ } }
   else if (m.type === "file") editorFile(m.name, m.blob);
-  else if (["picture", "model", "realistic-views", "realistic-bake", "error"].includes(m.type)) {
+  else if (["picture", "model", "camera", "lit", "realistic-views", "realistic-bake", "error"].includes(m.type)) {
     const wait = s.waiting.get(m.id);
-    const whole = m.type.startsWith("realistic");
+    const whole = m.type.startsWith("realistic") || m.type === "camera";
     if (wait) { s.waiting.delete(m.id); m.type === "error" ? wait.no(new Error(m.message)) : wait.ok(whole ? m : m.blob); }
     else if (m.type === "error") note(m.message, true);
   }
@@ -201,7 +210,10 @@ async function keep(what) {
   try {
     const samples = Number(s.ui.quality.value);
     note(what !== "picture" ? "Writing the GLB..." : samples ? `Tracing light (${samples} samples): this takes a while...` : "Drawing the picture...");
-    if (what === "picture") {
+    if (what === "picture" && s.ui.quality.value.startsWith("lit:")) {
+      note("Lighting the scene (WebGPU)...");
+      await publish({ picture: await litPicture(s.ui.quality.value.slice(4), 1920) });
+    } else if (what === "picture") {
       await publish({ picture: await ask("picture", { long: 1920, samples }) });
     } else {
       // a GLB is kept with a picture of the scene: the Gallery shows the picture and lists the
@@ -212,6 +224,33 @@ async function keep(what) {
   } catch (e) {
     note(e.message, true);
   }
+}
+
+// The Lit render runs three.js r187 with directed-lighting in a frame of its own (the editor is
+// r169): the editor frame hands over the scene as a GLB and its camera, the Lit frame sends back
+// the picture. The Lit frame is made on first use and kept, hidden, while the page is open.
+async function litFrame() {
+  if (!s.litReady) {
+    s.litReady = new Promise((ok) => { s.litOk = ok; });
+    s.lit = el("iframe.scene-lit", { src: LIT_FRAME, title: "Lit render", "aria-hidden": "true", tabindex: "-1",
+      sandbox: "allow-scripts" });
+    s.frame.after(s.lit);
+  }
+  const ready = await s.litReady;
+  if (!ready.webgpu) throw new Error("the Lit render needs WebGPU (current Chrome or Edge)");
+  return s.lit;
+}
+
+async function litPicture(look, long) {
+  const frame = await litFrame();
+  const { camera, aspect } = await ask("camera", {});
+  const glb = await ask("model", {});
+  const width = aspect >= 1 ? long : Math.round(long * aspect), height = aspect >= 1 ? Math.round(long / aspect) : long;
+  const id = Math.random().toString(36).slice(2);
+  return await new Promise((ok, no) => {
+    s.waiting.set(id, { ok, no });
+    frame.contentWindow.postMessage({ type: "render", id, glb, camera, look, width, height }, "*");
+  });
 }
 
 async function publish(parts) {

@@ -8,7 +8,7 @@ Base URL: http://127.0.0.1:8765. Keys are kept in the macOS Keychain as `forge-a
 
 - [Getting started](/docs/START.md): running it, models, pages
 - [REST API](/docs/API.md): authentication, scopes, every route, chat, jobs, the OpenAI-compatible `/v1` endpoint
-- [MCP](/docs/MCP.md): connecting an agent over streamable HTTP at `/mcp`
+- [MCP](/docs/MCP.md): connecting an agent over streamable HTTP at `/mcp`; skills, tasks and Code Mode (`search`, `execute`)
 - [Tool plug-ins](/docs/PLUGINS.md): `tool.json` and `run.py`, heavy and light lanes
 - [Agent notes](/AGENTS.md): layout of the code and the rules for working on it
 

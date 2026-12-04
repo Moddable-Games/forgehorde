@@ -1,0 +1,227 @@
+{
+ "id": "unlimited-svg",
+ "name": "Redraw as vector",
+ "group": "Vectorise",
+ "pick": "Redraw as vector (Unlimited-SVG)",
+ "order": 13,
+ "model_name": "Unlimited-SVG (MLX 8-bit)",
+ "summary": "A picture redrawn as a small vector illustration rather than traced: a few hundred shapes in groups named by part (face, back-hair, coat, respirator, street-level, neon-signs ...), each drawn whole under what covers it, so a part can be recoloured, moved or hidden alone. Looser than Vectorise's trace (details simplified, lettering comes back as invented glyphs). Every preparation step is its own setting while we learn what suits each kind of picture; several tries per run (new seeds, or a temperature sweep) side by side, a sheet of each try's parts, and the settings saved with the results. Redraw area: pick a rectangle on an earlier result and only that part is redrawn and set back into the SVG (for lettering or a simplified detail). A try that loops carries on from before the repeat instead of starting over. About 3 minutes a try, 7-11 GB.",
+ "category": "image",
+ "runtime": "forge",
+ "entry": "run.py",
+ "heavy": true,
+ "inputs": {
+  "image": {
+   "type": "image",
+   "label": "Picture",
+   "required": true
+  },
+  "mode": {
+   "type": "choice",
+   "label": "Redraw",
+   "default": "whole",
+   "choices": [
+    {
+     "value": "whole",
+     "label": "The whole picture"
+    },
+    {
+     "value": "area",
+     "label": "An area of an earlier result (pick its try-<n>.png as the picture, then click two corners)"
+    }
+   ]
+  },
+  "region": {
+   "type": "points",
+   "label": "Area: two opposite corners",
+   "image": "image",
+   "min": 2,
+   "max": 2,
+   "show_when": {
+    "mode": [
+     "area"
+    ]
+   },
+   "help": "Click two corners on the earlier result. That part of its original picture is redrawn on its own and set into the SVG; the rest stays as it was."
+  },
+  "base_try": {
+   "type": "number",
+   "label": "Try to edit (when the picture is the run's prepared.png)",
+   "default": 1,
+   "min": 1,
+   "max": 6,
+   "step": 1,
+   "show_when": {
+    "mode": [
+     "area"
+    ]
+   }
+  },
+  "tries": {
+   "type": "number",
+   "label": "Tries",
+   "default": 1,
+   "min": 1,
+   "max": 6,
+   "step": 1,
+   "help": "Each try uses the next seed (and the temperature step below); about 3 minutes each."
+  },
+  "seed": {
+   "type": "number",
+   "label": "First seed",
+   "default": 1,
+   "min": 0,
+   "max": 99999,
+   "step": 1
+  },
+  "temperature": {
+   "type": "number",
+   "label": "Temperature",
+   "default": 0.6,
+   "min": 0,
+   "max": 1.2,
+   "step": 0.05,
+   "help": "0.6 gave a complete SVG on all four first trials. 0 (always the likeliest token) tends to repeat itself until the cap."
+  },
+  "temperature_step": {
+   "type": "number",
+   "label": "Temperature step per try",
+   "default": 0,
+   "min": -0.3,
+   "max": 0.3,
+   "step": 0.05,
+   "help": "0 = every try at the same temperature (seeds only). 0.1 with 4 tries sweeps 0.6, 0.7, 0.8, 0.9."
+  },
+  "retries": {
+   "type": "number",
+   "label": "New seeds when a try loops",
+   "default": 2,
+   "min": 0,
+   "max": 4,
+   "step": 1,
+   "help": "A try that starts repeating itself is stopped and run again with another seed."
+  },
+  "on_loop": {
+   "type": "choice",
+   "label": "When a try loops",
+   "default": "continue",
+   "choices": [
+    {
+     "value": "continue",
+     "label": "Carry on from just before the repeat, with a new seed (keeps the work done)"
+    },
+    {
+     "value": "restart",
+     "label": "Start again with a new seed"
+    }
+   ]
+  },
+  "max_tokens": {
+   "type": "number",
+   "label": "Token cap per try",
+   "default": 30000,
+   "min": 2000,
+   "max": 40000,
+   "step": 1000,
+   "help": "First trials used 13,000-17,000."
+  },
+  "transparency": {
+   "type": "choice",
+   "label": "Transparent parts become",
+   "default": "white",
+   "choices": [
+    {
+     "value": "white",
+     "label": "White (as the reference script)"
+    },
+    {
+     "value": "grey",
+     "label": "Grey"
+    },
+    {
+     "value": "black",
+     "label": "Black"
+    }
+   ],
+   "show_when": {
+    "mode": [
+     "whole"
+    ]
+   }
+  },
+  "crop": {
+   "type": "choice",
+   "label": "Crop",
+   "default": "none",
+   "choices": [
+    {
+     "value": "none",
+     "label": "Whole picture"
+    },
+    {
+     "value": "subject",
+     "label": "To the subject (transparent or flat surround cut away), so it fills more of the view"
+    }
+   ],
+   "show_when": {
+    "mode": [
+     "whole"
+    ]
+   }
+  },
+  "margin": {
+   "type": "number",
+   "label": "Margin around it (%)",
+   "default": 0,
+   "min": 0,
+   "max": 40,
+   "step": 1,
+   "show_when": {
+    "mode": [
+     "whole"
+    ]
+   }
+  },
+  "scaling": {
+   "type": "choice",
+   "label": "Scaling into the 2048 px view",
+   "default": "smooth",
+   "choices": [
+    {
+     "value": "smooth",
+     "label": "Smooth (bicubic, as the reference script)"
+    },
+    {
+     "value": "pixels",
+     "label": "Hard pixels (pixel art)"
+    }
+   ]
+  },
+  "pad": {
+   "type": "choice",
+   "label": "Padding to square",
+   "default": "grey",
+   "choices": [
+    {
+     "value": "grey",
+     "label": "Grey 127 (as the reference script)"
+    },
+    {
+     "value": "white",
+     "label": "White"
+    },
+    {
+     "value": "black",
+     "label": "Black"
+    }
+   ]
+  }
+ },
+ "outputs": [
+  "image",
+  "file"
+ ],
+ "model": "Xylolabs/Unlimited-SVG-MLX-8bit",
+ "licence": "MIT (baidu/Unlimited-SVG; the MLX conversion and its unlimited_svg_mlx.py by Xylolabs, MIT); runs locally with mlx-vlm (MIT); the SVGs are yours",
+ "source": "https://huggingface.co/Xylolabs/Unlimited-SVG-MLX-8bit ; https://huggingface.co/baidu/Unlimited-SVG"
+}

@@ -1,0 +1,12 @@
+[package]
+name = "catchlight-talk"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Talking clips for Catchlight models: a voice baked to per-frame viseme weights, and clips written into a .clm"
+
+[dependencies]
+catchlight-core = "=0.6.0"
+catchlight-extension-animations = "=0.6.0"
+catchlight-extension-expressions = "=0.6.0"
+serde_json = "1"

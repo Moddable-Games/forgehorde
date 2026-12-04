@@ -1,0 +1,83 @@
+{
+ "id": "talking-rig",
+ "name": "Talking rig",
+ "group": "Characters",
+ "pick": "Talking rig (Catchlight)",
+ "order": 15,
+ "summary": "A Layers for animation (See-through) result rigged into a puppet that turns its head, blinks and speaks: FLUX.2 Klein redraws the character's portrait with eight mouth shapes (closed happy and sad, half open, \"ee\", \"oh\", \"ah\"), they are cut into Catchlight's mouth sheet, and Catchlight rigs the layers with it. Catchlight's own reader checks the sheet; mouths it cannot read are drawn again with other seeds (three more rounds at most), told how they were wrong,, and the run stops with the reasons rather than hand out a rig that cannot speak. A face with no human mouth (a mask's grille, a visor, a speaker, a beak) keeps the picture's own face, and Klein draws its speaking part lit or open three ways and its eyes closed: lip sync lights it, and it blinks. The rig (.clm) opens in the Catchlight editor; the sheet is kept: edit it and run again with it to skip the drawing. Heavy: eight pictures, about 35 minutes with Klein 9B, plus about 4 minutes for each mouth drawn again.",
+ "category": "image",
+ "runtime": "mflux",
+ "entry": "run.py",
+ "heavy": true,
+ "results": [
+  "rig.png",
+  "mouth-sheet.png",
+  "mouth-check.jpg",
+  "rig.clm"
+ ],
+ "model": "mflux-community/flux2-klein-9b-mflux-q4, flux2-klein-4b-mflux-q4 (mflux 0.24.0); Catchlight 0.6.0",
+ "licence": "Catchlight MIT or Apache 2.0 (hyperlogue/catchlight); FLUX.2 Klein 4B Apache 2.0, 9B FLUX non-commercial licence",
+ "source": "https://github.com/hyperlogue/catchlight",
+ "inputs": {
+  "layers": {
+   "type": "image",
+   "label": "See-through result",
+   "required": true,
+   "help": "Any picture from a Layers for animation result (its layers sheet or reconstruction): the layered PSD beside it is rigged, and the picture it split is redrawn for the mouths."
+  },
+  "mouth": {
+   "type": "choice",
+   "label": "Mouth",
+   "default": "auto",
+   "choices": [
+    {
+     "value": "auto",
+     "label": "Find it (a human mouth gets nine drawn mouths; none found = speaking light)"
+    },
+    {
+     "value": "light",
+     "label": "A light, grille, visor, speaker or beak: drawn lit three ways, lit by the voice"
+    },
+    {
+     "value": "none",
+     "label": "None: the picture's own face, nothing drawn (Talking clip speaks through motion)"
+    }
+   ],
+   "help": "Faces without a human mouth keep the picture's own face (marks, mask and eyes as drawn); Klein draws the speaking part lit or open three ways and the eyes closed, and the visemes light it as the voice speaks."
+  },
+  "feature": {
+   "type": "text",
+   "label": "Speaking part (optional)",
+   "max_length": 120,
+   "help": "What speaks in place of a mouth, for the drawing: \"the LED grille on the mask\", \"the visor's light bar\", \"the beak\". Left empty, Klein finds it."
+  },
+  "mouth_sheet": {
+   "type": "image",
+   "label": "Mouth sheet (optional)",
+   "help": "A mouth sheet from an earlier run, edited or as it was: used as it is, nothing drawn. 1536 x 1024, three by three: closed, closed happy, closed sad / half open, half happy, half sad / ee, oh, ah, each mouth on a plain skin patch on white."
+  },
+  "model": {
+   "type": "choice",
+   "label": "Model",
+   "default": "flux2-klein-9b",
+   "choices": [
+    {
+     "value": "flux2-klein-9b",
+     "label": "FLUX.2 Klein 9B (non-commercial, about 4 min a mouth)"
+    },
+    {
+     "value": "flux2-klein-4b",
+     "label": "FLUX.2 Klein 4B (Apache 2.0, faster)"
+    }
+   ]
+  },
+  "seed": {
+   "type": "number",
+   "label": "Seed",
+   "default": 11,
+   "min": 0,
+   "max": 2147483647,
+   "step": 1
+  }
+ }
+}

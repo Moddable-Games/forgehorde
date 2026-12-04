@@ -6,6 +6,7 @@ Weights: layerdifforg/seethroughv0.0.2_layerdiff3d and layerdifforg/seethroughv0
 (the official depth repo; the script's default points at a personal mirror).
 """
 import json
+import os
 import subprocess
 import sys
 import time
@@ -82,7 +83,8 @@ def main():
     if inputs.get("split") == "split":
         cmd.append("--tblr_split")
     t0 = time.time()
-    proc = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True)
+    env = dict(os.environ, SEETHROUGH_DTYPE=inputs.get("precision", "fp16"))   # read by the patched inference_utils.py
+    proc = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True, env=env)
     if proc.returncode != 0:
         tail = "\n".join((proc.stderr or proc.stdout).strip().splitlines()[-12:])
         raise SystemExit(f"See-through stopped:\n{tail}")

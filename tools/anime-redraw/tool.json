@@ -21,7 +21,17 @@
    "multiline": true,
    "max_length": 600,
    "default": "solo, hooded figure, face hidden in shadow, glowing red eyes, tattered black robe with crimson edges, city at night, rain",
-   "help": "Short tags for what you see (who, what they wear, where). The redraw keeps what the words and the picture agree on; leave out what you want changed. The model reads only about 75 tokens (roughly 40-50 short tags, with the look and quality tags added for you): anything past that is ignored, and the result names what was cut."
+   "help": "Short tags for what you see (who, what they wear, where). The redraw keeps what the words and the picture agree on; leave out what you want changed. The model reads only about 75 tokens (roughly 40-50 short tags, with the look and quality tags added for you): anything past that is ignored, and the result names what was cut.",
+   "max_tokens": 77,
+   "tokenizer": "clip",
+   "max_tokens_when": {
+    "model": [
+     "animagine",
+     "illustrious"
+    ]
+   },
+   "token_before": "monochrome, greyscale, manga, screentone, ink, lineart, ",
+   "token_after": ", masterpiece, high score, great score, absurdres"
   },
   "avoid": {
    "type": "text",

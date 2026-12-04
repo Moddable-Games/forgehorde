@@ -13,7 +13,7 @@ from pathlib import Path
 from PIL import Image
 
 OLLAMA = "http://127.0.0.1:11434"
-MODEL = "qwen2.5vl:7b"
+MODELS = ("qwen3.5:9b", "qwen3.5:4b", "qwen2.5vl:7b")   # first = default (2026-12-04 comparison, forgehorde #49)
 LONG_SIDE = 1024
 PROMPTS = {
     "caption": ("Describe this game art in two or three plain sentences for a searchable library: what the object is, "
@@ -54,6 +54,7 @@ def main():
     job = json.loads(sys.stdin.read())
     i, outdir = job["inputs"], Path(job["outdir"])
     task, text = i.get("task", "caption"), (i.get("text") or "").strip()
+    model = i.get("model") if i.get("model") in MODELS else MODELS[0]
     if task in ("check", "ask") and not text:
         raise SystemExit("Check needs the prompt and Ask needs a question in the text field")
     source = Image.open(i["image"]).convert("RGBA")
@@ -63,21 +64,24 @@ def main():
     seen.thumbnail((LONG_SIDE, LONG_SIDE), Image.LANCZOS)
     buf = io.BytesIO()
     seen.save(buf, "PNG")
-    say(f"{source.width} x {source.height} image, shown at {seen.width} x {seen.height}; asking {MODEL}")
+    say(f"{source.width} x {source.height} image, shown at {seen.width} x {seen.height}; asking {model}")
     started = time.time()
     try:
-        r = call("/api/chat", {"model": MODEL, "stream": False, "options": {"temperature": 0.2, "num_predict": 600, "repeat_penalty": 1.15},
-                               "messages": [{"role": "user", "content": PROMPTS[task].format(text=text),
-                                             "images": [base64.b64encode(buf.getvalue()).decode()]}]})
+        body = {"model": model, "stream": False, "options": {"temperature": 0.2, "num_predict": 600, "repeat_penalty": 1.15},
+                "messages": [{"role": "user", "content": PROMPTS[task].format(text=text),
+                              "images": [base64.b64encode(buf.getvalue()).decode()]}]}
+        if model.startswith("qwen3"):
+            body["think"] = False   # thinking adds minutes and did not help captions or reading lettering
+        r = call("/api/chat", body)
     finally:
         try:
-            call("/api/generate", {"model": MODEL, "keep_alive": 0})   # give the memory back
+            call("/api/generate", {"model": model, "keep_alive": 0})   # give the memory back
         except OSError:
             pass
     answer = untangle(r["message"]["content"].strip())
     (outdir / "answer.md").write_text(answer + "\n")
     tps = r.get("eval_count", 0) / max(r.get("eval_duration", 1) / 1e9, 1e-9)
-    print(json.dumps({"files": ["answer.md"], "data": {"task": task, "model": MODEL,
+    print(json.dumps({"files": ["answer.md"], "data": {"task": task, "model": model,
                       "seconds": round(time.time() - started, 1), "tokens_per_s": round(tps, 1)}}))
 
 

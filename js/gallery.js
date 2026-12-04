@@ -256,7 +256,7 @@ function toolPicker(i, rerun) {
     // its click points do not: the file sent is the only one filled in.
     const start = { ...(PREFILL[c.tool.id]?.(i) || {}) };
     Object.entries(c.tool.inputs || {}).forEach(([name, spec]) => {
-      if (["image", "audio", "video", "points"].includes(spec.type)) delete start[name];
+      if (["image", "audio", "video", "model", "points"].includes(spec.type)) delete start[name];
     });
     rerun(c.tool.id, { ...start, [c.name]: refOf(i) });
   });

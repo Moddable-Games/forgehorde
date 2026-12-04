@@ -1,6 +1,6 @@
 """Every output of a design in one place, for the REST routes and MCP: the file itself
 (download) or a finished Gallery job (keep), with notes on anything that will differ."""
-from . import curation, design_psd, design_render, design_svg, designs, renders
+from . import curation, design_psd, design_render, design_svg, designs, licences, renders
 
 FORMATS = {
     "png": ("PNG picture", "image/png", "png"),
@@ -38,7 +38,21 @@ def export(doc, fmt, page=None, scale=None, dpi=None, marks=True, all_pages=Fals
         data = text.encode()
     else:
         data, notes = design_psd.psd(doc, pg["id"], dpi)
-    return data, f"{stem}.{FORMATS[fmt][2]}", FORMATS[fmt][1], notes
+    return data, f"{stem}.{FORMATS[fmt][2]}", FORMATS[fmt][1], notes + licence_notes(doc)
+
+
+def licence_notes(doc):
+    """One note per picture in the design made with a non-commercial model, and a warning first
+    when the design is marked for commercial use ("commercial": true)."""
+    found = licences.report(designs.sources(doc))
+    if not found:
+        return []
+    whys = sorted({f["why"] for f in found})
+    pictures = len({f["source"] for f in found})
+    lines = [f"not for commercial use: {pictures} picture{'s' if pictures > 1 else ''} made with {'; '.join(whys)}"]
+    if doc.get("commercial"):
+        lines.insert(0, "WARNING: this design is marked for commercial use, but it holds non-commercial pictures")
+    return lines
 
 
 def keep(doc, fmt, who, page=None, scale=None, dpi=None, marks=True, all_pages=False):
@@ -48,7 +62,8 @@ def keep(doc, fmt, who, page=None, scale=None, dpi=None, marks=True, all_pages=F
     data, name, _, notes = export(doc, fmt, page, scale, dpi, marks, all_pages)
     pg = designs.page_of(doc, page)
     inputs = {"design": doc["id"], "rev": doc.get("rev"), "page": pg["id"], "format": fmt}
-    result = inputs | {"sources": designs.sources(doc), "notes": notes}
+    result = inputs | {"sources": designs.sources(doc), "notes": notes,
+                       "licences": licences.report(designs.sources(doc))}   # provenance: what limits its use
     extra = None
     if fmt not in ("png", "jpeg", "webp"):
         preview = design_render.raster(pg, min(1.0, 1600 / max(float(pg["width"]), float(pg["height"]))) * (2 if pg.get("print") else 1))

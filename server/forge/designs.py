@@ -8,6 +8,7 @@ from it by design_render / design_svg / design_psd, and nothing in it is ever fl
 One JSON file per design in data/designs/<id>.json:
     {"id", "name", "pages": [page, ...], "colours": ["#rrggbb", ...],
      "brand": brand kit id (brands.py), "template": bool (offered as a template),
+     "commercial": bool (made for commercial use: exports warn about non-commercial pictures, licences.py),
      "description", "set" (a group of designs: an issue, a batch of posters; also the Gallery
      collection its exports are kept in), "tags": [...], "updated", "by", "rev"}
 Layers and pages may also carry "role" and "colour_role" (brands.py: what a brand kit
@@ -309,7 +310,7 @@ def save(doc, who, base_rev=None):
         pg.setdefault("id", uuid.uuid4().hex[:8])
         for layer in walk(pg.get("layers")):
             layer.setdefault("id", uuid.uuid4().hex[:8])
-    out = {k: doc[k] for k in ("pages", "colours", "brand", "template", "comic") if k in doc} | _details(doc) | {
+    out = {k: doc[k] for k in ("pages", "colours", "brand", "template", "commercial", "comic") if k in doc} | _details(doc) | {
         "id": did, "name": (doc.get("name") or "Untitled design")[:80],
         "updated": round(time.time(), 3), "by": who, "rev": (stored or {}).get("rev", 0) + 1}
     tmp = _path(did).with_suffix(".tmp")

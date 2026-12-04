@@ -77,6 +77,52 @@
     }
    ]
   },
+  "covered": {
+   "type": "choice",
+   "label": "Covered",
+   "default": "none",
+   "choices": [
+    {
+     "value": "none",
+     "label": "Nothing"
+    },
+    {
+     "value": "mouth",
+     "label": "Mouth (a mask, respirator or scarf: eyes, brows and head act)"
+    },
+    {
+     "value": "eyes",
+     "label": "Eyes (a visor, goggles or dark glasses: mouth and head act)"
+    },
+    {
+     "value": "both",
+     "label": "Mouth and eyes (a mask and a visor)"
+    }
+   ],
+   "help": "What covers part of the face in every portrait. It stays on in all twelve; the expressions use what is left showing."
+  },
+  "keep": {
+   "type": "text",
+   "label": "Always keep",
+   "max_length": 300,
+   "help": "Optional: anything else every portrait must keep, such as \"the black riot helmet with the visor up\" or \"the pink visor over the eyes\"."
+  },
+  "check": {
+   "type": "choice",
+   "label": "Check each face",
+   "default": "on",
+   "choices": [
+    {
+     "value": "on",
+     "label": "On (the local vision model checks the person and the covering; up to two redraws)"
+    },
+    {
+     "value": "off",
+     "label": "Off"
+    }
+   ],
+   "help": "Qwen2.5-VL through Ollama compares each expression with the neutral portrait: same person, covering still on. A failed face is drawn again with another seed; the result says which passed."
+  },
   "seed": {
    "type": "number",
    "label": "Seed",

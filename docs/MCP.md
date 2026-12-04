@@ -37,6 +37,9 @@ claude mcp add-json forge '{"type": "http", "url": "http://127.0.0.1:8765/mcp",
 
 | Tool | Scope | Does |
 |---|---|---|
+| `list_skills` / `read_skill(uri)` | any key | ForgeHorde's skills and their files, for clients without the Skills extension |
+| `search(code)` | read-outputs | Code Mode: JavaScript run against the catalogue (tools, functions, skills); returns only what the script returns |
+| `execute(code, collection?, label?, wait_s?)` | run-tools | Code Mode: one script that chains tools; runs as a job in the script lane |
 | `list_models` | chat | local models and their ids |
 | `chat(model, message, system?, conversation_id?, temperature?, think?)` | chat | one message, the whole answer back; saves the conversation and returns its id |
 | `list_tools` | run-tools | tool plug-ins with their inputs and allowed choices |
@@ -78,3 +81,65 @@ A call without the scope fails with the reason ("this key lacks the 'run-tools' 
 An image tool: `upload_image` (or pass `job:<job id>/<file>` from an earlier job), then `run_tool("sam-cutout", "{\"image\": \"<id>\", \"points\": [[200, 345, 1]]}")`.
 
 Heavy jobs run one at a time, so a job may wait in the queue behind another.
+
+## Skills, Tasks and Code Mode
+
+ForgeHorde speaks MCP protocol 2026-07-28 and two of its extensions, and adds Code Mode on top. Clients that do not know an extension get the plain behaviour, so nothing here breaks an older client.
+
+### Skills (`io.modelcontextprotocol/skills`)
+
+The server serves its own guidance next to its tools: each folder in `skills/` is a skill (a `SKILL.md` with `name` and `description` frontmatter, plus supporting files). Clients with the extension call `skills/list` and `skills/get` and read files at `skill://<name>/<path>` with `resources/read`; each manifest carries every file's size and SHA-256 digest. Clients without it use `list_skills` and `read_skill`.
+
+| Skill | For |
+|---|---|
+| `forgehorde-jobs` | running tools as jobs: inputs, collections and labels, waiting, sharing the queue, approvals |
+| `publishing-licences` | which models suit public or commercial work; its table is built from every tool's own licence record when the server starts |
+| `covered-facesets` | facesets for masked, helmeted or hidden faces, and checking no face shows |
+
+Add a skill by adding a folder. Quote a description that contains a colon: a skill whose frontmatter does not parse is left out (and logged), never fatal.
+
+### Tasks (`io.modelcontextprotocol/tasks`)
+
+A ForgeHorde job is a durable task. When a request declares the tasks extension in its capabilities, `run_tool`, `run_bench` and `execute` return a task handle (`resultType: "task"`, `taskId` = the job id) instead of the job. `tasks/get` reports `working` (with the place in line, or the latest log line, as `statusMessage`), then `completed` with the result a blocking call would have given (a failed job is `completed` with `isError`, as a failed tool call is) or `cancelled`. `tasks/cancel` cancels the job; `tasks/update` is accepted, though no ForgeHorde job asks for input yet. Poll intervals: 30 s for heavy jobs, 15 s for scripts, 5 s for light jobs.
+
+### Code Mode (`search`, `execute`)
+
+After Cloudflare's Code Mode and Anthropic's "code execution with MCP": instead of one tool call per step, with every picture name and log passing through the model, an agent writes one script. Intermediate results stay on this machine; only the script's return value and its `console.log` lines go back.
+
+`search(code)` runs against `catalog` (`{tools, functions, skills}`) and returns what the script returns:
+
+```js
+return catalog.tools.filter(t => t.category === "image" && !t.licence.includes("non-commercial")).map(t => t.id)
+```
+
+`execute(code)` gives the script a `forge` client:
+
+```js
+const sheet = "job:20261201-130602-a4b03b/flux2-klein-4b-12.png";
+const face = await forge.run("faceset", {character: sheet, face: "hidden", covered: "both", model: "flux2-klein-4b"},
+                             {collection: "Cast", label: "Guard faceset"});
+const cut = await forge.run("birefnet-cutout", {image: forge.file(face.job, "01-neutral.png")});
+await forge.call("add_to_cast", {character_id: "guard",
+  media_json: JSON.stringify([{src: forge.file(cut.job, "cutout.png"), type: "image", kind: "reference", note: "neutral, cut out"}])});
+return {checks: face.result.data, cutout: cut.job};
+```
+
+| `forge.` | Does |
+|---|---|
+| `tools()` | every tool with its inputs |
+| `run(tool, inputs, {collection, label, priority})` | start a job and wait: `{job, status, result, error}` |
+| `start(...)` / `wait(job)` | start several, then wait for each |
+| `file(job, name)` | `job:<id>/<name>`, to pass a result to the next tool |
+| `output(job, name)` | a text file's text, or `{path, url}` for media |
+| `call(name, args)` | any other MCP tool (not `search` or `execute`) |
+
+How it is kept safe:
+
+- The script runs in QuickJS compiled to WebAssembly (`tools/code-mode/run.mjs`, quickjs-emscripten, MIT), in a Node process started with Node's permission model, read access to its own folder only and an empty environment. There is no `fetch`, network, file, process or timer inside the script.
+- Its only way out is a request to ForgeHorde, answered as the agent who sent the script: that key's scopes, and one audit line per call. The sandbox never holds a key.
+- 64 MB of memory, 10 s of CPU for each stretch of script code (waiting on a job costs nothing), 60,000 characters of return value, 200 log lines.
+- `execute` runs as a job in the script lane (one script at a time; the Jobs page shows it), so a script that waits an hour on a faceset survives the agent disconnecting and can be collected as a task. If it finishes within `wait_s` (up to 60 s) the result comes straight back.
+- A script is never run twice: if ForgeHorde restarts while one runs, it fails rather than queue its jobs again. Cancelling a script also cancels its jobs that have not started.
+
+Install the sandbox once: `npm install` in `tools/code-mode`.
+

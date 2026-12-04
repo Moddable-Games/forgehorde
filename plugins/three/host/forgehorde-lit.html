@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<title>Lit render in ForgeHorde</title>
+		<meta charset="utf-8">
+		<!-- The Scene editor's Lit render: three.js r187 (WebGPU) with directed-lighting (MIT),
+		     in its own sandboxed frame because the editor runs r169. It never shows anything:
+		     the Scene page sends it a GLB and a camera, it sends back a PNG. -->
+		<script type="importmap">
+		{
+			"imports": {
+				"three": "../lit/three/build/three.module.js",
+				"three/webgpu": "../lit/three/build/three.webgpu.js",
+				"three/tsl": "../lit/three/build/three.tsl.js",
+				"three/addons/": "../lit/three/examples/jsm/",
+				"three/examples/jsm/": "../lit/three/examples/jsm/",
+				"three-mesh-bvh": "../lit/three-mesh-bvh/src/index.js",
+				"three-mesh-bvh/webgpu": "../lit/three-mesh-bvh/src/webgpu/index.js",
+				"directed-lighting": "../lit/directed-lighting/src/index.js"
+			}
+		}
+		</script>
+	</head>
+	<body>
+		<script type="module" src="forgehorde-lit.js"></script>
+	</body>
+</html>

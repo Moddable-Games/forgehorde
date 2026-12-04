@@ -49,6 +49,31 @@ HIDDEN = {
     "suspicious": "one eye glow narrowed, the head turned in a side glance", "sad": "the eye glow dim and slanted downward, the head bowed",
     "terrified": "the eye glow wide and round, the head pulled back", "ashamed": "the head bowed low, the eye glow looking down",
 }
+# With the mouth covered (a respirator, a mask, a scarf) the mouth never shows: eyes, brows and head act.
+MOUTH_COVERED = {
+    "neutral": "calm eyes, relaxed brows, the head level", "tired": "heavy eyelids, the head drooping slightly",
+    "thoughtful": "eyes looking aside, a hand raised near the chin of the mask", "happy": "smiling eyes creased at the corners, brows lifted",
+    "playful": "a wink, one brow cocked, the head tilted", "relieved": "eyes softly closed, brows relaxed, shoulders lowered",
+    "angry": "a hard frown, brows pulled down, glaring eyes, the head thrust forward", "annoyed": "narrowed eyes, flat brows",
+    "suspicious": "one eyebrow raised, a side glance", "sad": "downcast eyes, brows raised in the middle, the head bowed",
+    "terrified": "wide eyes, brows raised high, the head pulled back", "ashamed": "eyes looking down, the head bowed",
+}
+# With the eyes covered (a visor, goggles, dark glasses) the eyes never show: mouth, cheeks and head act.
+EYES_COVERED = {
+    "neutral": "a relaxed mouth, the head level", "tired": "a slack mouth, the head drooping", "thoughtful": "lips pressed, the head tilted aside, a hand near the chin",
+    "happy": "a warm smile", "playful": "a cheeky lopsided grin, the head cocked", "relieved": "a soft smile, a sigh, shoulders lowered",
+    "angry": "teeth bared, shouting, the head thrust forward", "annoyed": "a flat pressed mouth", "suspicious": "a crooked mouth, the head turned in a side glance",
+    "sad": "a small frown, the head bowed", "terrified": "an open mouth, the head pulled back", "ashamed": "the head bowed, lips pressed",
+}
+# A full-face helmet or mask (mouth and eyes covered): the visor's glow, the head and the hands act.
+FULL_COVER = {
+    "neutral": "the visor glowing steadily, the head level", "tired": "the visor glow dimmed, the head drooping, shoulders slumped",
+    "thoughtful": "the head tilted aside, a gloved hand raised to the chin of the helmet", "happy": "the visor glow bright, the head lifted, shoulders relaxed",
+    "playful": "the head cocked to one side, a casual shrug", "relieved": "the shoulders dropped, the head tipped back slightly",
+    "angry": "the visor glow blazing, the head thrust forward, a clenched fist raised", "annoyed": "the head turned slightly away, arms tense",
+    "suspicious": "the head turned in a side glance", "sad": "the visor glow dim, the head bowed",
+    "terrified": "the head pulled back, hands raised defensively", "ashamed": "the head bowed low, a hand on the back of the neck",
+}
 STYLES = {"anime": "a detailed anime illustration with soft neon rim light",
           "photo": "a photorealistic portrait photograph with soft neon rim light",
           "comic": "a western comic illustration with bold ink lines and flat colour, neon rim light",
@@ -93,24 +118,117 @@ def engine_run(argv, work):
     return proc.returncode, (round(int(peak.group(1)) / 1e9, 1) if peak else None)
 
 
+def keeps(inputs):
+    """What must stay exactly the same in every portrait: the face covering and anything named under Always keep."""
+    covered = inputs.get("covered", "none")
+    parts = {"mouth": "the mask covering the nose and mouth stays on, fully covering them; the mouth is never shown",
+             "eyes": "the visor or glasses covering the eyes stay on, fully covering them; the eyes are never shown",
+             "both": "the helmet's visor is solid and opaque like a mirror (not see-through glass) and with the chin guard covers the whole face; no eyes, skin, nose or mouth ever show through it or below it"}.get(covered)
+    extra = (inputs.get("keep") or "").strip().rstrip(".")
+    said = "; ".join(x for x in (parts, extra) if x)
+    return f" Keep exactly as in the reference: {said}." if said else ""
+
+
+def acting_for(name, look, inputs):
+    if inputs.get("face") == "hidden":
+        return HIDDEN[name]
+    return {"mouth": MOUTH_COVERED, "eyes": EYES_COVERED, "both": FULL_COVER}.get(inputs.get("covered", "none"), {}).get(name, look)
+
+
 def prompt_for(n, name, look, inputs):
     """Words for one expression. The neutral portrait comes from the character picture; every
-    other one is an edit of the neutral portrait (first reference) that changes only the face."""
+    other one is an edit of the neutral portrait alone (the only reference), changing only the expression,
+    so the character picture cannot pull the face, gender or covering back to something else."""
     words = (inputs.get("words") or "").strip()
     who = f" They are {words.rstrip('.')}." if words else ""
     hidden = inputs.get("face") == "hidden"
     hide = (" The face is never shown: inside the hood or mask there is only deep shadow and the glowing eyes, no face, no skin."
             if hidden else "")
-    acting = HIDDEN[name] if hidden else look
+    keep = keeps(inputs)
+    acting = acting_for(name, look, inputs)
     style = STYLES[inputs.get("style", "anime")]
     if n == 0:
         return (f"Head-and-shoulders portrait of exactly the character in the reference image: the same face, hair, skin, make-up, "
-                f"accessories and outfit, nothing added or changed.{who}{hide} Facing the viewer, the head large and centred, the top "
+                f"accessories and outfit, nothing added or changed.{who}{hide}{keep} Facing the viewer, the head large and centred, the top "
                 f"of the head near the top edge and the shoulders at the bottom edge. Expression: {name}, {acting}. {style}, {BACKGROUND}. "
                 f"No text, no border, one portrait only.")
-    return (f"The same portrait as the first reference image: the same character, framing, size, position, light, style and "
-            f"background, nothing else changed (the second reference image shows the character).{hide} Change only the "
-            f"expression to: {name}, {acting}. No text, no border, one portrait only.")
+    return (f"The same portrait as the reference image: the same person (same gender, age and features), the same mask, visor, "
+            f"helmet, hair and outfit, the same framing, size, position, light, style and background, nothing else changed.{hide}{keep} "
+            f"Change only the expression to: {name}, {acting}. No text, no border, one portrait only.")
+
+
+CHECK_MODEL = "qwen2.5vl:7b"
+
+
+def head_crop(path, out):
+    """The head enlarged: portraits are head-and-shoulders, the head in the top middle. A face behind glass
+    is too faint for the model at the whole picture's size."""
+    im = Image.open(path).convert("RGB")
+    w, h = im.size
+    im.crop((int(w * 0.22), 0, int(w * 0.78), int(h * 0.62))).save(out)
+    return out
+
+
+def ask_vision(question, paths):
+    """YES/NO answers from the local vision model (Ollama), one per line, for the pictures given."""
+    import base64
+    import io
+    import urllib.request
+    imgs = []
+    for path in paths:
+        im = Image.open(path).convert("RGB")
+        im.thumbnail((640, 640))
+        buf = io.BytesIO()
+        im.save(buf, "JPEG", quality=90)
+        imgs.append(base64.b64encode(buf.getvalue()).decode())
+    body = {"model": CHECK_MODEL, "stream": False, "keep_alive": inputs_keep_alive(), "options": {"temperature": 0},
+            "messages": [{"role": "user", "content": question, "images": imgs}]}
+    req = urllib.request.Request("http://127.0.0.1:11434/api/chat", data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=600) as r:
+        answer = json.load(r)["message"]["content"]
+    return [("YES" if "YES" in l else "NO") for l in answer.upper().splitlines() if "YES" in l or "NO" in l]
+
+
+def inputs_keep_alive():
+    return os.environ.get("FACESET_CHECK_KEEP", "0")      # 0: the vision model leaves memory before Klein loads again
+
+
+def check(neutral, candidate, inputs):
+    """Is the covering still on, and is it the same person? Returns (ok, note).
+    Questions about the new picture are asked about it alone (with two pictures the model mixes them up);
+    only "same person" compares the two."""
+    alone, pair = [], []
+    covered = inputs.get("covered", "none")
+    if inputs.get("face") == "hidden":
+        alone.append(("Can you see a human face, skin, a nose or a mouth?", "NO"))
+    if covered == "mouth":
+        alone.append(("Can you see the person's lips, teeth or mouth, even faintly?", "NO"))
+        alone.append(("Is the person wearing a mask over the lower face?", "YES"))
+    if covered == "eyes":
+        alone.append(("Can you see the person's eyes or eyebrows, even faintly through the visor or glasses?", "NO"))
+    if covered == "both":
+        alone.append(("Can you see any eyes, eyebrows, a nose, lips, a mouth or facial skin, even faintly through a visor or below it?", "NO"))
+    if inputs.get("keep"):
+        alone.append((f"Does the picture show {inputs['keep']}?", "YES"))
+    if neutral is not None and inputs.get("face") != "hidden" and covered != "both":
+        pair.append(("Do the two pictures show the same person, with the same apparent gender and age?", "YES"))
+    failed = []
+    try:
+        head = head_crop(candidate, Path(candidate).with_name("check-head.png"))
+        for rules, paths, intro in ((alone, [head], "A close-up of a character's head."),
+                                    (pair, [neutral, candidate], "Two portraits of a character.")):
+            if not rules:
+                continue
+            q = (f"{intro} Answer each question with YES or NO only, one answer per line, in order.\n"
+                 + "\n".join(f"{i + 1}. {r}" for i, (r, _) in enumerate(rules)))
+            got = ask_vision(q, paths)
+            failed += [r for (r, want), a in zip(rules, got) if a != want]
+            if len(got) < len(rules):
+                failed.append("the check gave too few answers")
+    except Exception as e:                      # no vision model: keep the picture, say it was not checked
+        return True, f"not checked ({e.__class__.__name__})"
+    return (not failed), ("; ".join(failed) if failed else "passed")
 
 
 def sheet(portraits, outdir):
@@ -142,17 +260,31 @@ def main():
     portraits, timings = [], []
     try:
         character = flatten(inputs["character"], work / "character.png")
+        checks = []
+        tries = int(inputs.get("tries", 3))
         for n, (name, look) in enumerate(EXPRESSIONS):
-            refs = [character] if n == 0 else [work / f"01-{EXPRESSIONS[0][0]}.png", character]
+            refs = [character] if n == 0 else [work / f"01-{EXPRESSIONS[0][0]}.png"]
             file = f"{n + 1:02d}-{name}.png"
-            argv = [str(MFLUX / "mflux-generate-flux2-edit"), "--model", snap, "--base-model", repo.replace("-mflux-q4", ""),
-                    "--prompt", prompt_for(n, name, look, inputs), "--width", str(DRAW_W), "--height", str(DRAW_H),
-                    "--seed", str(seed + n), "--output", str(work / file), "--image-paths", *map(str, refs)]
-            say(f"{n + 1}/12 {name} ({model_name}, seed {seed + n})")
-            started = time.time()
-            code, peak = engine_run(argv, work)
-            if code != 0 or not (work / file).exists():
-                raise SystemExit(f"{model_name} stopped with exit code {code} on {name}")
+            started, peak, note = time.time(), 0, ""
+            for attempt in range(tries):
+                s_ = seed + n + 100 * attempt
+                argv = [str(MFLUX / "mflux-generate-flux2-edit"), "--model", snap, "--base-model", repo.replace("-mflux-q4", ""),
+                        "--prompt", prompt_for(n, name, look, inputs), "--width", str(DRAW_W), "--height", str(DRAW_H),
+                        "--seed", str(s_), "--output", str(work / file), "--image-paths", *map(str, refs)]
+                say(f"{n + 1}/12 {name} ({model_name}, seed {s_}{', try ' + str(attempt + 1) if attempt else ''})")
+                code, peak = engine_run(argv, work)
+                if code != 0 or not (work / file).exists():
+                    raise SystemExit(f"{model_name} stopped with exit code {code} on {name}")
+                if inputs.get("check", "on") == "off":
+                    note = "not checked"
+                    break
+                ok, note = check(None if n == 0 else work / f"01-{EXPRESSIONS[0][0]}.png", work / file, inputs)
+                say(f"  check: {note}")
+                if ok:
+                    break
+                if attempt < tries - 1:
+                    shutil.move(str(work / file), work / f"rejected-{name}-{attempt + 1}.png")
+            checks.append({"expression": name, "check": note, "seed": s_})
             if n == 0:
                 shutil.copy(work / file, outdir / file)     # the neutral one stays in work as the next references
             else:
@@ -166,7 +298,9 @@ def main():
     files = ["faceset.png", "faceset-check.png"] + [p.name for p in portraits]
     print(json.dumps({"files": files, "data": {"model": model_name, "model_licence": licence, "format": "RPGJS Studio faceset 1024 x 1024, 3 x 4",
                                                 "order": [e for e, _ in EXPRESSIONS], "style": inputs.get("style", "anime"),
-                                                "face": inputs.get("face", "shown"), "pictures": timings}}))
+                                                "face": inputs.get("face", "shown"), "covered": inputs.get("covered", "none"),
+                                                "keep": inputs.get("keep", ""), "checks": checks, "pictures": timings}}))
 
 
-main()
+if __name__ == "__main__":   # the Talking rig tool imports the Klein helpers
+    main()

@@ -2,7 +2,7 @@
  "id": "vision",
  "name": "Describe",
  "order": 10,
- "summary": "A local vision model (Qwen2.5-VL 7B through Ollama) looks at a picture: a caption for the art library, a check of a generated image against the prompt that made it, or any question about it. The answer is text; nothing leaves this machine.",
+ "summary": "A local vision model (Qwen3.5 9B by default, or Qwen3.5 4B or Qwen2.5-VL 7B, through Ollama) looks at a picture: a caption for the art library, a check of a generated image against the prompt that made it, or any question about it. The answer is text; nothing leaves this machine.",
  "category": "image",
  "runtime": "audio",
  "entry": "run.py",
@@ -40,15 +40,34 @@
    "multiline": true,
    "max_length": 1500,
    "help": "For Check, the prompt the image was made from; for Ask, your question."
+  },
+  "model": {
+   "type": "choice",
+   "label": "Model",
+   "default": "qwen3.5:9b",
+   "choices": [
+    {
+     "value": "qwen3.5:9b",
+     "label": "Qwen3.5 9B: most accurate (7.6 GB)"
+    },
+    {
+     "value": "qwen3.5:4b",
+     "label": "Qwen3.5 4B: fastest, invents more details (4 GB)"
+    },
+    {
+     "value": "qwen2.5vl:7b",
+     "label": "Qwen2.5-VL 7B: the earlier model (6 GB)"
+    }
+   ]
   }
  },
  "outputs": [
   "text"
  ],
- "model": "qwen2.5vl:7b",
- "model_name": "Qwen2.5-VL 7B",
- "licence": "Apache 2.0 (Qwen2.5-VL-7B-Instruct)",
- "source": "https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct",
+ "model": "qwen3.5:9b, qwen3.5:4b, qwen2.5vl:7b",
+ "model_name": "Qwen3.5 9B",
+ "licence": "Apache 2.0 (Qwen3.5-9B, Qwen3.5-4B, Qwen2.5-VL-7B-Instruct)",
+ "source": "https://huggingface.co/Qwen/Qwen3.5-9B, https://huggingface.co/Qwen/Qwen3.5-4B, https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct",
  "group": "Describe",
  "pick": "Describe"
 }

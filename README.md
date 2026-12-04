@@ -62,9 +62,36 @@ Each project below uses ForgeHorde's models and tools; open work is in the [issu
 | `catalog/` | Bench tasks, evaluation sets, corpus sources, design presets, saved prompts (JSON) |
 | `docs/` | The guides above (also shown in the UI), roadmap, research and trial write-ups |
 | `bin/` | `forge` (start), `forge-key` (keys), `forge-mcp-headers` (agent key from the Keychain), `corpus-build.py` (text corpus with licences), `eval-check.py` and `eval-run.py` (evaluation sets), `bench-check.py` |
+| `skills/` | Guidance served over MCP as skills: one folder per skill, `SKILL.md` plus supporting files |
 | `data/` | Conversations, outputs, jobs, audit log, key hashes (not in git) |
 
 ## Changelog
+
+#### 2026-12-04
+- Cut by name tool (SAM 3, Meta's SAM License, royalty-free): type part names ("hair, headphones, shoe") and get each as a transparent PNG with its mask, full size so the parts stack as layers, plus a check sheet. About 2 seconds a part, 5 GB
+- Redraw as vector tool (Unlimited-SVG on MLX, 8-bit, MIT): a picture redrawn as a few hundred shapes in groups named by part, each drawn whole under what covers it. Several tries side by side, every preparation step its own setting, a sheet of each try's parts. Redraw area sets a redrawn rectangle back into an earlier SVG; a try that loops carries on from before the repeat. The 4-bit build lost signs and took longer, so only the 8-bit build is offered
+- Prompt counter: a tool's text input can declare its model's token window; the form counts in the model's own tokenizer as you type, including words the tool adds, and greys out what the model never reads (SDXL and Redraw)
+- Licence check on design export: every picture in a design is traced to the model that made it and what it was made from; exports note pictures from non-commercial models, and warn when the design is ticked for commercial use
+- Vision tool: Qwen3.5 9B is the default (the most accurate of three on our pictures), with Qwen3.5 4B and Qwen2.5-VL 7B as choices
+- Vectorise: VTracer 1.0 (25 % fewer shapes for the same look) with its new curve simplify (half the file size), colour budget by vote, and watershed regions (opaque pictures only); OpenVector 0.1.8. The Design editor's trace moved to VTracer 1.0 too
+- Catchlight 0.6.0 for Talking rig and Talking clip, OpenBone 0.4.18 for Rig walk, mlx-audio 0.6.9 for Expressive speech (the Higgs codec patch still needed), Ollama 0.40.21: each checked against the old version on the same input, with identical or matching results
+
+#### 2026-12-03
+- Talking rig tool: a Layers for animation result rigged by Catchlight into a puppet that turns its head, blinks and speaks; Klein draws eight mouth shapes for its mouth sheet and Catchlight's own reader checks them. Faces without a human mouth (an LED mask, a visor) get lit overlays that follow the speech instead
+- Talking clip tool: a rig speaking a voice line, as a video and as an editable clip in the rig, with Catchlight's offline lip sync, blinks and a slow head sway
+- Talking head: covered faces (masks, visors) are animated anyway, with a stored eye map standing in
+
+#### 2026-12-01
+- MCP Skills: ForgeHorde serves its own guidance (running jobs, licences for published work, covered-face facesets) through the Skills extension, with `list_skills` and `read_skill` for clients without it. The licence table is built from every tool's record when the server starts
+- MCP Tasks: `run_tool`, `run_bench` and `execute` return a task handle to clients that support Tasks; `tasks/get` follows the job (place in line, latest log line) to its result
+- Code Mode: `search` and `execute` let an agent send one JavaScript script that chains tools, instead of a call per step; files pass between jobs as `job:` references and only the script's return value goes back. Scripts run in QuickJS (WebAssembly) with no network or files, as the agent's own key, in a new script lane, and are never run twice
+- A process that imported ForgeHorde's modules (a test, a command-line tool) stopped the running server's engines when it exited; each process now stops only the engines it started
+- The queue summary no longer fails in the moment between a job being picked and starting
+- Faceset: `covered` keeps a mask, visor or both on in every expression; the vision check looks at a crop of the head and asks whether any face shows even faintly
+- Higgs speech: its codec loads in MLX without PyTorch (patch kept in `.cache/envs`)
+- Scene editor: Lit render looks in the picture menu. The scene goes to a second frame running three.js r187 on WebGPU with directed-lighting (MIT): a sky with a sun, soft sun shadows, sky reflections, fog and the look's grade (Golden Hour, Nordic Fog, Cyberpunk Wet and nine more). Needs Chrome or Edge with WebGPU. `plugins/three/install.py --lit` installs only that copy; a full reinstall now keeps the downloaded HDRs
+- Clean mesh tool: a dense generated GLB rebuilt with the faces you ask for in Blender (collapse decimate for triangles, QuadriFlow for quads), unwrapped, with the original's colour and a normal map baked on. Colour is baked through emission, as a diffuse bake turns metallic surfaces black. QuadriFlow refused small models: Blender's check rejects any edge under 0.0001 units, so the model is scaled up for it and back
+- Tools can take a 3D model (GLB) as an input, uploaded or from another job
 
 #### 2026-11-30
 - Talking head tool (Ampixa talkinghead, Apache 2.0, Core ML on the GPU, about 70 ms a frame): a portrait and a voice line make a speaking video. Works on anime facesets and photographs; high-resolution photorealistic portraits hold up best; fails when the mouth is hidden
