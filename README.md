@@ -68,6 +68,7 @@ Each project below uses ForgeHorde's models and tools; open work is in the [issu
 ## Changelog
 
 #### 2026-12-04
+- Song tool (YuE2, weights CC BY-NC 4.0, so non-commercial): a style and lyrics in, a sung song out. It writes the score first (melody and chords in ABC notation) and sings it, and the score comes back with the song to edit and sing again. Every lyric line came out clearly in a Whisper check; about 6 minutes per minute of song at 8.5 GB. Runs in the engine sandbox like ACE-Step
 - Cut by name tool (SAM 3, Meta's SAM License, royalty-free): type part names ("hair, headphones, shoe") and get each as a transparent PNG with its mask, full size so the parts stack as layers, plus a check sheet. About 2 seconds a part, 5 GB
 - Redraw as vector tool (Unlimited-SVG on MLX, 8-bit, MIT): a picture redrawn as a few hundred shapes in groups named by part, each drawn whole under what covers it. Several tries side by side, every preparation step its own setting, a sheet of each try's parts. Redraw area sets a redrawn rectangle back into an earlier SVG; a try that loops carries on from before the repeat. The 4-bit build lost signs and took longer, so only the 8-bit build is offered
 - Prompt counter: a tool's text input can declare its model's token window; the form counts in the model's own tokenizer as you type, including words the tool adds, and greys out what the model never reads (SDXL and Redraw)

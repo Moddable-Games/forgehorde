@@ -1,0 +1,83 @@
+{
+ "id": "yue2-song",
+ "name": "Song (YuE2)",
+ "group": "Generate",
+ "pick": "Song with vocals (YuE2)",
+ "order": 2,
+ "model_name": "YuE2 3B",
+ "summary": "A sung song from a style and lyrics, made on this machine by YuE2. It writes the song's score first (melody and chords in ABC notation) and then sings it, so the lyrics come out clearly. The score comes back with the song: change it and give it back to sing the same words to the new tune. Non-commercial: the weights are CC BY-NC 4.0. Heavy: about 6 minutes per minute of song and 8.5 GB.",
+ "category": "audio",
+ "runtime": "forge",
+ "entry": "run.py",
+ "heavy": true,
+ "outputs": [
+  "audio"
+ ],
+ "model": "m-a-p/YuE2-3B (AR-NAR mixture of transformers) and m-a-p/YuE2-Vae, yue2-infer 0.1.6",
+ "licence": "Code Apache 2.0; weights CC BY-NC 4.0 (non-commercial), read from the repository's MODEL_LICENSE and the Hugging Face licence tags, 2026-12-04.",
+ "source": "https://github.com/multimodal-art-projection/YuE",
+ "inputs": {
+  "style": {
+   "type": "text",
+   "label": "Style",
+   "required": true,
+   "multiline": true,
+   "max_length": 600,
+   "help": "Genre, tempo, key, instruments, voice and mood in a sentence: e.g. Dark synth-pop club anthem at 118 BPM in D minor, punchy drums, pulsing bass, bright analog synth hook, clear expressive lead vocal."
+  },
+  "lyrics": {
+   "type": "text",
+   "label": "Lyrics",
+   "required": true,
+   "multiline": true,
+   "max_length": 4000,
+   "help": "Section tags such as [Verse], [Chorus], [Bridge] on their own lines. The song's length follows the lyrics."
+  },
+  "plan": {
+   "type": "choice",
+   "label": "Score",
+   "default": "full",
+   "choices": [
+    {
+     "value": "full",
+     "label": "Melody and chords written first (the default for new songs)"
+    },
+    {
+     "value": "melody",
+     "label": "Melody only; the band plays freely (best with a score of your own)"
+    },
+    {
+     "value": "off",
+     "label": "None: sing straight from the lyrics"
+    }
+   ]
+  },
+  "score": {
+   "type": "text",
+   "label": "Your score (ABC)",
+   "multiline": true,
+   "max_length": 20000,
+   "default": "",
+   "show_when": {
+    "plan": [
+     "full",
+     "melody"
+    ]
+   },
+   "help": "Optional: the score.abc from an earlier run, changed (tempo, chords, melody, form). Empty writes a new one."
+  },
+  "seed": {
+   "type": "number",
+   "label": "Seed",
+   "default": 7,
+   "min": 0,
+   "max": 2147483647,
+   "step": 1
+  }
+ },
+ "results": [
+  "song.mp3",
+  "song.flac",
+  "score.abc"
+ ]
+}

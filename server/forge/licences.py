@@ -26,6 +26,7 @@ NON_COMMERCIAL = {
     "rd-flow": (None, "RD Flow 64 Model License 1.0: non-commercial"),
     "expressive-speech": ({"model": {"higgs3"}}, "Higgs Audio v3: research and non-commercial licence"),
     "depth-map": ({"model": {"large"}}, "Depth Anything V2 Large: CC BY-NC 4.0"),
+    "yue2-song": (None, "YuE2: weights CC BY-NC 4.0"),
 }
 
 

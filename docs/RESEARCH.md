@@ -311,8 +311,8 @@ Asked for: talking heads that run locally, and speech that can laugh, whisper an
 - Licence: Code Apache 2.0 (multimodal-art-projection/YuE); weights CC BY-NC 4.0 (m-a-p/YuE2-3B and its VAE): non-commercial
 - Fit: A second opinion beside ACE-Step for songs with vocals; non-commercial weights, so comparison only.
 - Effort: Several models (MERT2, SheetSage2, VAE) in the pipeline; Mac support unconfirmed. Needs: A runtime for the GGUF build or PyTorch on MPS.
-- Next: After ACE-Step: one song from the same lyrics, if a Mac path works.
-- Checked: 2026-11-16: weights licence read from the Hugging Face tags (cc-by-nc-4.0); code licence from the GitHub API (Apache 2.0)
+- Result: 2026-12-04, yue2-infer 0.1.6 in PyTorch on MPS with --low-vram: the same lyrics as the ACE-Step test sung word for word (Whisper check), 137 s of song in about 13 minutes at 8.5 GB peak (ACE-Step: 60 s in under 3 minutes at 25 GB). Mark rated it exceptional, so it became the Song tool (tools/yue2-song), non-commercial like Anima.
+- Checked: 2026-11-16: weights licence read from the Hugging Face tags (cc-by-nc-4.0); code licence from the GitHub API (Apache 2.0). 2026-12-04: MODEL_LICENSE in the repository read (CC BY-NC 4.0)
 
 ### [Z-Image-Turbo Fun ControlNet Union 2.1](https://huggingface.co/alibaba-pai/Z-Image-Turbo-Fun-Controlnet-Union-2.1)
 
