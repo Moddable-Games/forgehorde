@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 
 from . import bake as bake_fx
 from . import token_count
-from . import audit, backends, brands, cast, curation, drumkits, scripts, usage, locations, isf, bench, design_layers, design_out, design_trace, design_psd, design_render, designs, fonts, gallery, conversations, corpus, evals, films, events, history, jobs, keys, lmms, lmms_export, lmms_import, memory, ladder, pages, pixelfx, places, retrieve, reviews, scene_editor, scenes, search, song_from_audio, songs, sprites, tools, uploads, wam
+from . import assistant, audit, backends, brands, cast, curation, drumkits, scripts, usage, locations, isf, bench, design_layers, design_out, design_trace, design_psd, design_render, designs, fonts, gallery, conversations, corpus, evals, films, events, history, jobs, keys, lmms, lmms_export, lmms_import, memory, ladder, pages, pixelfx, places, retrieve, reviews, scene_editor, scenes, search, song_from_audio, songs, sprites, tools, uploads, wam
 from .auth import Caller, caller, scoped
 from .config import CATALOG, DATA, VERSION
 
@@ -81,6 +81,7 @@ class ChatIn(BaseModel):
     corpus: str | None = None              # answer from this corpus: its best passages go with the question
     passages: int = Field(6, ge=1, le=12)  # how many
     cast: bool = False                     # the characters on the People page go in the system prompt
+    tools: bool = False                    # the model guides and runs ForgeHorde's tools itself (assistant.py; Ollama models with tools)
 
 
 @api.post("/chat")
@@ -109,6 +110,8 @@ async def chat(body: ChatIn, c: Caller = Depends(scoped("chat"))):
                       "sources": [{"doc": h["doc"], "n": h["n"], "score": h["score"]} for h in hits]})
     if body.cast:
         asked["cast"] = True
+    if body.tools:
+        asked["tools"] = True
     convo["messages"].append(asked)
 
     async def stream():
@@ -117,8 +120,14 @@ async def chat(body: ChatIn, c: Caller = Depends(scoped("chat"))):
             yield json.dumps({"sources": asked["context"], "search": asked["search"], "corpus": body.corpus}) + "\n"
         answer = {"content": "", "thinking": "", "stats": {}}
         try:
-            async for piece in backends.chat(body.model, conversations.prompt_messages(convo), body.options, body.think):
+            if body.tools and not await assistant.capable(body.model):
+                raise RuntimeError("this model cannot call tools: pick an Ollama model with tools, such as qwen3.5:9b")
+            pieces = (assistant.converse(body.model, conversations.prompt_messages(convo), body.options, body.think, c)
+                      if body.tools else backends.chat(body.model, conversations.prompt_messages(convo), body.options, body.think))
+            async for piece in pieces:
                 backends.absorb(answer, piece)
+                if "step" in piece:
+                    answer.setdefault("steps", []).append(piece["step"])
                 yield json.dumps(piece) + "\n"
         except Exception as e:
             code = "not_downloaded" if type(e).__name__ == "NotDownloaded" else None

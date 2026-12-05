@@ -43,6 +43,9 @@ export async function render(view, [cid]) {
   searchIn.value = lastCorpus || "";
   // The characters on the People page go with each question (server: conversations.cast_brief).
   const castBox = el("input", { type: "checkbox", checked: !!lastAsked(state)?.cast });
+  // The model guides and runs ForgeHorde's tools itself (server: assistant.py; Ollama models with tools).
+  const toolsBox = el("input", { type: "checkbox", checked: !!lastAsked(state)?.tools });
+  const usesTools = el("label.chat-cast", { title: "The model looks things up, reads tool inputs and queues runs itself (Ollama models that call tools, such as qwen3.5:9b)" }, toolsBox, " Uses ForgeHorde");
   const knowsCast = el("label.chat-cast", { title: "Each question carries the People page: names, looks, rules (a hidden face, they/them)" }, castBox, " Knows the People");
 
   const messages = el("div.messages", { id: "messages" });
@@ -64,7 +67,7 @@ export async function render(view, [cid]) {
       c.title, el("small", {}, `${c.model.replace(/^ollama:|^mlx:mlx-community\//, "")}, ${c.messages} messages`))) : el("p.empty", {}, "Chats you start are kept here."));
 
   view.append(el("div.chat", {}, side, el("section.chat-main", {},
-    el("div.chat-toolbar", {}, modelSelect, think, searchIn, knowsCast, sysToggle),
+    el("div.chat-toolbar", {}, modelSelect, think, searchIn, knowsCast, usesTools, sysToggle),
     sysBox,
     messages,
     el("div.composer", {}, input, el("div.composer-buttons", {}, sendButton, stopButton)))));
@@ -100,6 +103,7 @@ export async function render(view, [cid]) {
       think: think.value === "default" ? null : think.value === "on",
       ...(searchIn.value ? { corpus: searchIn.value } : {}),
       ...(castBox.checked ? { cast: true } : {}),
+      ...(toolsBox.checked ? { tools: true } : {}),
     };
     try {
       await stream("/api/chat", body, (piece) => {

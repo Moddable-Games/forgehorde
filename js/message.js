@@ -10,6 +10,7 @@ export function absorb(answer, piece) {
   if (piece.thinking) answer.thinking += piece.thinking;
   if (piece.done) answer.stats = piece.done;
   if (piece.sources) Object.assign(answer, { sources: piece.sources, search: piece.search, corpus: piece.corpus });
+  if (piece.step) answer.steps = [...(answer.steps || []), piece.step];
   if (piece.error) {
     answer.error = piece.error;
     answer.errorCode = piece.code;
@@ -52,11 +53,33 @@ export function bubble(m, { system = "" } = {}) {
     stats?.thinks_regardless ? el("span", { title: "This model opens a think block whatever the switch says; its reasoning is under Thinking" }, "thinks regardless of the switch") : null);
   return el("div.msg.assistant", {},
     m.thinking ? el("details", {}, el("summary", {}, m.content ? "Thinking" : "Thinking…"), el("div", {}, m.thinking)) : null,
+    m.steps?.length ? steps(m.steps) : null,
     el("div.body", {}, m.content ? md(m.content) : el("span.empty", {}, m.error ? "" : "…")),
     m.error ? el("p.error", {}, m.error) : null,
     m.errorCode === "not_downloaded" ? downloadButton(m.model) : null,
     m.sources?.length ? sources(m) : null,
     el("div.msg-actions", {}, meta, m.content ? copyButton(() => m.content) : null));
+}
+
+// What a model using ForgeHorde did (assistant.py): each action, what it was given and its
+// answer; a queued run links to its job.
+const ACTION_NAMES = { find_help: "Looked up", list_tools: "Listed the tools", tool_inputs: "Read the inputs of",
+  run_tool: "Queued", job_status: "Checked job", list_people: "Listed People", person: "Read",
+  list_scripts: "Listed the scripts", script: "Read script", list_designs: "Listed the designs" };
+function steps(list) {
+  const line = (s) => {
+    const r = s.result || {}, a = s.args || {};
+    const what = a.words || a.tool_id || a.job_id || a.person_id || a.script_id || a.type || "";
+    const job = r.job_id ? el("a", { href: `#jobs/${r.job_id}` }, `job ${r.job_id}`) : null;
+    return el("li", {}, el("details", {},
+      el("summary", {}, `${ACTION_NAMES[s.name] || s.name} `, what ? el("code", {}, String(what)) : null,
+        a.person ? ` for ${a.person}` : null, job ? [", ", job] : null, r.error ? el("span.bad", {}, " refused") : null),
+      el("pre.source-text", {}, JSON.stringify({ given: a, answer: r }, null, 1).slice(0, 4000))));
+  };
+  const runs = list.filter((s) => s.result?.job_id).length;
+  return el("details.sources.steps", { open: runs > 0 }, el("summary", {},
+    `ForgeHorde: ${list.length} step${list.length === 1 ? "" : "s"}${runs ? `, ${runs} run${runs === 1 ? "" : "s"} queued` : ""}`),
+    el("ol", {}, list.map(line)));
 }
 
 // The passages a corpus search gave the model, each openable to read what it saw.

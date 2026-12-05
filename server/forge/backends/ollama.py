@@ -76,12 +76,16 @@ async def unload(model):
         pass
 
 
-async def chat(model, messages, options=None, think=None):
+async def chat(model, messages, options=None, think=None, tools=None):
     """Yields {"delta": text} and {"thinking": text} pieces, then one {"done": stats}.
-    A {"replace": {...}} piece, rare, resets the whole answer (see _ForcedThinking)."""
+    A {"replace": {...}} piece, rare, resets the whole answer (see _ForcedThinking).
+    tools: function definitions the model may call (assistant.py); its calls come as
+    {"tool_calls": [{"function": {"name", "arguments"}}]}."""
     body = {"model": model, "messages": messages, "stream": True, "options": options or {}}
     if think is not None:
         body["think"] = think
+    if tools:
+        body["tools"] = tools
     forced = None
     async with httpx.AsyncClient(timeout=httpx.Timeout(600, connect=5)) as client:
         async with client.stream("POST", f"{SETTINGS['ollama_url']}/api/chat", json=body) as r:
@@ -96,6 +100,8 @@ async def chat(model, messages, options=None, think=None):
                 msg = part.get("message", {})
                 if msg.get("thinking"):
                     yield {"thinking": msg["thinking"]}
+                if msg.get("tool_calls"):
+                    yield {"tool_calls": msg["tool_calls"]}
                 if msg.get("content"):
                     if think is False and forced is None and await _always_thinks(model):
                         forced = _ForcedThinking()
@@ -112,6 +118,21 @@ async def chat(model, messages, options=None, think=None):
                                     "load_seconds": round(part.get("load_duration", 0) / 1e9, 2),
                                     "tokens_per_s": round(tokens / secs, 1) if secs else None,
                                     "thinks_regardless": bool(forced and forced.seen)}}
+
+
+_capabilities = {}
+
+
+async def capabilities(model):
+    """What the model can do, from Ollama's /api/show: completion, tools, vision, thinking..."""
+    if model not in _capabilities:
+        try:
+            async with httpx.AsyncClient(timeout=5) as client:
+                r = await client.post(f"{SETTINGS['ollama_url']}/api/show", json={"model": model})
+            _capabilities[model] = r.json().get("capabilities") or []
+        except (httpx.HTTPError, ValueError):
+            return []
+    return _capabilities[model]
 
 
 _template_cache = {}

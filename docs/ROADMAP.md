@@ -39,8 +39,9 @@ Done:
 - Repo question answering: index a project (rpgjs, moddable) and ask a local model about it with retrieval (2026-11-16: corpus rpgjs, 237 files, 2,404 passages with embeddings; Chat has "Answer from <corpus>", passages shown under each answer. Set "Neon Knights repo questions", 12 quoted answers, Qwen3.5 9B: 0 of 12 closed book, 10 of 12 with word or hybrid search; both misses were passages the search did not find.)
 - OpenAI-compatible endpoint served by ForgeHorde (/v1/chat/completions and /v1/models behind the agent keys, streaming, reasoning kept apart), so Aider, Continue, Codex and Open WebUI use the local models
 - Inkling 2 Mini (Thinking Machines, 2026-11-20, Apache 2.0; 26.4B MoE, 3.4B active, reads images): after the comic tests, a 2-bit GGUF (unsloth UD-IQ2_XXS 8.5 GB or UD-Q2_K_XL 9.1 GB, plus the 0.6 GB vision file) on the bench and as the comic planner (script to panels, captions, page checks); its own guide asks for 32 GB, so expect swap on 16 GB and test the quality loss against Qwen Result: Tried 2026-11-21: out of GPU memory twice on 16 GB, parked (docs/trials/inkling-2-mini.md).
+- Chat as the guide to ForgeHorde: with Uses ForgeHorde on, the model looks up the docs and records, lists the tools, reads a tool's inputs, queues runs (a person from People attached and their rules checked), checks jobs, and reads People, Scripts and Designs, through Ollama's own tool calling; each step shows under the answer Result: 2026-12-05, Qwen3.5 9B: answered how-to questions with the right tool, and queued a correct pixel-art run of The Knight after the guards sent it back for their People entry and the hidden-face sentence. At most 8 steps and 3 runs a message; Ollama models that call tools only.
 
-Open: [#7](https://github.com/msmalley/forgehorde/issues/7), [#8](https://github.com/msmalley/forgehorde/issues/8), [#9](https://github.com/msmalley/forgehorde/issues/9), [#28](https://github.com/msmalley/forgehorde/issues/28)
+Open: [#7](https://github.com/msmalley/forgehorde/issues/7), [#8](https://github.com/msmalley/forgehorde/issues/8), [#9](https://github.com/msmalley/forgehorde/issues/9)
 
 ## 3. A model on Moddable's own data
 

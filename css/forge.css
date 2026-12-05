@@ -202,6 +202,7 @@ table.list td.when { white-space: nowrap; color: var(--muted); }
 .chat-toolbar select#model { flex: 1 1 280px; min-width: 0; font-weight: 600; }
 .chat-toolbar .sys-toggle { max-width: 340px; min-width: 0; }
 .chat-toolbar label.chat-cast { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer; }
+.sources.steps summary span.bad { color: var(--bad); }
 .sys-toggle .sys-preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted);
   font-weight: 400; }
 .sys-toggle[aria-expanded="true"] { border-color: var(--accent); }

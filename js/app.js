@@ -29,7 +29,7 @@ const PAGES = { chat, compare, bench, tools, gallery, cast, places, scripts, spr
 // section -> its pages, in tab order, with each page's tab label. Sections are named
 // for the work done there (Plan, Define, Ideate...; the Ideate section keeps its old key "design"); page addresses stay as they were.
 const SECTIONS = {
-  plan: [["chat", "Chat"], ["compare", "Compare"]],   // Chat is to become the guide to ForgeHorde, running its tools itself; for now Chat and Compare are also the model test bench
+  plan: [["chat", "Chat"], ["compare", "Compare"]],   // Chat is also the guide to ForgeHorde (Uses ForgeHorde: assistant.py runs its tools); Chat and Compare are the model test bench
   define: [["cast", "People"], ["places", "Places"], ["scripts", "Scripts"]],   // who, where and what happens: characters and locations as their own objects (roadmap 9), stories as Markdown
   design: [["tools", "Tools"]],    // second row: tool types (toolTypes below)
   edit: [["sprite", "Sprite"], ["audio", "Audio"], ["video", "Video"], ["design", "Design"], ["scene", "Scene"]],   // our own editors for tool outputs, agents edit the same documents (roadmap 7)

@@ -164,6 +164,8 @@ To answer from a project's own files, add `"corpus": "rpgjs"` (any built corpus;
 
 Add `"cast": true` to put the characters on the People page (looks, rules, pronouns, personality) in the system prompt with this question; the Chat page's Knows the People box sends it.
 
+Add `"tools": true` (the Chat page's Uses ForgeHorde box) and the model guides and acts in ForgeHorde itself: it can look things up, list tools, read a tool's inputs, queue runs (at most 3 a message, with the key's run-tools scope; a person from People is checked against their rules), check jobs and read People, Scripts and Designs (`server/forge/assistant.py`). Only Ollama models whose capabilities include tools can (400-style error piece otherwise). The stream adds `{"step": {name, args, result}}` after each action; the saved answer keeps them as `steps`.
+
 Two rarer pieces: `{"replace": {"content", "thinking"}}` resets the answer so far (see below), and `{"error", "code"}` ends it (`code: "not_downloaded"` for an MLX model not on disk yet).
 
 Some models think whatever the switch says (Qwen3 "Thinking" editions such as `qwen3:4b` open a think block on every reply). With thinking off, ForgeHorde moves their reasoning into `thinking` pieces and marks `done.thinks_regardless: true`.
