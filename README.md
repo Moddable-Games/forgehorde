@@ -68,6 +68,7 @@ Each project below uses ForgeHorde's models and tools; open work is in the [issu
 ## Changelog
 
 #### 2026-12-05
+- Sprite editor shape tweens: Motion's third choice turns the start frame's shape into the end frame's over the frames between, sliding as it changes, in whole pixels and the sprite's own colours; it can move and fade at the same time, and stays listed to change or take out like any move
 - People in every drawing tool: Generate, Redraw, SDXL, Anima, RD Flow and video forms have a Person box. Pick someone and one of their kept poses, and their tags, description, Avoid list and kept picture fill the form; the run remembers who it drew (shown in the Gallery), and a run that breaks their rules is refused before it queues: gendered words for a character kept neutral, or a hidden face guarded neither in the prompt nor in Avoid. Redraw and SDXL take the tags alone, so the prompt fits CLIP's 77 tokens
 - Chat's Knows the People box puts the cast in the system prompt (looks, rules, pronouns, personality), so a model writes about them and prompts for them as the People page has them
 - Remote models: any server that speaks the OpenAI chat API (a self-hosted vLLM or llama.cpp server, a GPU box) is listed in `forge.json` under `remote_servers` and its models appear in Chat, Compare, the bench and to agents beside the local ones; a server's key is read from the Keychain

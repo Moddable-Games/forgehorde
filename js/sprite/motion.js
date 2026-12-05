@@ -2,7 +2,9 @@
 // frames along an ease (the same eases as the Video editor's keys, js/fx/ease.js).
 // Moves are whole pixels, so the art stays crisp. A move is baked into the cels as one undo
 // step: either frame A's picture carried along (a coin flying up, a ghost drifting across)
-// or each frame's own picture shifted (an effect layer drifting while it plays).
+// or each frame's own picture shifted (an effect layer drifting while it plays), or a shape
+// tween: the start frame's shape turning into the end frame's over the frames between
+// (js/sprite/tween.js), which can move and fade as well.
 //
 // Each move is also kept in the sprite (doc.moves) with the cels as they were before it, so
 // it can be changed or taken out later: its frames go back to how they were, and the move is
@@ -11,6 +13,7 @@
 import { el } from "../api.js";
 import { EASES, ease } from "../fx/ease.js";
 import * as D from "./doc.js";
+import { tweener } from "./tween.js";
 
 // host: { doc(), frame(), layer(), structural(fn), note(text, bad) }
 export function panel(host) {
@@ -22,7 +25,8 @@ export function panel(host) {
     EASES.filter(([v]) => v !== "hold").map(([v, label]) => el("option", { value: v }, label)));
   const carry = el("select", { "aria-label": "Which picture moves" },
     el("option", { value: "carry" }, "The start frame's picture, carried along"),
-    el("option", { value: "own" }, "Each frame's own picture, shifted"));
+    el("option", { value: "own" }, "Each frame's own picture, shifted"),
+    el("option", { value: "shape" }, "The start frame's shape turning into the end frame's (shape tween)"));
   const list = el("div.sprite-moves");
   const go = el("button.small.primary", { type: "button", onclick: () => apply() }, "Move the layer");
   const cancel = el("button.small", { type: "button", hidden: true, onclick: () => stopEditing() }, "Cancel");
@@ -43,18 +47,19 @@ export function panel(host) {
     const b = Math.min(n, Math.max(1, Math.round(+to.value || n))) - 1;
     return { from: a, to: b, dx: Math.round(+dx.value || 0), dy: Math.round(+dy.value || 0),
       o0: Math.min(100, Math.max(0, +fade0.value)) / 100, o1: Math.min(100, Math.max(0, +fade1.value)) / 100,
-      ease: curve.value, carry: carry.value === "carry" };
+      ease: curve.value, carry: carry.value === "carry", shape: carry.value === "shape" };
   }
 
   // The move baked into the cels; returns {before, after} for the record.
   function bake(d, layerId, m) {
     const before = {}, after = {};
     const start = copy(d.frames[m.from].cels[layerId]);
+    const tween = m.shape ? tweener(start, copy(d.frames[m.to].cels[layerId])) : null;
     for (let i = m.from; i <= m.to; i++) {
       const cel = d.frames[i].cels[layerId];
       before[i] = cel.toDataURL("image/png");
       const e = ease(m.ease, (i - m.from) / (m.to - m.from));
-      const src = m.carry ? start : copy(cel);
+      const src = tween ? tween(e) : m.carry ? start : copy(cel);
       const g = D.ctx(cel);
       g.clearRect(0, 0, cel.width, cel.height);
       g.globalAlpha = m.o0 + (m.o1 - m.o0) * e;
@@ -69,7 +74,8 @@ export function panel(host) {
     const d = host.doc(), id = host.layer();
     const m = settings();
     if (m.to <= m.from) { host.note("Pick a later end frame than the start frame.", true); return; }
-    if (!m.dx && !m.dy && m.o0 === 1 && m.o1 === 1) { host.note("Nothing to do: give it a move or a fade.", true); return; }
+    if (!m.shape && !m.dx && !m.dy && m.o0 === 1 && m.o1 === 1) { host.note("Nothing to do: give it a move or a fade.", true); return; }
+    if (m.shape && m.to - m.from < 2) { host.note("A shape tween needs at least one frame between the start and end frames.", true); return; }
     const old = editing;
     if (old) {
       const why = blocked(d, old);
@@ -140,7 +146,7 @@ export function panel(host) {
     warned = null;
     from.value = m.from + 1; to.value = m.to + 1; dx.value = m.dx; dy.value = m.dy;
     fade0.value = Math.round(m.o0 * 100); fade1.value = Math.round(m.o1 * 100);
-    curve.value = m.ease; carry.value = m.carry ? "carry" : "own";
+    curve.value = m.ease; carry.value = m.shape ? "shape" : m.carry ? "carry" : "own";
     go.textContent = "Change the move";
     cancel.hidden = false;
     host.note(`Changing the move on frames ${m.from + 1} to ${m.to + 1}: set it again, then Change the move.`);
@@ -162,12 +168,12 @@ export function panel(host) {
     if (editing && !(d.moves || []).includes(editing)) { editing = null; go.textContent = "Move the layer"; cancel.hidden = true; }
     const mine = (d.moves || []).filter((m) => m.layer === id);
     list.replaceChildren(...(mine.length ? [el("p.sprite-hint", {}, "Moves on this layer:")] : []), ...mine.map((m) => {
-      const parts = [];
+      const parts = m.shape ? ["shape tween"] : [];
       if (m.dx || m.dy) parts.push(`${m.dx >= 0 ? "+" : ""}${m.dx}, ${m.dy >= 0 ? "+" : ""}${m.dy} px`);
       if (m.o0 !== 1 || m.o1 !== 1) parts.push(`opacity ${Math.round(m.o0 * 100)} to ${Math.round(m.o1 * 100)} %`);
       const name = (EASES.find(([v]) => v === m.ease) || [, m.ease])[1];
       return el("div.sprite-move" + (editing === m ? ".on" : ""), {},
-        el("span", { title: m.carry ? "The start frame's picture, carried along" : "Each frame's own picture, shifted" },
+        el("span", { title: m.shape ? "The start frame's shape turning into the end frame's" : m.carry ? "The start frame's picture, carried along" : "Each frame's own picture, shifted" },
           `Frames ${m.from + 1}-${m.to + 1}: ${parts.join(", ")}, ${String(name).toLowerCase()}`),
         el("button.small", { type: "button", onclick: () => edit(m) }, "Change"),
         el("button.small", { type: "button", onclick: () => remove(m) }, "Take out"));
@@ -189,7 +195,7 @@ export function panel(host) {
     if (!body.hidden) { fill(); draw(); }
   } }, "Show motion");
   const section = el("section", {}, el("h3", {}, "Motion"),
-    el("p.sprite-hint", {}, "Move or fade a layer across frames, eased. Moves stay listed, to change or take out later."), toggle, body);
+    el("p.sprite-hint", {}, "Move, fade or shape-tween a layer across frames, eased. Moves stay listed, to change or take out later."), toggle, body);
   section.refresh = () => { if (!body.hidden) draw(); };   // the editor calls it when the layer, frames or undo change things
   return section;
 }

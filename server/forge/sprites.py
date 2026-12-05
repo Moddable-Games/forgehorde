@@ -7,7 +7,7 @@ One JSON file per sprite in data/sprites/<id>.json:
      "layers": [{"id", "name", "visible", "opacity"}],          bottom to top
      "frames": [{"cels": {"<layer id>": "data:image/png;base64,..."}, "ms": 120}],   ms optional (else 1000/fps)
      "tags": [{"name", "from", "to"}],      named frame ranges, frame indexes (both included)
-     "moves": [{"id", "layer", "from", "to", "dx", "dy", "o0", "o1", "ease", "carry", "frames",
+     "moves": [{"id", "layer", "from", "to", "dx", "dy", "o0", "o1", "ease", "carry", "shape", "frames",
                 "before": {"<frame index>": PNG data URL}, "after": {"<frame index>": fingerprint}}],
                                             layer moves, kept so they can be changed later (js/sprite/motion.js)
      "sheet": "data:image/png;base64,...",   all frames in one row, flattened (optional)
