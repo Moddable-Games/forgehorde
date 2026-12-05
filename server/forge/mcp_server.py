@@ -76,9 +76,10 @@ async def list_models() -> list[dict]:
 @server.tool()
 @_logged("chat", "chat")
 async def chat(model: str, message: str, system: str = "", conversation_id: str = "",
-               temperature: float = 0.7, think: bool = False) -> dict:
+               temperature: float = 0.7, think: bool = False, cast: bool = False) -> dict:
     """Send one message to a local model and get the whole answer. Pass conversation_id to continue a saved
-    conversation (the answer returns it); leave it empty to start a new saved one."""
+    conversation (the answer returns it); leave it empty to start a new saved one. cast: the characters on
+    the People page (looks, rules, pronouns) go in the system prompt with this message."""
     convo = conversations.get(conversation_id) if conversation_id else None
     if conversation_id and not convo:
         raise ValueError("no such conversation")
@@ -87,7 +88,7 @@ async def chat(model: str, message: str, system: str = "", conversation_id: str 
     elif system:
         convo["system"] = system
     convo["model"] = model
-    convo["messages"].append({"role": "user", "content": message, "at": time.strftime("%H:%M")})
+    convo["messages"].append({"role": "user", "content": message, "at": time.strftime("%H:%M"), **({"cast": True} if cast else {})})
     answer = {"content": "", "thinking": "", "stats": {}}
     async for piece in backends.chat(model, conversations.prompt_messages(convo), {"temperature": temperature}, think):
         backends.absorb(answer, piece)
@@ -170,13 +171,17 @@ async def list_tools() -> list[dict]:
 @server.tool()
 @_logged("run_tool", "run-tools")
 async def run_tool(tool_id: str, inputs_json: str = "{}", collection: str = "", label: str = "",
-                   priority: str = "normal") -> dict:
+                   priority: str = "normal", person: str = "") -> dict:
     """Queue a tool job. inputs_json is a JSON object of the tool's inputs (see list_tools). collection groups
     runs on the Gallery page (a trial or a batch) and label names this run in it (for example the prompt's
     short name). priority: urgent (before everything else), normal, or overnight (only inside the overnight
-    window, 23:00-07:00 by default, and only when nothing else waits; use it for big batches). Returns the job; poll get_job until status is done or failed."""
+    window, 23:00-07:00 by default, and only when nothing else waits; use it for big batches). person: a cast id
+    (list_cast) when the run draws that character (tools whose list_tools entry has people: true); the run is
+    refused when the inputs break their rules (gendered words for a neutral character, a hidden face not
+    guarded in the prompt or Avoid list). get_character's prompt, tags and avoid keep them. Returns the job;
+    poll get_job until status is done or failed."""
     return tools.submit(tool_id, json.loads(inputs_json), current.get().name, collection or None, label or None,
-                        priority or "normal")
+                        priority or "normal", person or None)
 
 
 @server.tool()

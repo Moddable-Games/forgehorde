@@ -2,6 +2,7 @@
 // plug-in shows up here with no UI code.
 import { el, get, link, pageHead, send, tabs } from "./api.js";
 import { outputs } from "./jobs.js";
+import { personBox } from "./person-pick.js";
 
 // Tool types (each tool.json's category), most tools first: the second row of the
 // nav. #tools/<type> opens a type's first tool; #tools/<id> opens one tool.
@@ -52,7 +53,7 @@ export async function render(view, [arg]) {
     let input;
     if (["image", "audio", "video", "model"].includes(spec.type)) {
       const field = imageInput(spec, (url) => pickers[name]?.show(url), given[name]);
-      fields[name] = { spec, value: field.value, node: field.node };
+      fields[name] = { spec, value: field.value, node: field.node, set: field.set };
       form.append(field.node);
       continue;
     }
@@ -128,7 +129,11 @@ export async function render(view, [arg]) {
     }
     return inputs;
   };
-  if (!editing) form.append(compareBoard(tool, fields, collect, collection, label, result));
+  // tool.json "people": a Person box first, filling the form from the People page (js/person-pick.js).
+  const person = tool.people ? personBox(fields, collection, pre?.person, !given.prompt) : null;
+  if (person) form.prepend(person.node);
+  const personId = () => person?.value() || (editing ? pre?.person : null) || null;
+  if (!editing) form.append(compareBoard(tool, fields, collect, collection, label, result, personId));
   const run = el("button.primary", { onclick: async () => {
     const inputs = collect();
     // Inputs the form does not show (hidden ones a script set) stay as the waiting job had them.
@@ -136,7 +141,7 @@ export async function render(view, [arg]) {
     run.disabled = true;
     result.replaceChildren(el("span.pill.warn", {}, "queued"));
     try {
-      const body = { inputs, collection: collection.value.trim() || null, label: label.value.trim() || null };
+      const body = { inputs, collection: collection.value.trim() || null, label: label.value.trim() || null, person: personId() };
       const job = editing ? await send("PUT", `/api/jobs/${editing}`, body) : await send("POST", `/api/tools/${tool.id}/run`, body);
       if (editing) {   // the same job, still waiting: say so and go back to the queue
         sessionStorage.removeItem("forge-rerun");
@@ -188,6 +193,16 @@ function imageInput(spec, onImage, preset) {
     : model ? el("span.input-preview.hint", { hidden: true })   // a GLB has no preview here; the Scene editor shows it
     : el("img.input-preview", { alt: "", hidden: !preset, src });
   if (preset && !sound && !video && !model) setTimeout(() => onImage(preview.src));
+  // set(src): fill it from elsewhere (the Person box), an upload id or job:<id>/<file>, as a preset would.
+  const set = (v) => {
+    id = v;
+    file.value = "";
+    preview.src = v.startsWith("job:") ? `/api/outputs/${v.slice(4)}` : `/api/uploads/${v}`;
+    if (!model) preview.hidden = false;
+    remove.hidden = false;
+    status.textContent = `Using ${what} from ${v.startsWith("job:") ? "the gallery" : "an earlier upload"}. Pick a file to replace it.`;
+    if (!sound && !video && !model) onImage(preview.src);
+  };
   const file = el("input", { type: "file", accept: video ? "video/mp4,video/webm,.mp4,.webm" : sound ? "audio/wav,audio/x-wav,audio/mpeg,audio/flac,audio/ogg,.wav,.mp3,.flac,.ogg"
     : model ? "model/gltf-binary,.glb" : "image/png,image/jpeg,image/webp,image/gif" });
   // Remove: the input goes back to empty (nothing is sent for it), as if never filled in.
@@ -222,7 +237,7 @@ function imageInput(spec, onImage, preset) {
     }
   });
   return { node: el("label.field", {}, el("span.label", {}, spec.label || (sound ? "Sound" : video ? "Video" : model ? "3D model" : "Image")), file, preview,
-    el("div.row", {}, status, remove)), value: () => id };
+    el("div.row", {}, status, remove)), value: () => id, set };
 }
 
 // A points input: click the image to keep that part, shift-click to leave
@@ -269,7 +284,7 @@ function pointsInput(spec) {
 // lays them out: a row per value, a column per model.
 const MAX_BOARD = 24;
 
-function compareBoard(tool, fields, collect, collection, label, result) {
+function compareBoard(tool, fields, collect, collection, label, result, personId) {
   const shown = Object.entries(fields).filter(([, f]) => f.input && !f.node?.hidden);
   const modelField = shown.find(([name, f]) => name === "model" && f.spec.choices);
   const choiceLabel = (spec, v) => { const c = spec.choices.find((x) => String(typeof x === "object" ? x.value : x) === String(v)); return typeof c === "object" ? c.label : String(v); };
@@ -333,7 +348,7 @@ function compareBoard(tool, fields, collect, collection, label, result) {
         if (m !== null) inputs.model = m;
         if (v !== null) inputs[name] = v;
         const row = v === null ? base || "board" : `${base ? `${base}, ` : ""}${spec.label || name} ${spec.choices ? choiceLabel(spec, v) : v}`;
-        await send("POST", `/api/tools/${tool.id}/run`, { inputs, collection: board, label: row });
+        await send("POST", `/api/tools/${tool.id}/run`, { inputs, collection: board, label: row, person: personId() });
       }
       try {   // open the Gallery on this collection, laid out as a table
         const g = JSON.parse(localStorage.getItem("forge-gallery") || "{}");

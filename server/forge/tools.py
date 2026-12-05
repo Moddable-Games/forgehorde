@@ -127,38 +127,48 @@ def validate(tool, inputs):
     return clean
 
 
-def submit(tool_id, inputs, who, collection=None, label=None, priority="normal"):
-    """Queue a run. `collection` groups runs in the gallery (a trial, a batch of title
-    screens) and `label` names this run's place in it (the prompt it tried), so the
-    gallery can lay a collection out as prompts against models."""
-    tool = get(tool_id)
-    if not tool:
-        raise ValueError(f"no tool {tool_id}")
-    params = {"tool": tool_id, "inputs": validate(tool, inputs)}
-    for key, value in (("collection", collection), ("label", label)):
-        if value:
-            if len(str(value)) > 80:
-                raise ValueError(f"{key} is too long (80 characters at most)")
-            params[key] = str(value).strip()
-    heavy = tool.get("heavy", True) or any(params["inputs"].get(name) in values
-                                           for name, values in tool.get("heavy_when", {}).items())
-    return jobs.submit("tool", params, who, heavy=heavy, priority=priority or "normal")
-
-
-def edit(job_id, inputs, who, collection=None, label=None):
-    """Change a queued tool run's inputs, collection and label, checked as at submit."""
-    job = jobs.get(job_id)
-    if not job or job["kind"] != "tool":
-        raise ValueError("no such tool run")
-    tool = get(job["params"]["tool"])
-    if not tool:
-        raise ValueError(f"no tool {job['params']['tool']}")
+def _params(tool, inputs, collection=None, label=None, person=None):
+    """A run's params, checked: the inputs, its collection and label, and the person (a People
+    id) it draws, whose rules the inputs must keep (cast.check_run)."""
     params = {"tool": tool["id"], "inputs": validate(tool, inputs)}
     for key, value in (("collection", collection), ("label", label)):
         if value:
             if len(str(value)) > 80:
                 raise ValueError(f"{key} is too long (80 characters at most)")
             params[key] = str(value).strip()
+    if person:
+        if not tool.get("people"):
+            raise ValueError(f"{tool['id']} does not take a person")
+        from . import cast
+        params["person"] = str(person)
+        params["person_name"] = cast.check_run(params["person"], tool, params["inputs"])
+    return params
+
+
+def submit(tool_id, inputs, who, collection=None, label=None, priority="normal", person=None):
+    """Queue a run. `collection` groups runs in the gallery (a trial, a batch of title
+    screens) and `label` names this run's place in it (the prompt it tried), so the
+    gallery can lay a collection out as prompts against models. `person`: the People id
+    the run draws (tools with "people": true), checked against their rules."""
+    tool = get(tool_id)
+    if not tool:
+        raise ValueError(f"no tool {tool_id}")
+    params = _params(tool, inputs, collection, label, person)
+    heavy = tool.get("heavy", True) or any(params["inputs"].get(name) in values
+                                           for name, values in tool.get("heavy_when", {}).items())
+    return jobs.submit("tool", params, who, heavy=heavy, priority=priority or "normal")
+
+
+def edit(job_id, inputs, who, collection=None, label=None, person=None):
+    """Change a queued tool run's inputs, collection and label, checked as at submit. A run
+    that drew a person keeps them unless another is named."""
+    job = jobs.get(job_id)
+    if not job or job["kind"] != "tool":
+        raise ValueError("no such tool run")
+    tool = get(job["params"]["tool"])
+    if not tool:
+        raise ValueError(f"no tool {job['params']['tool']}")
+    params = _params(tool, inputs, collection, label, person or job["params"].get("person"))
     if not jobs.edit(job_id, params, who):
         raise ValueError("this run has already started or finished, so it can no longer be changed")
     return jobs.get(job_id)

@@ -201,6 +201,7 @@ table.list td.when { white-space: nowrap; color: var(--muted); }
   border-bottom: 1px solid var(--line); background: var(--panel); }
 .chat-toolbar select#model { flex: 1 1 280px; min-width: 0; font-weight: 600; }
 .chat-toolbar .sys-toggle { max-width: 340px; min-width: 0; }
+.chat-toolbar label.chat-cast { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer; }
 .sys-toggle .sys-preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted);
   font-weight: 400; }
 .sys-toggle[aria-expanded="true"] { border-color: var(--accent); }
@@ -1088,6 +1089,10 @@ fieldset.field.multi { border: 0; padding: 0; margin: 0; min-width: 0; }
 .multi-choices { display: flex; flex-wrap: wrap; gap: 6px 18px; padding-block: 4px; }
 .multi-choice { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 input.multi-other { width: 14em; max-width: 100%; }
+
+/* The Person box on drawing tools (js/person-pick.js): like the multi fieldsets, a rule under it */
+fieldset.field.person-box { border: 0; margin: 0; min-width: 0; padding: 0 0 14px; border-bottom: 1px solid var(--line); }
+fieldset.field.person-box .row { padding-block: 4px; }
 
 /* Jobs: each card's own id (a link to the card), and why a failed job stopped */
 .job .meta a.job-id { color: var(--muted); font-variant-numeric: tabular-nums; user-select: all; }

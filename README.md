@@ -68,6 +68,8 @@ Each project below uses ForgeHorde's models and tools; open work is in the [issu
 ## Changelog
 
 #### 2026-12-05
+- People in every drawing tool: Generate, Redraw, SDXL, Anima, RD Flow and video forms have a Person box. Pick someone and one of their kept poses, and their tags, description, Avoid list and kept picture fill the form; the run remembers who it drew (shown in the Gallery), and a run that breaks their rules is refused before it queues: gendered words for a character kept neutral, or a hidden face guarded neither in the prompt nor in Avoid. Redraw and SDXL take the tags alone, so the prompt fits CLIP's 77 tokens
+- Chat's Knows the People box puts the cast in the system prompt (looks, rules, pronouns, personality), so a model writes about them and prompts for them as the People page has them
 - Remote models: any server that speaks the OpenAI chat API (a self-hosted vLLM or llama.cpp server, a GPU box) is listed in `forge.json` under `remote_servers` and its models appear in Chat, Compare, the bench and to agents beside the local ones; a server's key is read from the Keychain
 - Overnight jobs now wait for an overnight window (23:00 to 07:00 by default, `overnight_window`); when it closes, a morning summary of what ran, what failed and what still waits goes to the event log and the Jobs page
 - ISF packs install from a URL (a GitHub repository, a .zip or one .fs file) with `plugins/isf/install.py`: only ISF files are kept, the licence found is recorded, and installed packs stay out of the repository

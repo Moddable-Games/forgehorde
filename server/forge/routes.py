@@ -80,6 +80,7 @@ class ChatIn(BaseModel):
     save: bool = True                      # False: one-off, nothing written
     corpus: str | None = None              # answer from this corpus: its best passages go with the question
     passages: int = Field(6, ge=1, le=12)  # how many
+    cast: bool = False                     # the characters on the People page go in the system prompt
 
 
 @api.post("/chat")
@@ -106,6 +107,8 @@ async def chat(body: ChatIn, c: Caller = Depends(scoped("chat"))):
         hits = await asyncio.to_thread(retrieve.search, body.corpus, body.message, body.passages, mode)
         asked.update({"corpus": body.corpus, "search": mode, "context": hits,
                       "sources": [{"doc": h["doc"], "n": h["n"], "score": h["score"]} for h in hits]})
+    if body.cast:
+        asked["cast"] = True
     convo["messages"].append(asked)
 
     async def stream():
@@ -235,12 +238,13 @@ class ToolRun(BaseModel):
     collection: str | None = None   # gallery grouping, e.g. "Image trial 2026-11-14"
     label: str | None = None        # this run's row in the collection, e.g. "title"
     priority: str = "normal"        # urgent, normal or overnight (runs only in the overnight window, when nothing else waits)
+    person: str | None = None       # a People id the run draws (tools with "people": true): their rules are checked
 
 
 @api.post("/tools/{tool_id}/run")
 def tool_run(tool_id: str, body: ToolRun, c: Caller = Depends(scoped("run-tools"))):
     try:
-        return tools.submit(tool_id, body.inputs, c.name, body.collection, body.label, body.priority)
+        return tools.submit(tool_id, body.inputs, c.name, body.collection, body.label, body.priority, body.person)
     except ValueError as e:
         raise HTTPException(400, str(e))
 
@@ -1553,7 +1557,7 @@ def job_edit(job_id: str, body: ToolRun, c: Caller = Depends(scoped("run-tools")
     if not re.fullmatch(r"[0-9a-z-]+", job_id):
         raise HTTPException(400, "bad job id")
     try:
-        return tools.edit(job_id, body.inputs, c.name, body.collection, body.label)
+        return tools.edit(job_id, body.inputs, c.name, body.collection, body.label, body.person)
     except ValueError as e:
         raise HTTPException(400, str(e))
 

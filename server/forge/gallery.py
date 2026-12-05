@@ -153,6 +153,7 @@ def listing(job_id=None):
                 "seconds": own.get("seconds", took),
                 "peak_gb": own.get("peak_gb") or (job.get("memory") or {}).get("peak_used_gb"),
                 "collection": job["params"].get("collection"), "label": job["params"].get("label"),
+                "person": job["params"].get("person"), "person_name": job["params"].get("person_name"),
                 "inputs": job["params"]["inputs"], "who": job.get("who"), "made": job.get("finished"),
                 "imported": job.get("imported"),
                 "parts": parts if first else [],   # the run's other files, on its first result only

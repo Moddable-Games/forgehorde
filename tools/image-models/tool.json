@@ -7,6 +7,7 @@
  "runtime": "mflux",
  "entry": "run.py",
  "heavy": true,
+ "people": true,
  "inputs": {
   "prompt": {
    "type": "text",

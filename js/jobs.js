@@ -176,13 +176,13 @@ function card(job, place, redraw) {
   // on this job (same place in line) instead of queueing a new one.
   const edit = job.status === "queued" && job.kind === "tool" ? el("button.small", { type: "button", title: "Change its prompt or settings before it starts", onclick: () => {
     sessionStorage.setItem("forge-rerun", JSON.stringify({ tool: job.params.tool, inputs: job.params.inputs,
-      collection: job.params.collection, label: job.params.label, edit: job.id }));
+      collection: job.params.collection, label: job.params.label, person: job.params.person, edit: job.id }));
     location.hash = `#tools/${job.params.tool}`;
   } }, "Edit") : null;
   // A failed or cancelled tool run opens in its form with the same inputs, to fix and run again.
   const again = (job.status === "failed" || job.status === "cancelled") && job.kind === "tool" ? el("button.small", { type: "button", title: "Open its tool with the same inputs; change anything, then Run", onclick: () => {
     sessionStorage.setItem("forge-rerun", JSON.stringify({ tool: job.params.tool, inputs: job.params.inputs,
-      collection: job.params.collection, label: job.params.label }));
+      collection: job.params.collection, label: job.params.label, person: job.params.person }));
     location.hash = `#tools/${job.params.tool}`;
   } }, "Run again") : null;
   const open = job.status === "running" || job.status === "queued";

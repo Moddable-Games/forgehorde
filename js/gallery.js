@@ -268,7 +268,9 @@ function toolPicker(i, rerun) {
 // The full picture with how it was made.
 function zoom(i, dialog, extra = null) {
   const rerun = (tool, inputs) => {
-    sessionStorage.setItem("forge-rerun", JSON.stringify({ tool, inputs, collection: i.collection, label: i.label }));
+    // Run again keeps the person the run drew; another tool gets only the picture
+    sessionStorage.setItem("forge-rerun", JSON.stringify({ tool, inputs, collection: i.collection, label: i.label,
+      person: tool === i.tool ? i.person : undefined }));
     dialog.close();
     location.hash = `#tools/${tool}`;
   };
@@ -291,6 +293,7 @@ function zoom(i, dialog, extra = null) {
         i.prompt ? el("p.gallery-prompt", {}, i.prompt) : null,   // the whole prompt: the tab has room for it
         el("dl.gallery-facts", {},
         el("dt", {}, "Tool"), el("dd", {}, i.tool_name),
+        i.person ? [el("dt", {}, "Person"), el("dd", {}, el("a", { href: `#cast/${i.person}` }, i.person_name || i.person))] : null,
         i.seed != null ? [el("dt", {}, "Seed"), el("dd.num", {}, i.seed)] : null,
         cost(i) ? [el("dt", {}, "Took"), el("dd.machine", {}, cost(i))] : null,
         i.collection ? [el("dt", {}, "Collection"), el("dd", {}, i.collection, i.label ? `, ${i.label}` : "")] : null,

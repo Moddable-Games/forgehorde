@@ -30,6 +30,8 @@ src is what tools take as an input: an upload id ("<32 hex>.png", .mp3, .mp4...)
 "job:<job id>/<file>". Characters saved before media had "pictures" (images only): read
 as media.
 """
+import re
+
 from . import book
 from .book import AUDIO, Conflict, ID, STATUSES, slug, text   # noqa: F401 (used by routes and tools)
 
@@ -90,3 +92,33 @@ def best(cid, pose=None, kinds=("pose", "reference", "game")):
     if asked and there is one, else the first kept picture by kind (pose, reference, game; when
     the asked pose is missing, a reference comes before any other pose). None if nothing is kept."""
     return BOOK.best(cid, pose, kinds)
+
+
+# Words a neutral character never gets in a prompt: gendered nouns, pronouns and booru tags.
+GENDERED = re.compile(r"\b(\d+(boy|girl)s?|boys?|girls?|m[ae]n|wom[ae]n|males?|females?|he|him|his|himself|"
+                      r"she|her|hers|herself|masculine|feminine|gentlem[ae]n|lad(y|ies)|guys?)\b", re.I)
+AVOID_INPUTS = ("avoid", "negative")   # inputs that list what a picture must not show
+
+
+def check_run(cid, tool, inputs):
+    """A run that names a character (Generate or Redraw with a person picked) keeps their
+    rules: a neutral character's prompt holds no gendered word or tag, and a hidden face is
+    guarded in words (the rule sentence in the prompt) or in the Avoid list ("face").
+    Raises ValueError saying what to change; returns the character's name."""
+    d = get(cid)
+    if not d:
+        raise ValueError(f"no character {cid} in People")
+    rules = d.get("rules") or {}
+    said = {name: str(v) for name, v in inputs.items()
+            if (tool.get("inputs") or {}).get(name, {}).get("type") == "text" and name not in AVOID_INPUTS}
+    if rules.get("neutral"):
+        found = sorted({m.group(0).lower() for v in said.values() for m in GENDERED.finditer(v)})
+        if found:
+            raise ValueError(f"{d['name']} is kept neutral: take {', '.join(found)} out of the prompt")
+    if rules.get("hide_face"):
+        in_words = any("face is always hidden" in v.lower() or "face hidden" in v.lower() for v in said.values())
+        in_avoid = any(re.search(r"\bface\b", str(inputs.get(name, "")), re.I) for name in AVOID_INPUTS)
+        if not (in_words or in_avoid):
+            where = " or put face in Avoid" if any(n in (tool.get("inputs") or {}) for n in AVOID_INPUTS) else ""
+            raise ValueError(f"{d['name']}'s face is never shown: keep \"The face is always hidden\" in the prompt{where}")
+    return d["name"]

@@ -242,7 +242,13 @@ export function book(cfg) {
   }
 
   // Generate, opened with the entry's main kept picture as the reference and the entry in words.
+  // A person goes through Generate's Person box (js/person-pick.js), which fills the form and keeps their rules.
   async function useIn(d) {
+    if (cfg.api === "/api/cast") {
+      try { sessionStorage.setItem("forge-rerun", JSON.stringify({ tool: "image-models", inputs: { model: "flux2-klein-4b" }, person: d.id })); } catch { /* storage off */ }
+      location.hash = "#tools/image-models";
+      return;
+    }
     const [{ picture }, { prompt }] = await Promise.all([get(`${cfg.api}/${d.id}/reference`), get(`${cfg.api}/${d.id}/prompt`)]);
     const inputs = { model: "flux2-klein-4b", prompt };
     if (picture) inputs.reference = picture.src;

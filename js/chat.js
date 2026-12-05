@@ -39,8 +39,11 @@ export async function render(view, [cid]) {
   const searchIn = el("select", { id: "search-in", "aria-label": "Answer from" },
     el("option", { value: "" }, "No project files"),
     corpora.filter((c) => c.manifest).map((c) => el("option", { value: c.name }, `Answer from ${c.name} (${c.manifest.documents} files)`)));
-  const lastCorpus = [...(state.convo?.messages || [])].reverse().find((m) => m.role === "user")?.corpus;
+  const lastCorpus = lastAsked(state)?.corpus;
   searchIn.value = lastCorpus || "";
+  // The characters on the People page go with each question (server: conversations.cast_brief).
+  const castBox = el("input", { type: "checkbox", checked: !!lastAsked(state)?.cast });
+  const knowsCast = el("label.chat-cast", { title: "Each question carries the People page: names, looks, rules (a hidden face, they/them)" }, castBox, " Knows the People");
 
   const messages = el("div.messages", { id: "messages" });
   const input = el("textarea", { id: "input", rows: 2, placeholder: "Your message (Enter sends, Shift+Enter for a new line)" });
@@ -61,7 +64,7 @@ export async function render(view, [cid]) {
       c.title, el("small", {}, `${c.model.replace(/^ollama:|^mlx:mlx-community\//, "")}, ${c.messages} messages`))) : el("p.empty", {}, "Chats you start are kept here."));
 
   view.append(el("div.chat", {}, side, el("section.chat-main", {},
-    el("div.chat-toolbar", {}, modelSelect, think, searchIn, sysToggle),
+    el("div.chat-toolbar", {}, modelSelect, think, searchIn, knowsCast, sysToggle),
     sysBox,
     messages,
     el("div.composer", {}, input, el("div.composer-buttons", {}, sendButton, stopButton)))));
@@ -96,6 +99,7 @@ export async function render(view, [cid]) {
       model: modelSelect.value, message: text, conversation_id: state.convo?.id || null, system: system.value,
       think: think.value === "default" ? null : think.value === "on",
       ...(searchIn.value ? { corpus: searchIn.value } : {}),
+      ...(castBox.checked ? { cast: true } : {}),
     };
     try {
       await stream("/api/chat", body, (piece) => {
@@ -139,4 +143,9 @@ function localPick() {
 
 function localSave(v) {
   try { localStorage.setItem("forge.model", v); } catch { /* private window */ }
+}
+
+// The latest question in the open chat (its corpus and cast settings carry on).
+function lastAsked(state) {
+  return [...(state.convo?.messages || [])].reverse().find((m) => m.role === "user");
 }

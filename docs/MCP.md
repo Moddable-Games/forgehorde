@@ -127,7 +127,7 @@ return {checks: face.result.data, cutout: cut.job};
 | `forge.` | Does |
 |---|---|
 | `tools()` | every tool with its inputs |
-| `run(tool, inputs, {collection, label, priority})` | start a job and wait: `{job, status, result, error}` |
+| `run(tool, inputs, {collection, label, priority, person})` | start a job and wait: `{job, status, result, error}` |
 | `start(...)` / `wait(job)` | start several, then wait for each |
 | `file(job, name)` | `job:<id>/<name>`, to pass a result to the next tool |
 | `output(job, name)` | a text file's text, or `{path, url}` for media |

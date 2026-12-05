@@ -93,14 +93,14 @@ async def _wait(job_id, script_job=None):
 async def _answer(server, caller, fn, args, children, script_job):
     if fn == "tools":
         _need(caller, "run-tools")
-        return [{k: t.get(k) for k in ("id", "name", "summary", "heavy", "inputs")} for t in tools.listing()]
+        return [{k: t.get(k) for k in ("id", "name", "summary", "heavy", "inputs", "people")} for t in tools.listing()]
     if fn in ("start", "run"):
         _need(caller, "run-tools")
-        opts = {k: args.get(k) for k in ("collection", "label", "priority")}
+        opts = {k: args.get(k) for k in ("collection", "label", "priority", "person")}
         if script_job and not opts["collection"]:
             opts["collection"] = (script_job["params"].get("collection"))
         job = tools.submit(args["tool"], args.get("inputs") or {}, caller.name, opts["collection"] or None,
-                           opts["label"] or None, opts["priority"] or "normal")
+                           opts["label"] or None, opts["priority"] or "normal", opts["person"] or None)
         children.append(job["id"])
         if script_job:
             jobs.log(script_job, f"started {args['tool']} as {job['id']}")
