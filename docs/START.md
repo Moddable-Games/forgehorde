@@ -14,6 +14,7 @@ The browser on this machine is signed in as the owner automatically. Anything el
 
 - **Ollama** models appear as soon as they are pulled: `ollama pull qwen3.5:9b`. Remove with `ollama rm <name>`.
 - **MLX** models are listed in `forge.json` under `mlx_models` (Hugging Face repo ids). A model not on disk says so in Chat with a Download button (a job; progress on the Jobs page). Only one MLX model is held in memory at a time, and it is released after 5 idle minutes (`mlx_keep_alive_s`), as Ollama does.
+- **Remote** models come from any server that speaks the OpenAI chat API (a self-hosted vLLM or llama.cpp server, a GPU box), listed in `forge.json` under `remote_servers`. They appear in Chat, Compare, the bench and to agents like the local ones, as `remote:<server>:<model>`.
 
 On a 16 GB Mac, keep to models of about 9B parameters at 4-bit. A 9B model takes about 6-8 GB while loaded. Ollama unloads a model five minutes after its last use. The footer shows memory in use, swap and the models held; every job records its peak.
 
@@ -41,6 +42,8 @@ Copy `forge.example.json` to `forge.json` and change only what differs. Keys:
 - `ollama_url`: where Ollama listens.
 - `mlx_models`: MLX repos offered in the model list.
 - `mlx_keep_alive_s`: seconds an idle MLX model stays loaded (default 300; 0 keeps it).
+- `remote_servers`: OpenAI-style servers offered as models, by name: `{"gpu-box": {"url": "http://10.0.0.5:8000/v1", "keychain": "forge-remote-gpu-box"}}`. `url` is the API base; `keychain` (optional) names the Keychain service holding its bearer key (`security add-generic-password -a "$USER" -s forge-remote-gpu-box -w`); `models` (optional) pins the list, otherwise the server's `/models` answer is used. A server that does not answer lists nothing.
+- `overnight_window`: when jobs queued as overnight may run, local time (default `"23:00-07:00"`; `null` = whenever nothing else waits). When the window closes, a morning summary (what ran, what failed, what still waits) goes to the event log and the Jobs page.
 - `runtimes`: named Python interpreters for tools (`forge`, `audio`, ...).
 - `tool_dirs`: folders scanned for tool plug-ins.
 

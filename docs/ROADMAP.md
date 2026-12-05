@@ -20,7 +20,9 @@ Done:
 - Provenance beside every output: <file>.provenance.json with tool, model, licence, inputs, seed and job; bin/forge-copy carries it into a project (and rebuilds one for older jobs)
 - Score history: every bench and eval score by date (re-scored with today's rules), corpus size per build, charted on the Overview with a table view
 
-Open: [#5](https://github.com/msmalley/forgehorde/issues/5), [#6](https://github.com/msmalley/forgehorde/issues/6), [#37](https://github.com/msmalley/forgehorde/issues/37), [#39](https://github.com/msmalley/forgehorde/issues/39)
+- Overnight window: jobs queued as overnight run only between 23:00 and 07:00 (settings `overnight_window`), and a morning summary of what ran, what failed and what still waits goes to the event log and the Jobs page Result: 2026-12-05.
+
+Open: [#37](https://github.com/msmalley/forgehorde/issues/37)
 
 ## 2. Local chat and coding assistants
 
@@ -106,8 +108,9 @@ ForgeHorde should install elsewhere unchanged; only settings differ.
 Done:
 
 - Settings file (forge.json): host, port, data folder, runtimes, model lists
+- Remote backend: any OpenAI-style server (self-hosted vLLM, llama.cpp, a GPU box) listed under `remote_servers` appears as models beside the local ones, its key read from the Keychain Result: 2026-12-05, checked against Ollama's own /v1 as a stand-in server: models listed, answers streamed with thinking kept apart, speed measured, a server that does not answer lists nothing.
 
-Open: [#13](https://github.com/msmalley/forgehorde/issues/13), [#14](https://github.com/msmalley/forgehorde/issues/14), [#15](https://github.com/msmalley/forgehorde/issues/15), [#16](https://github.com/msmalley/forgehorde/issues/16)
+Open: [#13](https://github.com/msmalley/forgehorde/issues/13), [#15](https://github.com/msmalley/forgehorde/issues/15), [#16](https://github.com/msmalley/forgehorde/issues/16)
 
 ## 7. One studio for every asset
 
@@ -142,7 +145,9 @@ Done:
 - Audio editor: automation lanes for WAM instrument settings (WAM 2 takes timed automation natively) and for effect settings, beside the volume and pan lanes Result: 2026-11-20: "Other settings..." beside Volume and Pan lists every effect setting with a live control (41 across the 10 effects, plus wet/dry for each) and every WAM 2 instrument parameter (Synth-101: 25). Effect lanes play live and in exports; WAM lanes are played into the instrument's render as timed parameter events (ramps in 0.1 s steps). Checked: an Amplifier volume lane fades as predicted; a Synth-101 filter lane moves the render's brightness from 932 to 2945 Hz across two bars. Not lanes: settings that rebuild a buffer or curve (reverb size and colour, distortion drive, filter types, LFO depths of the flanger and delay); WAM 1 instruments.
 - WAM instruments and effects in the Audio editor, each in a sandboxed frame on its own origin (third-party code must not reach the API): WAM 2 community plug-ins (Synth-101, Spectrum Modal, DRM-16, reverbs, amps) and the legacy WAM 1 synths (OB-Xd, Dexed, DX7, TAL-NoiseMaker, Yoshimi), all tested and sounding in Chrome Result: 0.7.0: five WAM 1 synths and WAM 2 Synth-101 and Spectrum Modal in the Audio editor, each in a sandboxed frame from /wam/; Record keys or Render the track.
 
-Open: [#21](https://github.com/msmalley/forgehorde/issues/21), [#22](https://github.com/msmalley/forgehorde/issues/22), [#23](https://github.com/msmalley/forgehorde/issues/23), [#24](https://github.com/msmalley/forgehorde/issues/24)
+- ISF packs installed from a URL (a GitHub repository, a .zip or one .fs file) for local use only, with the licence found recorded in pack.json and the folder kept out of the repository Result: 2026-12-05, plugins/isf/install.py; tried on nwhetsell/isf-shaders (29 effects, no repository licence, so recorded as "none found: do not redistribute") and a single VIDVOX file, both then removed.
+
+Open: [#21](https://github.com/msmalley/forgehorde/issues/21), [#22](https://github.com/msmalley/forgehorde/issues/22), [#24](https://github.com/msmalley/forgehorde/issues/24)
 
 ## 9. Characters, stories and connected work
 

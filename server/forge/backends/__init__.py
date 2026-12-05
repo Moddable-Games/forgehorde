@@ -1,10 +1,10 @@
 """Model backends. A model id is "<backend>:<name>", e.g. "ollama:qwen3.5:9b"
-or "mlx:mlx-community/Qwen3.5-4B-4bit" or "colibri:qwen36-q4km". New runtimes (llama.cpp server,
-vLLM or an OpenAI-style endpoint on our own servers) are one module each with
-the same two functions: models() and chat()."""
-from . import colibri, mlx, ollama
+or "mlx:mlx-community/Qwen3.5-4B-4bit" or "colibri:qwen36-q4km" or "remote:gpu-box:Qwen/Qwen3.5-27B"
+(any OpenAI-style server: vLLM, llama.cpp, see remote.py). A new runtime is one module
+with the same two functions: models() and chat()."""
+from . import colibri, mlx, ollama, remote
 
-BACKENDS = {ollama.NAME: ollama, mlx.NAME: mlx, colibri.NAME: colibri}
+BACKENDS = {ollama.NAME: ollama, mlx.NAME: mlx, colibri.NAME: colibri, remote.NAME: remote}
 
 
 async def all_models():
@@ -18,7 +18,7 @@ async def all_models():
 def split(model_id):
     backend, _, name = model_id.partition(":")
     if backend not in BACKENDS or not name:
-        raise ValueError(f"unknown model {model_id}; ids look like ollama:<name>, mlx:<repo> or colibri:<model folder>")
+        raise ValueError(f"unknown model {model_id}; ids look like ollama:<name>, mlx:<repo>, colibri:<model folder> or remote:<server>:<model>")
     return BACKENDS[backend], name
 
 

@@ -194,3 +194,39 @@ def pack(doc, sheet):
         names, _ = packer.write(Path(tmp), actions, fps, palette, {"source": "sprite-editor", "sprite": doc["id"],
                                                                  "name": doc["name"]})
         return {n: (Path(tmp) / n).read_bytes() for n in names}
+
+
+def animated_webp(archive):
+    """A ZIP of frames (frame-001.png ... and frames.json {"frames": [{"file", "ms"}], "scale"}),
+    as the Sprite editor's "Frames (ZIP)" download makes it, into an animated WebP: lossless,
+    looping, transparency kept, each frame its own length. Enlarged by whole pixels when
+    `scale` (1-8) says so. Returns the WebP bytes."""
+    import io
+    import zipfile
+
+    from PIL import Image
+
+    if len(archive) > 64 * 1024 * 1024:
+        raise ValueError("the frames are over 64 MB")
+    try:
+        z = zipfile.ZipFile(io.BytesIO(archive))
+        spec = json.loads(z.read("frames.json"))
+    except (zipfile.BadZipFile, KeyError, ValueError):
+        raise ValueError("send the frames ZIP with its frames.json")
+    listed = spec.get("frames") or []
+    if not listed or len(listed) > MAX_FRAMES:
+        raise ValueError(f"1 to {MAX_FRAMES} frames")
+    scale = max(1, min(8, int(spec.get("scale") or 1)))
+    pictures, lengths = [], []
+    for f in listed:
+        pic = Image.open(io.BytesIO(z.read(str(f["file"])))).convert("RGBA")
+        if max(pic.size) > MAX_SIDE:
+            raise ValueError(f"frames are at most {MAX_SIDE} px a side")
+        if scale > 1:
+            pic = pic.resize((pic.width * scale, pic.height * scale), Image.NEAREST)
+        pictures.append(pic)
+        lengths.append(max(10, int(f.get("ms") or 100)))
+    out = io.BytesIO()
+    pictures[0].save(out, "WEBP", save_all=True, append_images=pictures[1:], duration=lengths, loop=0,
+                     lossless=True, quality=100, method=4, exact=True)
+    return out.getvalue()

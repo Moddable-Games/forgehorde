@@ -277,6 +277,7 @@ details[open] > summary { margin-bottom: 8px; }
 .job .params { font-size: var(--fs-s); color: var(--muted); overflow-wrap: anywhere; }
 .queue-bar { display: grid; gap: 6px; margin-bottom: 14px; }
 .queue-lane { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--panel); font-size: var(--fs-s); }
+.queue-lane a.bad { color: var(--bad); }
 .queue-lane strong { min-width: 7em; }
 .queue-lane.paused { border-color: var(--warn); background: var(--warn-soft); }
 .queue-lane .muted { color: var(--muted); }

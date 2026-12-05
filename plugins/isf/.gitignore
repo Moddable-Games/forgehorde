@@ -1,0 +1,5 @@
+# Packs installed from a URL (install.py) are local only and never redistributed.
+/*/
+!/forgehorde/
+!/vidvox/
+!/glsl-studies/

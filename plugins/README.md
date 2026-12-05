@@ -51,8 +51,21 @@ here, because their licences do not allow it or are unknown:
 | sophiadigitalart/ShadersLibrary | AGPL-3.0 (copyleft) |
 | editor.isf.video uploads | no licence stated per shader |
 
-A local install is a folder under `isf/` like any other; keep its `pack.json` licence
-honest, and keep such folders out of the repository.
+A local install is a folder under `isf/` like any other. `isf/install.py` makes one from a URL
+(a GitHub repository, optionally `/tree/<branch>/<folder>`, a .zip or a single .fs file):
+
+    .venv/bin/python plugins/isf/install.py https://github.com/<owner>/<repo> --name <pack>
+    .venv/bin/python plugins/isf/install.py --list
+    .venv/bin/python plugins/isf/install.py --remove <pack>
+
+It keeps only ISF files (.fs with a JSON header, the .vs beside them, .png/.jpg pictures), and
+records in `pack.json` the URL, the date and the licence: GitHub's licence for the repository,
+else the first line of a LICENSE or COPYING file, else "none found: do not redistribute"
+(`--licence` overrides it; say where you read it). `isf/.gitignore` keeps every folder except
+the bundled packs out of the repository, so an installed pack is never redistributed (a new
+bundled pack needs its own line there). After installing, run `check.js` and list what fails
+in the pack's `browser.json` under `"skip"`. Archives inside archives (Ethereios ships one zip
+per effect) are not opened.
 
 ## WAM instruments (`wam/`)
 

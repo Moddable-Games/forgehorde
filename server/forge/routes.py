@@ -234,7 +234,7 @@ class ToolRun(BaseModel):
     inputs: dict = {}
     collection: str | None = None   # gallery grouping, e.g. "Image trial 2026-11-14"
     label: str | None = None        # this run's row in the collection, e.g. "title"
-    priority: str = "normal"        # urgent, normal or overnight (runs only when nothing else waits)
+    priority: str = "normal"        # urgent, normal or overnight (runs only in the overnight window, when nothing else waits)
 
 
 @api.post("/tools/{tool_id}/run")
@@ -323,6 +323,18 @@ async def _render_here(kind, store, doc_id, request, c):
         return await asyncio.to_thread(bake_fx.render, kind, doc_id, str(request.base_url), float(doc.get("length") or 0))
     except (RuntimeError, ValueError) as e:
         raise HTTPException(500, f"the {kind} could not be rendered: {e}")
+
+
+@api.post("/sprites/webp")
+async def sprite_webp(request: Request, c: Caller = Depends(scoped("read-outputs"))):
+    """Frames into an animated WebP (lossless, looping, transparency kept). Body: the ZIP the
+    Sprite editor's "Frames (ZIP)" download makes (frame-001.png ..., frames.json {frames:
+    [{file, ms}], scale}). Nothing is stored; the WebP comes back."""
+    try:
+        webp = await asyncio.to_thread(sprites.animated_webp, await request.body())
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return Response(webp, media_type="image/webp")
 
 
 @api.post("/sprites/{sid}/render")
@@ -1465,6 +1477,14 @@ def queue_view(c: Caller = Depends(scoped("read-outputs"))):
     """Each lane (heavy, light): paused or not, the running job, and the waiting line in run
     order with estimated start (starts_in_s) and run time (takes_s) from past runs."""
     return jobs.queue()
+
+
+@api.get("/queue/overnight")
+def overnight_view(c: Caller = Depends(scoped("read-outputs"))):
+    """The overnight window (settings overnight_window, e.g. 23:00-07:00; null = any time),
+    whether it is open now, how many overnight jobs wait, and the last morning summary
+    ({opened, closed, ran, waiting, counts}) written when the window closed."""
+    return jobs.overnight()
 
 
 class PauseIn(BaseModel):

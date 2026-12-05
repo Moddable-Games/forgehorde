@@ -173,8 +173,8 @@ async def run_tool(tool_id: str, inputs_json: str = "{}", collection: str = "", 
                    priority: str = "normal") -> dict:
     """Queue a tool job. inputs_json is a JSON object of the tool's inputs (see list_tools). collection groups
     runs on the Gallery page (a trial or a batch) and label names this run in it (for example the prompt's
-    short name). priority: urgent (before everything else), normal, or overnight (only when nothing else
-    waits; use it for big batches). Returns the job; poll get_job until status is done or failed."""
+    short name). priority: urgent (before everything else), normal, or overnight (only inside the overnight
+    window, 23:00-07:00 by default, and only when nothing else waits; use it for big batches). Returns the job; poll get_job until status is done or failed."""
     return tools.submit(tool_id, json.loads(inputs_json), current.get().name, collection or None, label or None,
                         priority or "normal")
 
@@ -262,8 +262,10 @@ async def add_to_places(place_id: str, media_json: str) -> dict:
 @_logged("queue", "read-outputs")
 async def queue() -> dict:
     """The job queue: each lane (heavy: big models, light: small checks), whether it is paused, the running
-    job, and the waiting jobs in the order they will run, with estimated start and run times in seconds."""
-    return jobs.queue()
+    job, and the waiting jobs in the order they will run, with estimated start and run times in seconds
+    (an overnight job outside the overnight window is marked held). overnight: the window, whether it
+    is open, and the last morning summary of what ran and what failed."""
+    return jobs.queue() | {"overnight": jobs.overnight()}
 
 
 @server.tool()

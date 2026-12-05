@@ -83,5 +83,6 @@ function downloadButton(model) {
 
 // A model id as people say it: no backend prefix, no publisher.
 export function modelName(id = "") {
-  return id.replace(/^ollama:/, "").replace(/^mlx:(mlx-community\/)?/, "MLX ");
+  return id.replace(/^ollama:/, "").replace(/^mlx:(mlx-community\/)?/, "MLX ")
+    .replace(/^remote:([^:]+):(.+)$/, "$2 on $1");
 }

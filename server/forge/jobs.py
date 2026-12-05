@@ -14,7 +14,10 @@ Each job is a JSON file in data/jobs/<id>.json; its files go to
 data/outputs/<id>/.
 
 Queue control: each lane takes its next job by priority ("urgent", "normal", "overnight":
-overnight jobs run only when nothing else waits), then by its place in the line ("order",
+overnight jobs run only inside the overnight window (settings `overnight_window`, default
+23:00-07:00, local time; null = whenever nothing else waits) and only when nothing else
+waits; when the window closes, a morning summary of what ran and what failed goes to the
+event log and data/overnight-summary.json), then by its place in the line ("order",
 changed by move()). A lane can be paused: the running job finishes, nothing new starts;
 a pause holds across restarts.
 The queue survives a restart: queued jobs stay queued, and a job that was running goes
@@ -46,6 +49,7 @@ OWN_OLLAMA = ("bench", "eval", "embed-index", "download")   # job kinds that use
 _waiting: dict[str, set] = {lane: set() for lane in LANES}  # queued job ids per lane
 _wake: dict[str, asyncio.Event] = {}
 PAUSED = DATA / "queue-paused.json"   # paused lanes, kept across restarts
+SUMMARY = DATA / "overnight-summary.json"   # the last morning summary
 _paused = {lane: False for lane in LANES}
 _running: dict[str, str | None] = {lane: None for lane in LANES}
 _start_lock = threading.Lock()   # an edit and the worker starting that job never cross
@@ -139,6 +143,110 @@ def _line(lane):
     jobs = [j for j in (get(i) for i in list(_waiting[lane])) if j and j["status"] == "queued"]
     _waiting[lane] = {j["id"] for j in jobs}
     return sorted(jobs, key=lambda j: (PRIORITIES.get(j.get("priority", "normal"), 1), j.get("order", j["queued"])))
+
+
+# --- The overnight window -------------------------------------------------
+
+def window():
+    """(start, end) as minutes after midnight, or None when overnight jobs may run at any time."""
+    text = SETTINGS.get("overnight_window", "23:00-07:00")
+    if not text:
+        return None
+    m = re.fullmatch(r"\s*(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\s*", str(text))
+    if not m:
+        raise ValueError(f"overnight_window must look like 23:00-07:00, not {text!r}")
+    h1, m1, h2, m2 = map(int, m.groups())
+    return h1 * 60 + m1, h2 * 60 + m2
+
+
+def window_open(now=None):
+    w = window()
+    if not w:
+        return True
+    t = time.localtime(now if now is not None else time.time())
+    minute = t.tm_hour * 60 + t.tm_min
+    start, end = w
+    return start <= minute < end if start < end else (minute >= start or minute < end)
+
+
+def _last_window(now=None):
+    """(opened, closed) epoch seconds of the most recent window that has closed by now."""
+    start, end = window()
+    now = now if now is not None else time.time()
+    t = time.localtime(now)
+    midnight = time.mktime((t.tm_year, t.tm_mon, t.tm_mday, 0, 0, 0, 0, 0, -1))
+    closed = midnight + end * 60
+    if closed > now:
+        closed -= 86400
+    opened = closed - ((end - start) % 1440 or 1440) * 60
+    return opened, closed
+
+
+def _runnable(job):
+    return job.get("priority") != "overnight" or window_open()
+
+
+def overnight_summary(opened, closed):
+    """What ran in one window: overnight jobs that finished in it, and those still waiting."""
+    ran, waiting = [], []
+    for j in listing(limit=2000):
+        if j.get("priority") != "overnight":
+            continue
+        if j["status"] == "queued":
+            waiting.append(_summary(j))
+        elif j.get("finished") and opened <= j["finished"] <= closed + 60:
+            ran.append(_summary(j) | {"finished": j["finished"], "error": (j.get("error") or "")[:300] or None,
+                                      "took_s": round(j["finished"] - j["started"]) if j.get("started") else None})
+    counts = {s: sum(1 for j in ran if j["status"] == s) for s in ("done", "failed", "cancelled")}
+    return {"opened": opened, "closed": closed, "ran": ran, "waiting": waiting, "counts": counts}
+
+
+def _morning_summary(now=None):
+    """Write the summary of the last closed window once (also after a restart that missed it)."""
+    if not window():
+        return None
+    opened, closed = _last_window(now)
+    if SUMMARY.exists() and json.loads(SUMMARY.read_text()).get("closed") == closed:
+        return None
+    summary = overnight_summary(opened, closed)
+    SUMMARY.write_text(json.dumps(summary, indent=1))
+    c = summary["counts"]
+    if summary["ran"] or summary["waiting"]:
+        lines = [f"{j['status']}: {j.get('label') or j.get('tool') or j['kind']} ({j['id']})"
+                 + (f": {j['error']}" if j.get("error") else "") for j in summary["ran"]]
+        lines += [f"still waiting: {j.get('label') or j.get('tool') or j['kind']} ({j['id']})" for j in summary["waiting"]]
+        events.record("error" if c["failed"] else "info", "overnight",
+                      f"overnight: {c['done']} done, {c['failed']} failed, {c['cancelled']} cancelled, "
+                      f"{len(summary['waiting'])} still waiting", detail="\n".join(lines))
+    return summary
+
+
+def overnight():
+    """The window, whether it is open now, and the last morning summary (for the Jobs page)."""
+    w = window()
+    fmt = lambda m: f"{m // 60:02d}:{m % 60:02d}"
+    last = json.loads(SUMMARY.read_text()) if SUMMARY.exists() else None
+    return {"window": f"{fmt(w[0])}-{fmt(w[1])}" if w else None, "open": window_open(),
+            "waiting": sum(1 for lane in LANES for j in _line(lane) if j.get("priority") == "overnight"),
+            "last": last}
+
+
+async def _overnight_watch():
+    """Once a minute: write the morning summary when a window closes, and wake the lanes when
+    one opens (overnight jobs held until then start without anything else being queued)."""
+    was = window_open()
+    while True:
+        await asyncio.sleep(60)
+        try:
+            now = window_open()
+            if now and not was:
+                for lane in LANES:
+                    _signal(lane)
+            if was and not now:
+                _morning_summary()
+            was = now
+        except Exception as e:   # a bad setting must never stop the queue
+            events.record("error", "overnight", f"overnight window: {e}")
 
 
 def set_priority(job_id, priority, who):
@@ -246,8 +354,12 @@ def queue():
             ran = time.time() - running["started"] if running.get("started") else 0.0   # just picked, not started yet
             clock = max(0.0, left - ran) if left else 0.0
         line = []
+        held = not window_open()
         for j in _line(lane):
             took = typical.get(_what(j))
+            if held and j.get("priority") == "overnight":   # waits for the window, not for the line
+                line.append(_summary(j) | {"starts_in_s": None, "takes_s": round(took) if took else None, "held": True})
+                continue
             line.append(_summary(j) | {"starts_in_s": round(clock), "takes_s": round(took) if took else None})
             clock += took or 0
         out[lane] = {"paused": _paused[lane], "running": _summary(running) if running else None,
@@ -298,7 +410,7 @@ def _free_memory_for(job):
 async def worker(lane):
     while True:
         _wake[lane].clear()   # before looking, so a job queued meanwhile is never missed
-        line = [] if _paused[lane] else _line(lane)
+        line = [] if _paused[lane] else [j for j in _line(lane) if _runnable(j)]
         if not line:
             await _wake[lane].wait()
             continue
@@ -367,4 +479,8 @@ def start():
             _waiting[job.get("lane", "heavy")].add(job["id"])
     for lane in LANES:
         _wake[lane].set()
-    return [asyncio.create_task(worker(lane)) for lane in LANES]
+    try:
+        _morning_summary()   # a window that closed while ForgeHorde was stopped
+    except Exception as e:
+        events.record("error", "overnight", f"overnight window: {e}")
+    return [asyncio.create_task(worker(lane)) for lane in LANES] + [asyncio.create_task(_overnight_watch())]

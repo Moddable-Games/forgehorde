@@ -22,7 +22,7 @@ export async function render(view, [arg] = []) {
   const focus = KEEP[arg] ? null : arg;
   const list = el("div.job-list", {});
   const bar = el("div.queue-bar", {});
-  view.append(pageHead("Jobs", "Tool runs, bench runs, evaluations and model downloads, newest first. Three lanes: one heavy job (a big model), one light job (image checks, small models) and one Code Mode script (which waits on the others) run at a time; the rest wait in line, urgent first, overnight last. Each finished job records its memory peak."),
+  view.append(pageHead("Jobs", "Tool runs, bench runs, evaluations and model downloads, newest first. Three lanes: one heavy job (a big model), one light job (image checks, small models) and one Code Mode script (which waits on the others) run at a time; the rest wait in line, urgent first, overnight last (and only inside the overnight window). Each finished job records its memory peak."),
     await reviewsPanel(),
     tabs(FILTERS.map(([f, label]) => [f ? `#jobs/${f}` : "#jobs", label]), KEEP[arg] ? `#jobs/${arg}` : "#jobs"), bar, list);
   let barSig = "";
@@ -30,11 +30,12 @@ export async function render(view, [arg] = []) {
   // details section, a scrolled report or a playing audio player is left alone.
   const shown = new Map();   // job id -> {sig, node}
   const draw = async () => {
-    const [every, queue] = await Promise.all([get("/api/jobs"), get("/api/queue").catch(() => null)]);
+    const [every, queue, night] = await Promise.all([get("/api/jobs"), get("/api/queue").catch(() => null),
+      get("/api/queue/overnight").catch(() => null)]);
     const places = queue ? queuePlaces(queue) : linePlaces(every);   // places in line count every waiting job
     if (queue) {
-      const sig = JSON.stringify(queue);
-      if (sig !== barSig) { barSig = sig; bar.replaceChildren(...queueBar(queue, () => draw())); }
+      const sig = JSON.stringify([queue, night]);
+      if (sig !== barSig) { barSig = sig; bar.replaceChildren(...queueBar(queue, () => draw()), ...overnightRow(night)); }
     }
     const jobs = every.filter(keep);
     if (!jobs.length) {
@@ -80,7 +81,9 @@ const LANE_NAMES = { heavy: "Heavy lane", light: "Light lane", script: "Script l
 function queueBar(queue, redraw) {
   const rows = Object.entries(queue).map(([lane, q]) => {
     const running = q.running ? `running ${q.running.label || q.running.tool || q.running.kind}` : "idle";
-    const waiting = q.waiting.length ? `${q.waiting.length} waiting, about ${duration(q.total_s)}` : "nothing waiting";
+    const held = q.waiting.filter((w) => w.held).length, ready = q.waiting.length - held;
+    const waiting = [ready ? `${ready} waiting, about ${duration(q.total_s)}` : null,
+      held ? `${held} held for the overnight window` : null].filter(Boolean).join(", ") || "nothing waiting";
     const toggle = el("button.small", { onclick: async (e) => {
       e.target.disabled = true;
       await send("POST", `/api/queue/${lane}/pause`, { paused: !q.paused });
@@ -105,6 +108,22 @@ function queueBar(queue, redraw) {
   return rows;
 }
 
+// The overnight window and the morning summary of the last one.
+function overnightRow(night) {
+  if (!night) return [];
+  const when = night.window ? `${night.window}, ${night.open ? "open now" : "closed now"}` : "any time nothing else waits";
+  const waiting = night.waiting ? `${night.waiting} overnight job${night.waiting === 1 ? "" : "s"} waiting` : "no overnight jobs waiting";
+  const row = [el("strong", {}, "Overnight"), el("span", {}, when), el("span.muted", {}, waiting)];
+  const last = night.last;
+  if (last && (last.ran.length || last.waiting.length)) {
+    const c = last.counts;
+    const day = new Date(last.closed * 1000).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+    const parts = [`${c.done} done`, c.failed ? `${c.failed} failed` : null, c.cancelled ? `${c.cancelled} cancelled` : null].filter(Boolean);
+    row.push(el("a" + (c.failed ? ".bad" : ""), { href: "#logs" }, `Last night (to ${day}): ${parts.join(", ")}`));
+  }
+  return [el("div.queue-lane", {}, ...row)];
+}
+
 function duration(s) {
   if (!s) return "unknown time";
   const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
@@ -116,7 +135,7 @@ function queuePlaces(queue) {
   const places = {};
   for (const [lane, q] of Object.entries(queue)) {
     q.waiting.forEach((w, i) => {
-      const when = w.starts_in_s ? `, starts in about ${duration(w.starts_in_s)}` : "";
+      const when = w.held ? ", waits for the overnight window" : w.starts_in_s ? `, starts in about ${duration(w.starts_in_s)}` : "";
       places[w.id] = `${lane} lane, ${i === 0 ? "next" : `${ordinal(i + 1)} in line`}${when}`;
     });
   }

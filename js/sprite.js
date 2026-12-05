@@ -12,6 +12,7 @@ import * as D from "./sprite/doc.js";
 import * as P from "./sprite/draw.js";
 import * as E from "./sprite/edit.js";
 import * as GIF from "./sprite/gif.js";
+import { zip } from "./zip.js";
 import * as FX from "./sprite/effects.js";
 import * as MOTION from "./sprite/motion.js";
 
@@ -210,7 +211,9 @@ function layout() {
       btn("Import sheet", () => u.sheetFile.click(), "A sprite sheet cut into frames"), u.sheetFile,
       el("select", { "aria-label": "Download", onchange: (e) => { download(e.target.value); e.target.value = ""; } },
         el("option", { value: "" }, "Download..."), el("option", { value: "gif" }, "Animated GIF"),
-        el("option", { value: "gif4" }, "Animated GIF, 4x size"), el("option", { value: "sheet" }, "Sheet PNG"),
+        el("option", { value: "gif4" }, "Animated GIF, 4x size"), el("option", { value: "webp" }, "Animated WebP"),
+        el("option", { value: "webp4" }, "Animated WebP, 4x size"), el("option", { value: "zip" }, "Frames (ZIP of PNGs)"),
+        el("option", { value: "sheet" }, "Sheet PNG"),
         el("option", { value: "frame" }, "This frame PNG"), el("option", { value: "palette" }, "Palette (.gpl)")),
       el("button.small", { type: "button", onclick: saveToGallery, title: "Keep the animation (GIF), the sheet, and the Sprite sheet tool's set (one row per tag, manifest.json, a GIF per tag) in the Gallery" }, "Save to Gallery"),
       el("button.small.primary", { type: "button", onclick: () => save() }, "Save"), u.status),
@@ -1111,8 +1114,36 @@ function gifBlob(scale = 1, all = false) {
     frames.map((f) => D.frameMs(s.doc, f)), scale);
 }
 
-function download(kind) {
+// The frames to export (the tag being played, else all) as PNGs in a ZIP, with frames.json
+// listing each file and its length in ms (the server's animated WebP reads the same ZIP).
+async function framesZip(scale = 1) {
+  const [a, b] = playRange();
+  const frames = s.doc.frames.slice(a, b + 1);
+  const files = [], listed = [];
+  for (const [i, f] of frames.entries()) {
+    const blob = await new Promise((ok) => D.flatten(s.doc, f).toBlob(ok, "image/png"));
+    const name = `frame-${String(a + i + 1).padStart(3, "0")}.png`;
+    files.push({ name, data: new Uint8Array(await blob.arrayBuffer()) });
+    listed.push({ file: name, ms: D.frameMs(s.doc, f) });
+  }
+  const spec = { name: s.doc.name, width: s.doc.width, height: s.doc.height, scale, tag: s.tag || null, frames: listed };
+  files.push({ name: "frames.json", data: new TextEncoder().encode(JSON.stringify(spec, null, 1)) });
+  return zip(files);
+}
+
+// Lossless animated WebP, made on the server from the frames ZIP (browsers cannot encode one).
+async function webpBlob(scale) {
+  const r = await fetch("/api/sprites/webp", { method: "POST", credentials: "same-origin", body: await framesZip(scale) });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `no WebP (${r.status})`);
+  return r.blob();
+}
+
+async function download(kind) {
   const stem = fileStem() + (s.tag ? `-${s.tag.replace(/[^\w-]+/g, "-")}` : "");
+  try {
+    if (kind === "zip") saveBlob(await framesZip(), `${stem}-frames.zip`);
+    else if (kind === "webp" || kind === "webp4") saveBlob(await webpBlob(kind === "webp4" ? 4 : 1), `${stem}${kind === "webp4" ? "-4x" : ""}.webp`);
+  } catch (err) { note(err.message, true); }
   if (kind === "gif" || kind === "gif4") saveBlob(gifBlob(kind === "gif4" ? 4 : 1), `${stem}${kind === "gif4" ? "-4x" : ""}.gif`);
   else if (kind === "sheet") D.sheet(s.doc).toBlob((b) => saveBlob(b, `${fileStem()}-sheet.png`));
   else if (kind === "frame") D.flatten(s.doc, frameOf()).toBlob((b) => saveBlob(b, `${fileStem()}-frame-${s.frame + 1}.png`));
