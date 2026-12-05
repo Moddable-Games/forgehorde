@@ -119,13 +119,18 @@ export async function render(view, [arg]) {
     el("label.field", {}, el("span.label", {}, "Label in it"), label),
     el("span.hint", {}, "Optional. Runs in one collection can be compared prompt against model on the Gallery page.")));
   const result = el("div.tool-result", {});
-  const run = el("button.primary", { onclick: async () => {
+  const collect = () => {
     const inputs = {};
     for (const [name, { value, node }] of Object.entries(fields)) {
       if (node?.hidden) continue;
       const v = value();
       if (v !== null && v !== undefined) inputs[name] = v;
     }
+    return inputs;
+  };
+  if (!editing) form.append(compareBoard(tool, fields, collect, collection, label, result));
+  const run = el("button.primary", { onclick: async () => {
+    const inputs = collect();
     // Inputs the form does not show (hidden ones a script set) stay as the waiting job had them.
     if (editing) Object.entries(given).forEach(([name, v]) => { if (!(name in fields)) inputs[name] = v; });
     run.disabled = true;
@@ -257,6 +262,98 @@ function pointsInput(spec) {
       img.onload = draw;
     },
   };
+}
+
+// Compare board: the same inputs run across several models and/or several values of one other
+// input (seed, strength, a style), every run in one collection. The Gallery's Compare view then
+// lays them out: a row per value, a column per model.
+const MAX_BOARD = 24;
+
+function compareBoard(tool, fields, collect, collection, label, result) {
+  const shown = Object.entries(fields).filter(([, f]) => f.input && !f.node?.hidden);
+  const modelField = shown.find(([name, f]) => name === "model" && f.spec.choices);
+  const choiceLabel = (spec, v) => { const c = spec.choices.find((x) => String(typeof x === "object" ? x.value : x) === String(v)); return typeof c === "object" ? c.label : String(v); };
+  const valueOf = (c) => (typeof c === "object" ? c.value : c);
+
+  const models = modelField ? modelField[1].spec.choices.map((c) => {
+    const box = el("input", { type: "checkbox", value: String(valueOf(c)) });
+    return { box, node: el("label.multi-choice", {}, box, " ", typeof c === "object" ? c.label : String(c)) };
+  }) : [];
+  const varies = shown.filter(([name, f]) => name !== "model" && (f.spec.choices || f.spec.type === "number"));
+  const vary = el("select", { "aria-label": "Also vary" }, el("option", { value: "" }, "Nothing else"),
+    varies.map(([name, f]) => el("option", { value: name }, f.spec.label || name)));
+  const values = el("input", { type: "text", placeholder: "Values, comma-separated", "aria-label": "Values" });
+  const hint = el("span.hint", {});
+  const count = el("span.muted", {});
+
+  const picked = () => {
+    const ms = models.filter((m) => m.box.checked).map((m) => m.box.value);
+    const name = vary.value;
+    const spec = name ? fields[name].spec : null;
+    let vs = name ? values.value.split(",").map((v) => v.trim()).filter(Boolean) : [];
+    if (spec?.type === "number") vs = vs.map(Number).filter((v) => !Number.isNaN(v));
+    return { ms, name, spec, vs };
+  };
+  const update = () => {
+    const name = vary.value, spec = name ? fields[name].spec : null;
+    values.disabled = !name;
+    values.placeholder = name ? "Values, comma-separated" : "Pick what to vary first";
+    hint.textContent = !spec ? "" : spec.choices ? `One of: ${spec.choices.map(valueOf).join(", ")}`
+      : `Numbers${spec.min != null ? ` from ${spec.min}` : ""}${spec.max != null ? ` to ${spec.max}` : ""}`;
+    const { ms, vs } = picked();
+    const n = Math.max(ms.length, 1) * Math.max(vs.length, 1);
+    count.textContent = ms.length || vs.length ? `${n} run${n === 1 ? "" : "s"}${n > MAX_BOARD ? `: at most ${MAX_BOARD}` : ""}` : "";
+  };
+  vary.addEventListener("change", () => {
+    const f = fields[vary.value];
+    values.value = f ? String(f.value() ?? "") : "";
+    update();
+  });
+  values.addEventListener("input", update);
+  models.forEach((m) => m.box.addEventListener("change", update));
+
+  const go = el("button", { type: "button", onclick: async () => {
+    const { ms, name, spec, vs } = picked();
+    if (!ms.length && !vs.length) return result.replaceChildren(el("p.error", {}, "Tick models or give values to vary."));
+    if (spec?.choices) {
+      const allowed = spec.choices.map((c) => String(valueOf(c)));
+      const bad = vs.filter((v) => !allowed.includes(String(v)));
+      if (bad.length) return result.replaceChildren(el("p.error", {}, `Not a choice of ${spec.label || name}: ${bad.join(", ")}`));
+    }
+    const runs = [];
+    for (const m of ms.length ? ms : [null]) for (const v of vs.length ? vs : [null]) runs.push([m, v]);
+    if (runs.length > MAX_BOARD) return result.replaceChildren(el("p.error", {}, `${runs.length} runs: a board is at most ${MAX_BOARD}.`));
+    const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
+    const board = collection.value.trim() || `Board: ${tool.name} ${stamp}`;
+    const base = label.value.trim();
+    go.disabled = true;
+    try {
+      for (const [m, v] of runs) {
+        const inputs = collect();
+        if (m !== null) inputs.model = m;
+        if (v !== null) inputs[name] = v;
+        const row = v === null ? base || "board" : `${base ? `${base}, ` : ""}${spec.label || name} ${spec.choices ? choiceLabel(spec, v) : v}`;
+        await send("POST", `/api/tools/${tool.id}/run`, { inputs, collection: board, label: row });
+      }
+      try {   // open the Gallery on this collection, laid out as a table
+        const g = JSON.parse(localStorage.getItem("forge-gallery") || "{}");
+        localStorage.setItem("forge-gallery", JSON.stringify({ ...g, layout: "compare" }));
+      } catch { /* private window */ }
+      result.replaceChildren(el("p", {}, `${runs.length} runs queued in "${board}". `,
+        el("a", { href: `#gallery/${encodeURIComponent(board)}` }, "Open the board"), " (results fill in as they finish), or ", el("a", { href: "#jobs" }, "watch the queue"), "."));
+    } catch (e) {
+      result.replaceChildren(el("p.error", {}, e.message));
+    } finally { go.disabled = false; }
+  } }, "Run the board");
+
+  update();
+  return el("details.compare-board", {},
+    el("summary", {}, "Compare board"),
+    el("div.tool-group", {}, el("span.hint", {}, "These settings run once for each model ticked and each value given, all in one Gallery collection, shown there as a table: a row per value, a column per model."),
+    models.length ? el("fieldset.field.multi", {}, el("legend.label", {}, "Models"), el("div.multi-choices", {}, models.map((m) => m.node))) : null,
+    varies.length ? el("label.field", {}, el("span.label", {}, "Also vary"), vary) : null,
+    varies.length ? el("label.field", {}, el("span.label", {}, "Values"), values, hint) : null,
+    el("div.row", {}, go, count)));
 }
 
 function follow(jobId, box, finished) {

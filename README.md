@@ -71,6 +71,7 @@ Each project below uses ForgeHorde's models and tools; open work is in the [issu
 - Remote models: any server that speaks the OpenAI chat API (a self-hosted vLLM or llama.cpp server, a GPU box) is listed in `forge.json` under `remote_servers` and its models appear in Chat, Compare, the bench and to agents beside the local ones; a server's key is read from the Keychain
 - Overnight jobs now wait for an overnight window (23:00 to 07:00 by default, `overnight_window`); when it closes, a morning summary of what ran, what failed and what still waits goes to the event log and the Jobs page
 - ISF packs install from a URL (a GitHub repository, a .zip or one .fs file) with `plugins/isf/install.py`: only ISF files are kept, the licence found is recorded, and installed packs stay out of the repository
+- Compare board on every tool form: tick models and give values for one other setting (seed, strength, a style); every combination runs into one Gallery collection, which opens as a table with a row per value and a column per model (24 runs at most)
 - Sprite editor downloads: animated WebP (lossless, at 1x or 4x) and the frames as a ZIP of PNGs with their lengths
 - Talking rig README: the Mouth choices and every `catchlight-talk` command, with the light spec
 - Licence check on export tells two kinds of non-commercial model apart: those whose terms let their pictures be used commercially (Anima, RD Flow) and those to check first (FLUX.2 Klein 9B, YuE2, Higgs, Depth Anything Large). A design marked for commercial use is warned only about the second kind
