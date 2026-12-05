@@ -67,6 +67,10 @@ Each project below uses ForgeHorde's models and tools; open work is in the [issu
 
 ## Changelog
 
+#### 2026-12-05
+- Licence check on export tells two kinds of non-commercial model apart: those whose terms let their pictures be used commercially (Anima, RD Flow) and those to check first (FLUX.2 Klein 9B, YuE2, Higgs, Depth Anything Large). A design marked for commercial use is warned only about the second kind
+- Scene editor: the floor contact shadow checked on the real page in the live view and in quick and path-traced pictures, over four HDRs; it was already working
+
 #### 2026-12-04
 - Song tool (YuE2, weights CC BY-NC 4.0, so non-commercial): a style and lyrics in, a sung song out. It writes the score first (melody and chords in ABC notation) and sings it, and the score comes back with the song to edit and sing again. Every lyric line came out clearly in a Whisper check; about 6 minutes per minute of song at 8.5 GB. Runs in the engine sandbox like ACE-Step
 - Cut by name tool (SAM 3, Meta's SAM License, royalty-free): type part names ("hair, headphones, shoe") and get each as a transparent PNG with its mask, full size so the parts stack as layers, plus a check sheet. About 2 seconds a part, 5 GB

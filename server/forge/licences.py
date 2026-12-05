@@ -16,17 +16,19 @@ from .jobs import JOBS
 
 JOB_FILE = re.compile(r"^job:([\w-]+)/(.+)$")
 
-# tool id -> None (every run) or {input name: values that are non-commercial}; then the reason.
+# tool id -> (None (every run) or {input name: values that use the model}, the model's terms, outputs).
+# outputs: "allowed" when the model's own terms say its pictures or sounds may be used commercially
+# (the model itself may not be shipped or sold); "check" when our records only cover the model.
 NON_COMMERCIAL = {
-    "anima": (None, "Anima: CircleStone Labs Non-Commercial License v1.0"),
-    "anime-redraw": ({"model": {"anima", "anima-aesthetic"}}, "Anima: CircleStone Labs Non-Commercial License v1.0"),
-    "image-models": ({"model": {"flux2-klein-9b"}}, "FLUX.2 Klein 9B: FLUX Non-Commercial License"),
-    "faceset": ({"model": {"flux2-klein-9b", "9b"}}, "FLUX.2 Klein 9B: FLUX Non-Commercial License"),
-    "talking-rig": ({"model": {"flux2-klein-9b", "9b"}}, "FLUX.2 Klein 9B: FLUX Non-Commercial License"),
-    "rd-flow": (None, "RD Flow 64 Model License 1.0: non-commercial"),
-    "expressive-speech": ({"model": {"higgs3"}}, "Higgs Audio v3: research and non-commercial licence"),
-    "depth-map": ({"model": {"large"}}, "Depth Anything V2 Large: CC BY-NC 4.0"),
-    "yue2-song": (None, "YuE2: weights CC BY-NC 4.0"),
+    "anima": (None, "Anima: CircleStone Labs Non-Commercial License v1.0", "allowed"),
+    "anime-redraw": ({"model": {"anima", "anima-aesthetic"}}, "Anima: CircleStone Labs Non-Commercial License v1.0", "allowed"),
+    "rd-flow": (None, "RD Flow 64 Model License 1.0: non-commercial model, images may not train AI", "allowed"),
+    "image-models": ({"model": {"flux2-klein-9b"}}, "FLUX.2 Klein 9B: FLUX Non-Commercial License", "check"),
+    "faceset": ({"model": {"flux2-klein-9b", "9b"}}, "FLUX.2 Klein 9B: FLUX Non-Commercial License", "check"),
+    "talking-rig": ({"model": {"flux2-klein-9b", "9b"}}, "FLUX.2 Klein 9B: FLUX Non-Commercial License", "check"),
+    "expressive-speech": ({"model": {"higgs3"}}, "Higgs Audio v3: research and non-commercial licence", "check"),
+    "depth-map": ({"model": {"large"}}, "Depth Anything V2 Large: CC BY-NC 4.0", "check"),
+    "yue2-song": (None, "YuE2: weights CC BY-NC 4.0", "check"),
 }
 
 
@@ -51,8 +53,8 @@ def _picked(value, wanted):
 
 
 def judge(ref, seen=None):
-    """[(reason, job id)] for every non-commercial step behind an upload id or job:<id>/<file>;
-    empty when nothing known is non-commercial."""
+    """[(reason, job id, outputs)] for every non-commercial model behind an upload id or
+    job:<id>/<file>; empty when nothing known is non-commercial."""
     seen = seen if seen is not None else set()
     m = JOB_FILE.match(str(ref or ""))
     if not m or m.group(1) in seen:
@@ -67,10 +69,10 @@ def judge(ref, seen=None):
     found = []
     rule = NON_COMMERCIAL.get(params.get("tool"))
     if rule:
-        when, why = rule
+        when, why, outputs = rule
         if when is None or any(_picked(inputs[k] if k in inputs else _default(params.get("tool"), k), v)
                                for k, v in when.items()):
-            found.append((why, job_id))
+            found.append((why, job_id, outputs))
     made_from = list(inputs.values()) + list((job.get("result") or {}).get("sources") or [])   # a kept design's pictures
     for v in made_from:   # what it was made from
         for item in (v if isinstance(v, list) else [v]):
@@ -83,8 +85,8 @@ def report(refs):
     """Notes for an export: one line per non-commercial source, naming why."""
     lines, done = [], set()
     for ref in refs:
-        for why, job_id in judge(ref):
+        for why, job_id, outputs in judge(ref):
             if (ref, why) not in done:
                 done.add((ref, why))
-                lines.append({"source": ref, "job": job_id, "why": why})
+                lines.append({"source": ref, "job": job_id, "why": why, "outputs": outputs})
     return lines

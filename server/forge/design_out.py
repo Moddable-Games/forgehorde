@@ -42,16 +42,20 @@ def export(doc, fmt, page=None, scale=None, dpi=None, marks=True, all_pages=Fals
 
 
 def licence_notes(doc):
-    """One note per picture in the design made with a non-commercial model, and a warning first
-    when the design is marked for commercial use ("commercial": true)."""
+    """Notes on pictures made with non-commercial models (licences.py): those whose terms let
+    the pictures be used commercially, and those to check. A design marked for commercial use
+    ("commercial": true) gets a warning first when any picture needs checking."""
     found = licences.report(designs.sources(doc))
-    if not found:
-        return []
-    whys = sorted({f["why"] for f in found})
-    pictures = len({f["source"] for f in found})
-    lines = [f"not for commercial use: {pictures} picture{'s' if pictures > 1 else ''} made with {'; '.join(whys)}"]
-    if doc.get("commercial"):
-        lines.insert(0, "WARNING: this design is marked for commercial use, but it holds non-commercial pictures")
+    lines = []
+    for outputs, note in (("check", "check the licence before commercial use"),
+                          ("allowed", "pictures usable commercially by the model's terms")):
+        group = [f for f in found if f["outputs"] == outputs]
+        if group:
+            n = len({f["source"] for f in group})
+            lines.append(f"{n} picture{'s' if n > 1 else ''} from non-commercial models, {note}: "
+                         + "; ".join(sorted({f["why"] for f in group})))
+    if doc.get("commercial") and any(f["outputs"] == "check" for f in found):
+        lines.insert(0, "WARNING: this design is marked for commercial use; check the licence of the pictures below")
     return lines
 
 
