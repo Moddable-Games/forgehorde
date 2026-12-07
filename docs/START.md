@@ -10,6 +10,8 @@ ForgeHorde is a local console for the models and tools on this machine: chat wit
 
 The browser on this machine is signed in as the owner automatically. Anything else needs a key (see Keys).
 
+To restart, press Ctrl-C in the terminal running `bin/forge` and run it again (or `kill $(lsof -tiTCP:8765 -sTCP:LISTEN)` if it has no terminal). Restart after any change in `server/`; `bin/forge --reload` does it on every save. Wait until the Jobs page shows both lanes idle: a running job starts again from the beginning after a restart, while queued jobs keep their place.
+
 ## Models
 
 - **Ollama** models appear as soon as they are pulled: `ollama pull qwen3.5:9b`. Remove with `ollama rm <name>`.

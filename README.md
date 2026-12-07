@@ -15,6 +15,19 @@ bin/forge
 
 Open http://127.0.0.1:8765. The browser on the same machine is signed in as the owner; agents use keys (`bin/forge-key new <name> chat,read-outputs`).
 
+### Stop and restart
+
+`bin/forge` runs in the foreground. Press Ctrl-C in its terminal to stop it (the engines it started stop with it), then run `bin/forge` again. If it was started elsewhere and you have no terminal for it:
+
+```
+kill $(lsof -tiTCP:8765 -sTCP:LISTEN)
+bin/forge
+```
+
+The server does not pick up Python changes by itself, so restart after editing anything in `server/`. For development, `bin/forge --reload` restarts on every save. The UI (`index.html`, `css/`, `js/`) needs only a browser reload.
+
+Restart when the Jobs page shows both lanes idle. Queued jobs survive a restart, but a running job goes back to the front of its line and starts again from the beginning (a second interruption fails it, and Code Mode scripts are never run twice).
+
 The Design editor's print PDF needs Ghostscript (`brew install ghostscript`); everything else in it runs without. The Picture to layers tool reads text with macOS's Vision framework, which its Python needs as `pyobjc-framework-Vision`.
 
 ## What is in it
@@ -66,6 +79,9 @@ Each project below uses ForgeHorde's models and tools; open work is in the [issu
 | `data/` | Conversations, outputs, jobs, audit log, key hashes (not in git) |
 
 ## Changelog
+
+#### 2026-12-07
+- README and Getting started explain how to stop and restart the server, and what a restart does to running and queued jobs
 
 #### 2026-12-05
 - Chat can now guide and act: with Uses ForgeHorde on, a local model (Qwen3.5 9B or 4B) looks things up, finds the right tool, reads its inputs and queues the run itself, with a person from People attached and their rules kept; every step it took is listed under its answer, queued runs linked to their jobs
