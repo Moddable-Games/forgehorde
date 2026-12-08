@@ -2,7 +2,7 @@
 
 Raw material for posts on smalley.my and for the CVs, gathered while the work happened. Facts only, each with where it can be checked (changelog date, trial record, file). The writing itself happens in the smalley-website project, in Mark's voice.
 
-Not yet public: ForgeHorde has no homepage and the repo (msmalley/forgehorde) is private. Decide before publishing: a homepage, an open or closed repo, and how to word the FLUX.2 Klein 9B non-commercial licence (pictures made with it cannot be used commercially).
+Not yet public: ForgeHorde has no homepage and the repo (Moddable-Games/forgehorde) is private; its homepage is https://forge.moddable.games. Decide before publishing: a homepage, an open or closed repo, and how to word the FLUX.2 Klein 9B non-commercial licence (pictures made with it cannot be used commercially).
 
 ## What it is, in one paragraph
 

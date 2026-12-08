@@ -1,6 +1,6 @@
 # Roadmap
 
-What ForgeHorde has built, section by section. Open work lives in GitHub issues, labelled `next`, `later`, `idea` or `parked` and by area: [all open issues](https://github.com/msmalley/forgehorde/issues).
+What ForgeHorde has built, section by section. Open work lives in GitHub issues, labelled `next`, `later`, `idea` or `parked` and by area: [all open issues](https://github.com/Moddable-Games/forgehorde/issues).
 
 ## 1. Foundations
 
@@ -15,14 +15,14 @@ Done:
 - Tool plug-in pattern (tool.json + run.py, any Python runtime); Kokoro voices as the first tool
 - ForgeHorde's MCP registered in the rpgjs project, one key per agent, so the game's tooling uses it. Result: a scoped agent key (chat, run-tools, read-outputs), read from the Keychain at each connection by bin/forge-mcp-headers; no key is stored in any config file.
 - Memory and GPU readout per job (peak RAM, which model is loaded) so heavy jobs can be planned Result: Footer: memory in use, swap and models held (Ollama /api/ps, the MLX model); every job records its peak (machine, ForgeHorde and tools, Ollama, MLX, swap growth). MLX now unloads after 5 idle minutes like Ollama.
-- Private GitHub repo msmalley/forgehorde, set up so work can start from ForgeHorde's own folder
+- Private GitHub repo msmalley/forgehorde (moved to Moddable-Games/forgehorde on 2026-12-08), set up so work can start from ForgeHorde's own folder
 - AGENTS.md and llms.txt at the root (also served at /AGENTS.md and /llms.txt) so any agent (Codex, Aider, Continue and others) finds the API, MCP, OpenAI endpoint and plug-in docs
 - Provenance beside every output: <file>.provenance.json with tool, model, licence, inputs, seed and job; bin/forge-copy carries it into a project (and rebuilds one for older jobs)
 - Score history: every bench and eval score by date (re-scored with today's rules), corpus size per build, charted on the Overview with a table view
 
 - Overnight window: jobs queued as overnight run only between 23:00 and 07:00 (settings `overnight_window`), and a morning summary of what ran, what failed and what still waits goes to the event log and the Jobs page Result: 2026-12-05.
 
-Open: [#37](https://github.com/msmalley/forgehorde/issues/37)
+Open: [#37](https://github.com/Moddable-Games/forgehorde/issues/37)
 
 ## 2. Local chat and coding assistants
 
@@ -41,7 +41,7 @@ Done:
 - Inkling 2 Mini (Thinking Machines, 2026-11-20, Apache 2.0; 26.4B MoE, 3.4B active, reads images): after the comic tests, a 2-bit GGUF (unsloth UD-IQ2_XXS 8.5 GB or UD-Q2_K_XL 9.1 GB, plus the 0.6 GB vision file) on the bench and as the comic planner (script to panels, captions, page checks); its own guide asks for 32 GB, so expect swap on 16 GB and test the quality loss against Qwen Result: Tried 2026-11-21: out of GPU memory twice on 16 GB, parked (docs/trials/inkling-2-mini.md).
 - Chat as the guide to ForgeHorde: with Uses ForgeHorde on, the model looks up the docs and records, lists the tools, reads a tool's inputs, queues runs (a person from People attached and their rules checked), checks jobs, and reads People, Scripts and Designs, through Ollama's own tool calling; each step shows under the answer Result: 2026-12-05, Qwen3.5 9B: answered how-to questions with the right tool, and queued a correct pixel-art run of The Knight after the guards sent it back for their People entry and the hidden-face sentence. At most 8 steps and 3 runs a message; Ollama models that call tools only.
 
-Open: [#7](https://github.com/msmalley/forgehorde/issues/7), [#8](https://github.com/msmalley/forgehorde/issues/8), [#9](https://github.com/msmalley/forgehorde/issues/9)
+Open: [#7](https://github.com/Moddable-Games/forgehorde/issues/7), [#8](https://github.com/Moddable-Games/forgehorde/issues/8), [#9](https://github.com/Moddable-Games/forgehorde/issues/9)
 
 ## 3. A model on Moddable's own data
 
@@ -54,7 +54,7 @@ Done:
 - Retrieval baseline: word search (BM25) and word plus meaning search (Qwen3-Embedding 0.6B, rank fusion) over the corpus, feeding local chat models; scored on the same 50 questions. Word search puts the answer in front of the model for 48 of 50; meaning search added nothing yet (47)
 - Engine issues as an evaluation: 40 closed moddable-engine issues, answer key from the commits citing each (bin/engine-issues-set.py); closed book, word search and hybrid runs
 
-Open: [#10](https://github.com/msmalley/forgehorde/issues/10), [#11](https://github.com/msmalley/forgehorde/issues/11)
+Open: [#10](https://github.com/Moddable-Games/forgehorde/issues/10), [#11](https://github.com/Moddable-Games/forgehorde/issues/11)
 
 ## 4. Existing local models as tools
 
@@ -100,7 +100,7 @@ Done:
 - Atelier for agent pixel touch-ups over MCP (2026-11-16: works sandboxed; draws from scratch only, cannot edit an existing PNG, so trialled, not adopted)
 - Sprite sheet tool (2026-11-16): a character picture or a board of frames into sheet.png, GIFs and manifest.json, on one palette at the art's own pixel size; the no-model baseline animates one front view (idle, walk, hop, hurt) from its own pixels. Klein medic: 5.5 px grid found, 85 x 170 cells, under a second; Klein hero: the long robe shows a step at the hip in the walk (the puppet limit). Board split round-trips a walk row frame for frame.
 
-Open: [#12](https://github.com/msmalley/forgehorde/issues/12), [#42](https://github.com/msmalley/forgehorde/issues/42)
+Open: [#12](https://github.com/Moddable-Games/forgehorde/issues/12), [#42](https://github.com/Moddable-Games/forgehorde/issues/42)
 
 ## 6. Beyond this laptop
 
@@ -111,7 +111,7 @@ Done:
 - Settings file (forge.json): host, port, data folder, runtimes, model lists
 - Remote backend: any OpenAI-style server (self-hosted vLLM, llama.cpp, a GPU box) listed under `remote_servers` appears as models beside the local ones, its key read from the Keychain Result: 2026-12-05, checked against Ollama's own /v1 as a stand-in server: models listed, answers streamed with thinking kept apart, speed measured, a server that does not answer lists nothing.
 
-Open: [#13](https://github.com/msmalley/forgehorde/issues/13), [#15](https://github.com/msmalley/forgehorde/issues/15), [#16](https://github.com/msmalley/forgehorde/issues/16)
+Open: [#13](https://github.com/Moddable-Games/forgehorde/issues/13), [#15](https://github.com/Moddable-Games/forgehorde/issues/15), [#16](https://github.com/Moddable-Games/forgehorde/issues/16)
 
 ## 7. One studio for every asset
 
@@ -130,7 +130,7 @@ Done:
 - Sprite editor (alpha), our own pixel editor in Studio: tools, layers, frames, onion skin, playback; sprites saved on the server (/api/sprites) with revision checks so the page and agents edit the same files; Gallery pictures open at their own pixel size
 - Sprite editor next: editable movement keys (change a move after applying it, as in the Video editor), shape tweens between key frames, export to the Sprite sheet tool's formats Result: Done: moves stay listed and can be changed or taken out later (frames put back exactly; painting since is noticed), and Save to Gallery also writes the Sprite sheet tool's set (sheet.png with one row per tag, manifest.json, a GIF per tag, preview.gif), 2026-11-20. Earlier: selections with copy, cut and paste; MCP tools; Motion; Effects (pixelfx); long frame strips scroll. Shape tweens between key frames done 2026-12-05 (Motion's third choice: the start frame's shape turns into the end frame's along signed distance fields, travelling with its centre of mass, in the sprite's own colours).
 
-Open: [#17](https://github.com/msmalley/forgehorde/issues/17), [#18](https://github.com/msmalley/forgehorde/issues/18), [#19](https://github.com/msmalley/forgehorde/issues/19), [#20](https://github.com/msmalley/forgehorde/issues/20), [#40](https://github.com/msmalley/forgehorde/issues/40), [#41](https://github.com/msmalley/forgehorde/issues/41)
+Open: [#17](https://github.com/Moddable-Games/forgehorde/issues/17), [#18](https://github.com/Moddable-Games/forgehorde/issues/18), [#19](https://github.com/Moddable-Games/forgehorde/issues/19), [#20](https://github.com/Moddable-Games/forgehorde/issues/20), [#40](https://github.com/Moddable-Games/forgehorde/issues/40), [#41](https://github.com/Moddable-Games/forgehorde/issues/41)
 
 ## 8. Plug-ins from anyone
 
@@ -148,7 +148,7 @@ Done:
 
 - ISF packs installed from a URL (a GitHub repository, a .zip or one .fs file) for local use only, with the licence found recorded in pack.json and the folder kept out of the repository Result: 2026-12-05, plugins/isf/install.py; tried on nwhetsell/isf-shaders (29 effects, no repository licence, so recorded as "none found: do not redistribute") and a single VIDVOX file, both then removed.
 
-Open: [#21](https://github.com/msmalley/forgehorde/issues/21), [#22](https://github.com/msmalley/forgehorde/issues/22), [#24](https://github.com/msmalley/forgehorde/issues/24)
+Open: [#21](https://github.com/Moddable-Games/forgehorde/issues/21), [#22](https://github.com/Moddable-Games/forgehorde/issues/22), [#24](https://github.com/Moddable-Games/forgehorde/issues/24)
 
 ## 9. Characters, stories and connected work
 
@@ -159,7 +159,7 @@ Done:
 - Queue control (2026-11-21): urgent, normal and overnight priorities; move a waiting job to the top, up, down or to the bottom; pause and resume each lane (the running job finishes; the pause holds across restarts); cancel every waiting job of a collection; estimated start and run times from past runs; waiting jobs survive a restart and an interrupted job runs again once; idle Ollama models are unloaded before a heavy job. On the Jobs page, REST and MCP
 - Talking portraits: a faceset and a voiced line as a talking head, for animatics and in-game dialogue Result: Talking head tool (Ampixa talkinghead, Apache 2.0, Core ML), 2026-11-30. Follow-up in issue #3.
 - Compare board: one tool's settings run across ticked models and the values of one other setting (seed, strength, a style), all in one collection laid out in the Gallery as a table, a row per value and a column per model Result: 2026-12-05, on every tool form (24 runs at most).
-- People known to every tool: Generate, Redraw, SDXL, Anima, RD Flow and video forms have a Person box (pick someone and a kept pose: their tags, words, Avoid list and kept picture fill the form), the run records the person, and runs that break their rules are refused (gendered words for a neutral character, a hidden face not guarded); Chat's Knows the People puts the cast in the system prompt; Gallery files go to a person in one click, a music theme is a kind of sound they keep Result: 2026-12-05. The person's LoRA waits for LoRA training ([#27](https://github.com/msmalley/forgehorde/issues/27)).
-- Approvals on any Gallery picture or sound: keep or archive with a note, file kept media with a person (reference, pose, game, scene; voice, line, theme) or a place; a person's own media are kept or rejected with a note on the People page Result: 2026-11-23, closed 2026-12-05. A panel's version follows the story editor ([#29](https://github.com/msmalley/forgehorde/issues/29)), a LoRA set LoRA training ([#27](https://github.com/msmalley/forgehorde/issues/27)).
+- People known to every tool: Generate, Redraw, SDXL, Anima, RD Flow and video forms have a Person box (pick someone and a kept pose: their tags, words, Avoid list and kept picture fill the form), the run records the person, and runs that break their rules are refused (gendered words for a neutral character, a hidden face not guarded); Chat's Knows the People puts the cast in the system prompt; Gallery files go to a person in one click, a music theme is a kind of sound they keep Result: 2026-12-05. The person's LoRA waits for LoRA training ([#27](https://github.com/Moddable-Games/forgehorde/issues/27)).
+- Approvals on any Gallery picture or sound: keep or archive with a note, file kept media with a person (reference, pose, game, scene; voice, line, theme) or a place; a person's own media are kept or rejected with a note on the People page Result: 2026-11-23, closed 2026-12-05. A panel's version follows the story editor ([#29](https://github.com/Moddable-Games/forgehorde/issues/29)), a LoRA set LoRA training ([#27](https://github.com/Moddable-Games/forgehorde/issues/27)).
 
-Open: [#2](https://github.com/msmalley/forgehorde/issues/2), [#3](https://github.com/msmalley/forgehorde/issues/3), [#27](https://github.com/msmalley/forgehorde/issues/27), [#29](https://github.com/msmalley/forgehorde/issues/29), [#30](https://github.com/msmalley/forgehorde/issues/30), [#31](https://github.com/msmalley/forgehorde/issues/31), [#32](https://github.com/msmalley/forgehorde/issues/32), [#33](https://github.com/msmalley/forgehorde/issues/33), [#34](https://github.com/msmalley/forgehorde/issues/34), [#35](https://github.com/msmalley/forgehorde/issues/35), [#36](https://github.com/msmalley/forgehorde/issues/36)
+Open: [#2](https://github.com/Moddable-Games/forgehorde/issues/2), [#3](https://github.com/Moddable-Games/forgehorde/issues/3), [#27](https://github.com/Moddable-Games/forgehorde/issues/27), [#29](https://github.com/Moddable-Games/forgehorde/issues/29), [#30](https://github.com/Moddable-Games/forgehorde/issues/30), [#31](https://github.com/Moddable-Games/forgehorde/issues/31), [#32](https://github.com/Moddable-Games/forgehorde/issues/32), [#33](https://github.com/Moddable-Games/forgehorde/issues/33), [#34](https://github.com/Moddable-Games/forgehorde/issues/34), [#35](https://github.com/Moddable-Games/forgehorde/issues/35), [#36](https://github.com/Moddable-Games/forgehorde/issues/36)
