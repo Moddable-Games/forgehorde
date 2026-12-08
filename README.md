@@ -1,12 +1,14 @@
 # ForgeHorde
 
-A private studio of open models that runs on your own machine. Characters, voices, pictures, music, film and 3D are made by local models wrapped as tools, finished in ForgeHorde's own editors, and kept with their licence and provenance. People and agents use the same tools: through the browser, a REST API or an MCP server, behind scoped keys and an audit log.
+An open-source studio of open models that runs privately on your own machine. Characters, voices, pictures, music, film and 3D are made by local models wrapped as tools, finished in ForgeHorde's own editors, and kept with their licence and provenance. People and agents use the same tools: through the browser, a REST API or an MCP server, behind scoped keys and an audit log.
 
 No cloud service, no credits, no node graphs. Each model runs through its own engine, sandboxed with no network. Built on a 16 GB Apple Silicon laptop first; it moves to a bigger machine with a settings change.
 
 ## Quick start
 
 ```
+git clone https://github.com/Moddable-Games/forgehorde.git
+cd forgehorde
 brew install ollama && brew services start ollama
 ollama pull qwen3.5:9b
 python3.12 -m venv .venv && .venv/bin/pip install -r server/requirements.txt
@@ -47,9 +49,9 @@ The app is grouped by the work being done:
 
 ## What it is for
 
-Each project below uses ForgeHorde's models and tools; open work is in the [issues](https://github.com/msmalley/forgehorde/issues).
+Each project below uses ForgeHorde's models and tools; open work is in the [issues](https://github.com/Moddable-Games/forgehorde/issues).
 
-- **[Neon Knights](https://github.com/msmalley/neon-knights)**: The RPGJS cyberpunk city (District 42): voices, music, ambience, cut-outs, art clean-up, depth scenes and video made locally instead of through paid services.
+- **[Neon Knights](https://neon.smalley.my/)**: The RPGJS cyberpunk city (District 42): voices, music, ambience, cut-outs, art clean-up, depth scenes and video made locally instead of through paid services.
 - **A model on Moddable's own data**: A local model that knows Moddable's rulebooks, engine and tools: first by looking things up (retrieval), then, only if the evaluation shows a gap, by fine-tuning.
 - **The House**: Moddable's AI opponent in solo play and the name of its Discord bot (game designer persona in the Nukes playtest channel). A local model could play its voice: rules answers and playtest replies, drafted for Mark's approval.
 - **[Closing engine issues](https://github.com/Moddable-Games/moddable-engine)**: Long term: open coding assistants driving local models to work through moddable-engine's GitHub issues on throwaway branches, checked by the engine's own tests.
@@ -78,7 +80,14 @@ Each project below uses ForgeHorde's models and tools; open work is in the [issu
 | `skills/` | Guidance served over MCP as skills: one folder per skill, `SKILL.md` plus supporting files |
 | `data/` | Conversations, outputs, jobs, audit log, key hashes (not in git) |
 
+## Licence
+
+MIT, see [LICENSE](LICENSE). Models and bundled third-party code keep their own licences: each model's licence is recorded with the tool that runs it and in [docs/RESEARCH.md](docs/RESEARCH.md).
+
 ## Changelog
+
+#### 2026-12-08
+- Released under the MIT licence; the repository is public at Moddable-Games/forgehorde, and Quick start begins with the clone
 
 #### 2026-12-07
 - README and Getting started explain how to stop and restart the server, and what a restart does to running and queued jobs

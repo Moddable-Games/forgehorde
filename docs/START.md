@@ -4,9 +4,10 @@ ForgeHorde is a local console for the models and tools on this machine: chat wit
 
 ## Run it
 
-1. Ollama runs as a background service: `brew services start ollama` (once; it starts with the Mac after that).
-2. Start ForgeHorde from the project folder: `bin/forge`
-3. Open http://127.0.0.1:8765
+1. Get the code: `git clone https://github.com/Moddable-Games/forgehorde.git` and `cd forgehorde`, then follow the install steps in the README.
+2. Ollama runs as a background service: `brew services start ollama` (once; it starts with the Mac after that).
+3. Start ForgeHorde from the project folder: `bin/forge`
+4. Open http://127.0.0.1:8765
 
 The browser on this machine is signed in as the owner automatically. Anything else needs a key (see Keys).
 
