@@ -37,8 +37,10 @@ pre { background: var(--code-bg); color: var(--code-text); padding: 12px 14px; b
   color: var(--accent-ink); font-size: var(--fs-xs); font-weight: 700; line-height: 20px; text-align: center;
   text-decoration: none; font-variant-numeric: tabular-nums; }
 .waiting-badge:hover { filter: brightness(1.1); }
-.brand-mark { width: 13px; height: 13px; border-radius: 3px; background: var(--accent);
-              box-shadow: 0 0 10px var(--accent); }
+/* the FH cube: F in the text colour, H in heat, so it follows the light and dark schemes */
+.brand-mark { width: 24px; height: 24px; flex: none; }
+.brand-mark .logo-f { fill: var(--text); }
+.brand-mark .logo-h { fill: var(--accent); }
 .nav { display: flex; gap: 2px; flex-wrap: wrap; align-self: stretch; }
 .nav a { display: flex; align-items: center; color: var(--muted); text-decoration: none; padding: 0 10px;
          font-size: var(--fs-s); font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; }
