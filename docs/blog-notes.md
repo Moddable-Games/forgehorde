@@ -2,7 +2,7 @@
 
 Raw material for posts on smalley.my and for the CVs, gathered while the work happened. Facts only, each with where it can be checked (changelog date, trial record, file). The writing itself happens in the smalley-website project, in Mark's voice.
 
-Not yet public: ForgeHorde has no homepage and the repo (Moddable-Games/forgehorde) is private; its homepage is https://forge.moddable.games. Decide before publishing: a homepage, an open or closed repo, and how to word the FLUX.2 Klein 9B non-commercial licence (pictures made with it cannot be used commercially).
+Not yet public: ForgeHorde has no homepage and the repo (Moddable-Games/forgehorde) is private; its homepage is https://forge.moddable.games. Decide before publishing: a homepage, an open or closed repo, and how to word the FLUX.2 Klein 9B licence (FLUX Non-Commercial License v2.1: §2(d) lets outputs be used commercially, but running the model is limited to testing and non-production R&D, and §4(a) bars "data produced by the FLUX Model" for commercial or production purposes; decided 2026-12-09: pictures we make on our own machine are used publicly under 2(d), and the model is never offered to anyone else. Read 2026-12-09 from huggingface.co/black-forest-labs/FLUX.2-klein-9B/blob/main/LICENSE.md).
 
 ## What it is, in one paragraph
 

@@ -18,14 +18,17 @@ JOB_FILE = re.compile(r"^job:([\w-]+)/(.+)$")
 
 # tool id -> (None (every run) or {input name: values that use the model}, the model's terms, outputs).
 # outputs: "allowed" when the model's own terms say its pictures or sounds may be used commercially
-# (the model itself may not be shipped or sold); "check" when our records only cover the model.
+# (the model itself may not be shipped, sold or offered to other people); "check" when our records
+# only cover the model.
+KLEIN_9B = ("FLUX.2 Klein 9B: FLUX Non-Commercial License v2.1 (read 2026-12-09): outputs may be used "
+            "for any purpose (2(d)); the model only on your own machine, never offered to others")
 NON_COMMERCIAL = {
     "anima": (None, "Anima: CircleStone Labs Non-Commercial License v1.0", "allowed"),
     "anime-redraw": ({"model": {"anima", "anima-aesthetic"}}, "Anima: CircleStone Labs Non-Commercial License v1.0", "allowed"),
     "rd-flow": (None, "RD Flow 64 Model License 1.0: non-commercial model, images may not train AI", "allowed"),
-    "image-models": ({"model": {"flux2-klein-9b"}}, "FLUX.2 Klein 9B: FLUX Non-Commercial License", "check"),
-    "faceset": ({"model": {"flux2-klein-9b", "9b"}}, "FLUX.2 Klein 9B: FLUX Non-Commercial License", "check"),
-    "talking-rig": ({"model": {"flux2-klein-9b", "9b"}}, "FLUX.2 Klein 9B: FLUX Non-Commercial License", "check"),
+    "image-models": ({"model": {"flux2-klein-9b"}}, KLEIN_9B, "allowed"),
+    "faceset": ({"model": {"flux2-klein-9b", "9b"}}, KLEIN_9B, "allowed"),
+    "talking-rig": ({"model": {"flux2-klein-9b", "9b"}}, KLEIN_9B, "allowed"),
     "expressive-speech": ({"model": {"higgs3"}}, "Higgs Audio v3: research and non-commercial licence", "check"),
     "depth-map": ({"model": {"large"}}, "Depth Anything V2 Large: CC BY-NC 4.0", "check"),
     "yue2-song": (None, "YuE2: weights CC BY-NC 4.0", "check"),

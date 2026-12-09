@@ -13,7 +13,7 @@ The `faceset` tool draws twelve head-and-shoulders expressions from one picture 
 - `covered`: what stays on in all twelve: `mouth` (mask, respirator, scarf), `eyes` (visor, goggles, dark glasses) or `both`. With `both`, the tool asks for an opaque mirror visor and a chin guard.
 - `keep`: the exact covering in words, such as "the black riot helmet with a solid opaque visor glowing blue". Be specific about colour and opacity: "visor" alone often comes out see-through.
 - `check`: leave `on`. A local vision model looks at each portrait's head (cropped, so a small face cannot hide) and asks whether eyes, brows, nose, lips or skin show even faintly. A failed portrait is drawn again with another seed, up to two times.
-- `model`: `flux2-klein-4b` (Apache 2.0) for anything that will be published or sold; `flux2-klein-9b` is non-commercial (see the publishing-licences skill).
+- `model`: `flux2-klein-4b` (Apache 2.0) for anything that will be published or sold; `flux2-klein-9b` is a non-commercial model whose pictures may be published when made on your own machine (see the publishing-licences skill).
 
 ## Reading the result
 

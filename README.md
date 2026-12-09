@@ -86,6 +86,9 @@ MIT, see [LICENSE](LICENSE). Models and bundled third-party code keep their own 
 
 ## Changelog
 
+#### 2026-12-09
+- Licence check: FLUX.2 Klein 9B pictures now count as usable (FLUX Non-Commercial License v2.1, section 2(d): outputs may be used for any purpose), on the condition that the model runs only on your own machine and is never offered to anyone else; the tools, the publishing skill and export warnings say so
+
 #### 2026-12-08
 - Released under the MIT licence; the repository is public at Moddable-Games/forgehorde, and Quick start begins with the clone
 

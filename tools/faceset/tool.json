@@ -31,7 +31,7 @@
    "choices": [
     {
      "value": "flux2-klein-9b",
-     "label": "FLUX.2 Klein 9B (non-commercial, about 2 min a face)"
+     "label": "FLUX.2 Klein 9B (non-commercial model, pictures usable, about 2 min a face)"
     },
     {
      "value": "flux2-klein-4b",
@@ -133,7 +133,7 @@
   }
  },
  "model": "mflux-community/flux2-klein-9b-mflux-q4, flux2-klein-4b-mflux-q4 (mflux 0.24.0)",
- "licence": "FLUX.2 Klein 4B Apache 2.0; FLUX.2 Klein 9B FLUX non-commercial licence (read from the model cards, 2026-11-15). mflux MIT.",
+ "licence": "FLUX.2 Klein 4B Apache 2.0; FLUX.2 Klein 9B FLUX Non-Commercial License v2.1 (read from the model cards, 2026-11-15; re-read 2026-12-09: outputs may be used for any purpose, 2(d); the model runs only on your own machine and is never offered to others). mflux MIT.",
  "source": "https://github.com/mflux-community/mflux",
  "group": "Characters",
  "pick": "Faceset"
