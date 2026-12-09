@@ -98,6 +98,22 @@
    "max": 200,
    "step": 2,
    "help": "Longer lines are split at the word nearest their middle; 84 is two lines of 42, the usual subtitle limit."
+  },
+  "words": {
+   "type": "choice",
+   "label": "Word times",
+   "default": "no",
+   "choices": [
+    {
+     "value": "no",
+     "label": "Lines only"
+    },
+    {
+     "value": "yes",
+     "label": "Also each word (karaoke, kinetic type)"
+    }
+   ],
+   "help": "Adds every word with its start and end to captions.json (words), from a second listen. Works best on a voice alone: split a song into stems first."
   }
  },
  "model": "openai/whisper-large-v3-turbo",

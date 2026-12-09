@@ -81,11 +81,19 @@ def main():
         b = b if b is not None else min(seconds, a + 4)
         cues.append({"start": round(a, 3), "end": round(max(b, a + 0.3), 3), "text": text})
     cues = split_long(cues, int(i.get("max_chars", 84)))
+    words = []
+    if i.get("words") == "yes":   # a second listen, word by word, for karaoke and kinetic type
+        say("listening again for each word's time")
+        for ch in asr({"raw": audio, "sampling_rate": RATE}, return_timestamps="word", chunk_length_s=30, batch_size=4,
+                      generate_kwargs=kwargs).get("chunks") or []:
+            a, b = ch["timestamp"]
+            if ch["text"].strip() and a is not None:
+                words.append({"start": round(a, 3), "end": round(b if b is not None else a + 0.3, 3), "text": ch["text"].strip()})
     srt = "\n".join(f"{n}\n{stamp(c['start'], ',')} --> {stamp(c['end'], ',')}\n{c['text']}\n" for n, c in enumerate(cues, 1))
     vtt = "WEBVTT\n\n" + "\n".join(f"{stamp(c['start'], '.')} --> {stamp(c['end'], '.')}\n{c['text']}\n" for c in cues)
     (outdir / "captions.srt").write_text(srt)
     (outdir / "captions.vtt").write_text(vtt)
-    (outdir / "captions.json").write_text(json.dumps({"seconds": round(seconds, 3), "cues": cues}, indent=1))
+    (outdir / "captions.json").write_text(json.dumps({"seconds": round(seconds, 3), "cues": cues, **({"words": words} if words else {})}, indent=1))
     print(json.dumps({"files": ["captions.srt", "captions.vtt", "captions.json"], "text": heard["text"].strip(), "data": {
         "model": "Whisper large-v3-turbo", "cues": len(cues), "seconds": round(seconds, 2),
         "load_seconds": round(loaded - started, 1), "listen_seconds": round(time.time() - loaded, 1)}}))

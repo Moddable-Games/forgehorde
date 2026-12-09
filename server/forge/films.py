@@ -197,6 +197,16 @@ def _check(doc):
                     _move(q, f"{what} path point")
                     if q.get("ease", "linear") not in EASES:
                         raise ValueError(f"{what}: a path point's ease is one of {', '.join(EASES)}")
+            panel = c.get("panel")
+            if panel is not None:
+                if c["type"] not in ("image", "video") or not isinstance(panel, dict):
+                    raise ValueError(f"{what}: panel is {{x, y, w, h}} on a picture or video clip")
+                for k in ("x", "y", "w", "h"):
+                    _num(panel.get(k, 0), -4096, 4096, f"{what} panel {k}")
+                _num(panel.get("border", 8), 0, 64, f"{what} panel border")
+            box = c.get("box")
+            if box is not None and (c["type"] != "text" or not isinstance(box, dict)):
+                raise ValueError(f"{what}: box is {{colour, pad, radius}} on a text clip")
             _num(c.get("gain", 1), 0, 4, f"{what} gain")
         clips += len(t.get("clips") or [])
     if clips > MAX_CLIPS:

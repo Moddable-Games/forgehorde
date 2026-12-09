@@ -141,7 +141,9 @@ export class Engine {
         const want = Engine.videoTime(c, media, t);
         if (Math.abs(media.currentTime - want) > 0.02 && !media.seeking) media.currentTime = want;
       }
-      const fit = c.fit === "contain" ? Math.min(W / iw, H / ih) : c.fit === "none" ? 1 : Math.max(W / iw, H / ih);
+      // A panel clip fits its picture to its own box (comic-book layouts), not the frame.
+      const bw = c.panel ? c.panel.w : W, bh = c.panel ? c.panel.h : H;
+      const fit = c.fit === "contain" ? Math.min(bw / iw, bh / ih) : c.fit === "none" ? 1 : Math.max(bw / iw, bh / ih);
       w = iw * fit; h = ih * fit;
       paint = () => g.drawImage(media, -w / 2, -h / 2, w, h);
     } else if (c.type === "text") {
@@ -157,6 +159,15 @@ export class Engine {
         g.textAlign = c.align;
         if (c.shadow) { g.shadowColor = "rgba(0,0,0,0.55)"; g.shadowBlur = c.size * 0.25; g.shadowOffsetY = c.size * 0.04; }
         const x = c.align === "left" ? -w / 2 : c.align === "right" ? w / 2 : 0;
+        if (c.box) {   // a band behind the words, so they read over any picture
+          const pad = c.box.pad ?? c.size * 0.45;
+          g.save();
+          g.fillStyle = c.box.colour || "rgba(0,0,0,0.72)";
+          g.beginPath();
+          g.roundRect(-w / 2 - pad, -h / 2 - pad * 0.6, w + pad * 2, h + pad * 1.2, c.box.radius ?? pad * 0.5);
+          g.fill();
+          g.restore();
+        }
         lines.forEach((l, i) => g.fillText(l, x, -h / 2 + lh * (i + 0.5)));
       };
     } else if (c.type === "effect") {
@@ -172,6 +183,29 @@ export class Engine {
       g.restore();
       return;
     } else return;
+    const P = c.panel;
+    if (P) {   // the panel: its box clips the picture, which moves and zooms inside it
+      g.save();
+      g.globalAlpha = Math.min(1, m.opacity);
+      g.fillStyle = P.fill || "#05070f";
+      g.fillRect(P.x, P.y, P.w, P.h);
+      g.beginPath(); g.rect(P.x, P.y, P.w, P.h); g.clip();
+      g.translate(P.x + P.w / 2 + m.x, P.y + P.h / 2 + m.y);
+      g.rotate((m.rotate * Math.PI) / 180);
+      g.scale(m.scale, m.scale);
+      paint();
+      g.restore();
+      if (P.border !== 0) {
+        g.save();
+        g.globalAlpha = Math.min(1, m.opacity);
+        g.lineWidth = P.border ?? 8;
+        g.strokeStyle = P.colour || "#f2f0ff";
+        g.strokeRect(P.x, P.y, P.w, P.h);
+        g.restore();
+      }
+      if (boxes) boxes.push({ clip: c, x: P.x, y: P.y, w: P.w, h: P.h });
+      return;
+    }
     g.save();
     g.globalAlpha = Math.min(1, m.opacity);
     g.translate(W / 2 + m.x, H / 2 + m.y);
