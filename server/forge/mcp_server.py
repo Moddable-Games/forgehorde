@@ -448,7 +448,7 @@ async def render_document(kind: str, doc_id: str) -> dict:
     doc = _store(kind).get(doc_id)
     if not doc:
         raise ValueError(f"no such {kind}")
-    return await asyncio.to_thread(bake_fx.render, kind, doc_id, None, float(doc.get("length") or 0))
+    return await asyncio.to_thread(bake_fx.render, kind, doc_id, None, bake_fx.seconds(kind, doc))
 
 
 @server.tool()

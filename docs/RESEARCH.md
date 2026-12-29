@@ -11,7 +11,7 @@ Licences read from each repository or model card on the day. "To try" means trac
 | Name | Licence | Result |
 |---|---|---|
 | [ACE-Step 1.5](https://github.com/ACE-Music/ACE-Step-1.5) | MIT | Already installed; upstream has only a README change since our commit. LoRA training supports Apple GPUs, but its guide asks for 16 GB of GPU memory and typically uses 17 |
-| [ACE Music v1 Flash](https://github.com/ACE-Music/ACE-Music-V1-Flash) | Apache 2.0 | To try (#58): songs with vocals on MLX, voice and style from a reference song, takes LoRAs |
+| [ACE Music v1 Flash](https://github.com/ACE-Music/ACE-Music-V1-Flash) | Code Apache 2.0; weights under the ACE Music v1 Flash Community License: commercial use under USD 500,000 a year, an "ACE Music" link in any public product that uses it, no imitating a real singer without consent, outputs may not train other models | To try (#58): songs with vocals on MLX, voice and style from a reference song, takes LoRAs |
 | [Dettato](https://github.com/kobimusic/dettato) | Apache 2.0 (code and weights) | In use: default of the To notes tool. Note F1 0.82 to 0.99 on three of our songs, Basic Pitch 0.26 to 0.64 (`trials/dettato-stem-fission.md`) |
 | [Stem Fission](https://github.com/facebookresearch/stem-fission) | MIT (code and weights) | In use: default of the Stems tool, 5 to 12 dB cleaner than Demucs on our test song. Its reverb remover for vocals is untried (#58) |
 | [YuE2-RS-FTW 4.6B](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2) | CC BY-NC-SA 4.0; individuals may sell their songs | To try (#58) |

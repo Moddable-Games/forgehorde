@@ -73,9 +73,16 @@ def bake(design_id, base_url=None):
     return _run(f"design/{design_id}", base_url)
 
 
+def seconds(kind, doc):
+    """How long a stored song or film lasts, for the time its render is allowed."""
+    if kind == "song":
+        return float(doc.get("bars") or 0) * 4 * 60 / float(doc.get("bpm") or 120)
+    return float(doc.get("length") or 0)
+
+
 def render(kind, doc_id, base_url=None, seconds=0):
     """A sprite, song or film rendered as its editor does, into the Gallery: {job, files}.
-    seconds: the film's length (rendered frame by frame: about real time when it is full
+    seconds: the song's or film's length (a film is rendered frame by frame: about real time when it is full
     of video, which seeks every frame; much faster with pictures; allowed three times)."""
     if kind not in ("sprite", "song", "film"):
         raise ValueError("kind is sprite, song or film")

@@ -333,7 +333,7 @@ async def _render_here(kind, store, doc_id, request, c):
     if not doc:
         raise HTTPException(404, f"no such {kind}")
     try:
-        return await asyncio.to_thread(bake_fx.render, kind, doc_id, str(request.base_url), float(doc.get("length") or 0))
+        return await asyncio.to_thread(bake_fx.render, kind, doc_id, str(request.base_url), bake_fx.seconds(kind, doc))
     except (RuntimeError, ValueError) as e:
         raise HTTPException(500, f"the {kind} could not be rendered: {e}")
 

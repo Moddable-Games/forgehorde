@@ -8,6 +8,7 @@ import { stretch } from "./stretch.js";
 import * as Loud from "./loudness.js";
 
 const AHEAD = 0.4;   // seconds: the next loop pass is scheduled this early
+const SLICE = 4, LEAD = 1;   // seconds: notes are made a slice at a time, this long before it starts
 
 export class Engine {
   constructor() {
@@ -52,10 +53,21 @@ export class Engine {
     const ctx = this.context();
     ctx.resume();
     const end = doc.loop ? doc.loop[1] : D.endBeat(doc);
-    const p = { doc, nodes: [], from: fromBeat, t0: ctx.currentTime + 0.05, beat0: fromBeat, end, timer: null };
+    const p = { doc, nodes: [], from: fromBeat, t0: ctx.currentTime + 0.05, beat0: fromBeat, end, timer: null, timers: new Set() };
     this.play = p;
+    const slices = new Map();   // notes made a few seconds before they sound (schedule)
     const pass = (beatFrom, when) => {
-      p.nodes.push(...schedule(ctx, ctx.destination, doc, this.loaded, beatFrom, end, when));
+      p.nodes.push(...schedule(ctx, ctx.destination, doc, this.loaded, beatFrom, end, when, slices));
+      for (const [k, make] of slices) {
+        slices.delete(k);
+        const timer = setTimeout(() => {
+          p.timers.delete(timer);
+          if (this.play !== p) return;
+          p.nodes = p.nodes.filter((n) => n.endsAt === undefined || n.endsAt > ctx.currentTime);
+          for (const fn of make) p.nodes.push(...fn());
+        }, Math.max(0, (when + k * SLICE - ctx.currentTime - LEAD) * 1000));
+        p.timers.add(timer);
+      }
       const passEnd = when + D.sec(end - beatFrom, doc.bpm);
       if (!doc.loop) { p.stopAt = passEnd; return; }
       p.timer = setTimeout(() => {
@@ -73,6 +85,7 @@ export class Engine {
     const p = this.play;
     if (!p) return;
     clearTimeout(p.timer);
+    p.timers.forEach(clearTimeout);
     for (const n of p.nodes) { try { n.stop ? n.stop() : null; n.disconnect(); } catch { /* already done */ } }
     this.play = null;
   }
@@ -102,7 +115,11 @@ export class Engine {
     const tail = doc.tracks.some((t) => t.effects?.some((f) => f.on !== false && ["reverbsc", "delay"].includes(f.type))) ? 4 : 1;
     const seconds = D.sec(end, doc.bpm) + tail;   // the last note's tail, and the effects' 
     const off = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate);
-    schedule(off, off.destination, doc, this.loaded, 0, end, 0);
+    const slices = new Map();
+    schedule(off, off.destination, doc, this.loaded, 0, end, 0, slices);
+    for (const [k, make] of slices) {   // the mix stops there while the next notes are made
+      off.suspend(k * SLICE - LEAD).then(() => { make.forEach((fn) => fn()); return off.resume(); });
+    }
     const mix = await off.startRendering();
     // the song's loudness target (doc.master.lufs), measured on the finished mix
     this.loudness = doc.master?.lufs ? Loud.normalise(mix, doc.master.lufs) : { after: Loud.measure(mix) };
@@ -113,7 +130,11 @@ export class Engine {
 // Everything audible from beat `from` to `to`, starting at context time `when`.
 // Each track is wired the way LMMS wires it: its notes (each with its own volume and
 // pan), then the track's volume and pan (both can be automated), then its effects.
-function schedule(ctx, out, doc, loaded, from, to, when) {
+// A song made from a recording has thousands of notes, and a note costs time from the moment
+// it is made, silent or not. So notes after the first SLICE seconds go into `slices` (slice
+// number -> functions that make them, each returning its nodes) for the caller to run LEAD
+// seconds before the slice starts.
+function schedule(ctx, out, doc, loaded, from, to, when, slices) {
   const nodes = [];
   const master = ctx.createGain();
   master.gain.value = (doc.lmms?.master?.vol ?? 100) / 100;
@@ -179,13 +200,21 @@ function schedule(ctx, out, doc, loaded, from, to, when) {
         if (cut !== undefined && !n.full) d = Math.min(d, cut - n.t);
         const at = when + D.sec(n.t - from, doc.bpm), dur = D.sec(d, doc.bpm);
         const p = n.p + pitch;
-        const noteOut = notePan(ctx, input, n.pan, nodes);
-        if (t.sampler && !t.sampler.off) {
-          // a sampler plays its sample or nothing: never the synth in place of a sample
-          // still loading or not found (that was a loud buzz where a voice should be)
-          const smp = sampled(loaded, t.sampler, p);
-          if (smp) nodes.push(...sampleVoice(ctx, noteOut, t, smp, n.v ?? 0.8, at, dur, !!n.full, cutAt));
-        } else nodes.push(...voice(ctx, noteOut, t.synth, p, n.v ?? 0.8, at, dur));
+        const make = () => {
+          const made = [];
+          const noteOut = notePan(ctx, input, n.pan, made);
+          if (t.sampler && !t.sampler.off) {
+            // a sampler plays its sample or nothing: never the synth in place of a sample
+            // still loading or not found (that was a loud buzz where a voice should be)
+            const smp = sampled(loaded, t.sampler, p);
+            if (smp) made.push(...sampleVoice(ctx, noteOut, t, smp, n.v ?? 0.8, at, dur, !!n.full, cutAt));
+          } else made.push(...voice(ctx, noteOut, t.synth, p, n.v ?? 0.8, at, dur));
+          for (const x of made) x.endsAt ??= at + dur + 10;   // so playback can let go of them
+          return made;
+        };
+        const k = Math.floor((at - when) / SLICE);
+        if (k < 1) nodes.push(...make());
+        else slices.set(k, [...(slices.get(k) || []), make]);
       }
     }
   }
