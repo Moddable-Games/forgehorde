@@ -134,6 +134,20 @@ function controls(items, shown, draw) {
 const cost = (i) => [i.seconds != null ? `${Math.round(i.seconds)} s` : null, i.peak_gb ? `${i.peak_gb} GB` : null]
   .filter(Boolean).join(", ");
 
+// A video tile shows a still and fetches nothing of the video until it is played: a browser
+// opens six connections at a time, and a page of videos loading would hold them all.
+const stills = new IntersectionObserver((seen) => seen.forEach(({ isIntersecting, target }) => {
+  if (!isIntersecting) return;
+  target.poster = target.dataset.still;
+  stills.unobserve(target);
+}), { rootMargin: "300px" });
+
+function stillVideo(i) {
+  const v = el("video", { controls: true, preload: "none", src: i.url, "data-still": i.url.replace("/api/outputs/", "/api/thumbs/") });
+  stills.observe(v);
+  return v;
+}
+
 function tile(i, dialog, caption = true, redraw = null) {
   const id = `${i.job}/${i.file}`;
   const open = () => (choosing && redraw ? (chosen.has(id) ? chosen.delete(id) : chosen.add(id), redraw()) : zoom(i, dialog));
@@ -145,7 +159,7 @@ function tile(i, dialog, caption = true, redraw = null) {
       el("img", { src: i.thumb, alt: `Still of the 3D scene ${i.label || i.file}`, loading: "lazy",
         onerror: (e) => e.target.remove() }),   // no still (Chrome missing): the badge alone
       el("span.gallery-scene-badge", { title: "Open to turn, zoom and export" }, "3D"))
-    : el("video", { controls: true, preload: "metadata", src: i.url });
+    : stillVideo(i);
   // in a comparison cell, sounds and videos still say which they are (take, voice)
   const which = !caption && i.kind !== "image" && i.variant ? el("figcaption.muted.small", {}, i.variant) : null;
   const pick = choosing && redraw ? el("label.curate-pick", {}, el("input", { type: "checkbox", checked: chosen.has(id),

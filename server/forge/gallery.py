@@ -26,7 +26,7 @@ import tempfile
 import threading
 from pathlib import Path
 
-from . import cast, curation, locations, pages, tools
+from . import cast, curation, locations, pages, renders, tools
 from .config import DATA, SETTINGS
 from .jobs import JOBS, output_path
 
@@ -238,8 +238,26 @@ def _scene_still(job_id, name, out):
     return out if out.exists() else None
 
 
+def _video_still(src, out):
+    """A frame one second in (the first, for a shorter clip), shown until the video is played."""
+    if out.exists() and out.stat().st_mtime >= src.stat().st_mtime:
+        return out
+    tool = renders.ffmpeg()
+    if not tool:
+        return None
+    out.parent.mkdir(parents=True, exist_ok=True)
+    for at in ("1", "0"):
+        subprocess.run([tool, "-v", "error", "-y", "-ss", at, "-i", str(src), "-frames:v", "1",
+                        "-vf", "scale=480:480:force_original_aspect_ratio=decrease", "-update", "1", str(out)],
+                       capture_output=True, timeout=30)
+        if out.exists() and out.stat().st_size:
+            return out
+    return None
+
+
 def thumb(job_id, name):
-    """A 480 px JPEG of an output image, made once; for a 3D scene, a still of the page."""
+    """A 480 px JPEG of an output image, made once; for a video a frame of it, for a 3D scene a
+    still of the page."""
     src = output_path(job_id, name)
     if src and src.suffix.lower() in pages.PAGE_TYPES and pages.sandboxed_tool(job_id):
         out = THUMBS / job_id / f"{name}.jpg"
@@ -247,7 +265,10 @@ def thumb(job_id, name):
             return out
         out.parent.mkdir(parents=True, exist_ok=True)
         return _scene_still(job_id, name, out)
-    if not src or KINDS.get(src.suffix.lower()) != "image":
+    kind = KINDS.get(src.suffix.lower()) if src else None
+    if kind == "video":
+        return _video_still(src, THUMBS / job_id / f"{name}.jpg")
+    if kind != "image":
         return None
     out = THUMBS / job_id / f"{name}.jpg"
     if not out.exists() or out.stat().st_mtime < src.stat().st_mtime:

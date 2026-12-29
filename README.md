@@ -89,6 +89,7 @@ MIT, see [LICENSE](LICENSE). Models and bundled third-party code keep their own 
 #### 2026-12-29
 - Stems tool: Stem Fission splits songs into four parts far more cleanly than Demucs (5 to 12 dB on a song whose stems are known); Demucs stays for six parts and quick runs
 - To notes tool: Dettato turns a sound or a whole mix into notes with a track per instrument, scoring 0.82 to 0.99 on three songs with known notes where Basic Pitch scored 0.26 to 0.64; Basic Pitch stays as the quick choice
+- Gallery: videos show a still and load only when played, so a page of them no longer blocks everything else from opening or playing
 - Audio editor: songs with thousands of notes render in seconds and play without strain (notes are made a few seconds before they sound, not all at the start), and a long song's render on the server is allowed time to match its length
 - Research notes cover the latest round of music, 3D and effects tools; YuE2's licence note now says individuals may sell the songs they make
 
