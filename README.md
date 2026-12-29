@@ -38,7 +38,7 @@ The app is grouped by the work being done:
 
 - **Plan**: chat with local models (Ollama and MLX), and compare several on the same prompt.
 - **Define**: People, Places and Scripts. A character keeps its rules (a face never shown, say), approved pictures, poses and voice; a place its pictures and map; a script its panels and lines. The drawing and voice tools read them.
-- **Ideate**: 36 tools, each a form, a REST call and an MCP call.
+- **Ideate**: 42 tools, each a form, a REST call and an MCP call.
   - Image: generate (FLUX.2 Klein, Z-Image, Anima, SDXL, pixel art), redraw and upscale, cut out, depth and layers, facesets, sprite sheets and walks, layers for animation, PBR materials, vectors.
   - Audio: music (ACE-Step, Stable Audio 3), sound and ambience, voices (Kokoro, acted and cloned voices with VoxCPM2 and four more, voices described in words), captions, sound and voice checks, stems and notes.
   - Video and 3D: video from pictures, talking heads, parallax scenes with weather, turnarounds, 3D models from pictures.
@@ -85,6 +85,11 @@ Each project below uses ForgeHorde's models and tools; open work is in the [issu
 MIT, see [LICENSE](LICENSE). Models and bundled third-party code keep their own licences: each model's licence is recorded with the tool that runs it and in [docs/RESEARCH.md](docs/RESEARCH.md).
 
 ## Changelog
+
+#### 2026-12-29
+- Stems tool: Stem Fission splits songs into four parts far more cleanly than Demucs (5 to 12 dB on a song whose stems are known); Demucs stays for six parts and quick runs
+- To notes tool: Dettato turns a sound or a whole mix into notes with a track per instrument, scoring 0.82 to 0.99 on three songs with known notes where Basic Pitch scored 0.26 to 0.64; Basic Pitch stays as the quick choice
+- Research notes cover the latest round of music, 3D and effects tools; YuE2's licence note now says individuals may sell the songs they make
 
 #### 2026-12-09
 - Video editor: comic panels (a picture or video clip with `panel` fills its own bordered box, moving and zooming inside it, so several things share the screen) and caption bands (a text clip with `box` gets a dark band behind it, readable over any picture)

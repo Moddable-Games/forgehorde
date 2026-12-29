@@ -37,7 +37,7 @@ DEFAULTS = {
         "forge": str(ROOT / ".venv" / "bin" / "python"),
         "audio": os.path.expanduser("/Applications/MAMP/htdocs/rpgjs/tools/audio/.venv/bin/python"),
         "mflux": os.path.expanduser("~/.local/share/forge/mflux-venv/bin/python"),   # image-models (has Pillow)
-        "music": os.path.expanduser("~/.local/share/forge/music-venv/bin/python"),   # stem-split (Demucs), audio-notes (Basic Pitch)
+        "music": os.path.expanduser("~/.local/share/forge/music-venv/bin/python"),   # stem-split, audio-notes
         "moss": str(ROOT / ".cache" / "envs" / "moss-nano" / "bin" / "python"),          # voice-clone (MOSS-TTS-Nano, torch 2.7)
         "moss-sfx": str(ROOT / ".cache" / "envs" / "moss-sfx" / "bin" / "python"),        # ambience-beds' MOSS-SoundEffect (called from its run.py, torch 2.9)
         "triposr": str(ROOT / ".cache" / "envs" / "triposr" / "bin" / "python"),         # turn-object (TripoSR, torch CPU)

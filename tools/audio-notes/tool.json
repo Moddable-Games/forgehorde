@@ -2,10 +2,10 @@
  "id": "audio-notes",
  "name": "To notes",
  "group": "Split",
- "pick": "To notes (Basic Pitch)",
+ "pick": "To notes",
  "order": 11,
- "model_name": "Basic Pitch or drum onsets",
- "summary": "Turns a sound into notes: a MIDI file for LMMS or a DAW, and the notes as a list. Best on one instrument, so split a song into stems first. Pitched sounds go through Basic Pitch; a drum stem gets its own pass that finds kick, snare and hat hits as General MIDI drum notes and cuts one clean hit of each as a sample. Seconds per song, on the CPU.",
+ "model_name": "Dettato, Basic Pitch or drum onsets",
+ "summary": "Turns a sound into notes: a MIDI file for LMMS or a DAW, and the notes as a list. Pitched sounds go through Dettato, which also takes a whole mix and puts the notes on a track per instrument, or through Basic Pitch, which is quicker and rougher. A drum stem gets its own pass that finds kick, snare and hat hits as General MIDI drum notes and cuts one clean hit of each as a sample.",
  "category": "audio",
  "runtime": "music",
  "entry": "run.py",
@@ -24,13 +24,33 @@
    "choices": [
     {
      "value": "pitched",
-     "label": "Pitched: melody, bass, chords, voice (Basic Pitch)"
+     "label": "Pitched: melody, bass, chords, voice, or a whole mix"
     },
     {
      "value": "drums",
      "label": "Drums: kick, snare and hat hits, with a sample of each"
     }
    ]
+  },
+  "engine": {
+   "type": "choice",
+   "label": "Model",
+   "default": "dettato",
+   "choices": [
+    {
+     "value": "dettato",
+     "label": "Dettato: most accurate, a track per instrument (about half the sound's length)"
+    },
+    {
+     "value": "basic-pitch",
+     "label": "Basic Pitch: seconds, more false notes"
+    }
+   ],
+   "show_when": {
+    "kind": [
+     "pitched"
+    ]
+   }
   },
   "sensitivity": {
    "type": "number",
@@ -57,6 +77,9 @@
    "show_when": {
     "kind": [
      "pitched"
+    ],
+    "engine": [
+     "basic-pitch"
     ]
    }
   },
@@ -70,6 +93,9 @@
    "show_when": {
     "kind": [
      "pitched"
+    ],
+    "engine": [
+     "basic-pitch"
     ]
    }
   },
@@ -83,6 +109,9 @@
    "show_when": {
     "kind": [
      "pitched"
+    ],
+    "engine": [
+     "basic-pitch"
     ]
    }
   },
@@ -128,7 +157,7 @@
   "file",
   "json"
  ],
- "model": "spotify/basic-pitch 0.4.0, ICASSP 2022 model (ONNX)",
- "licence": "Apache 2.0 (GitHub API, read 2026-11-16). Drum pass: librosa (ISC) and SciPy (BSD-3-Clause).",
- "source": "https://github.com/spotify/basic-pitch"
+ "model": "kobimusic/dettato and its three helpers; spotify/basic-pitch 0.4.0, ICASSP 2022 model (ONNX)",
+ "licence": "Dettato: Apache 2.0, code and weights (repository and model cards, read 2026-12-29). Basic Pitch: Apache 2.0 (GitHub API, read 2026-11-16). Drum pass: librosa (ISC) and SciPy (BSD-3-Clause).",
+ "source": "https://github.com/kobimusic/dettato"
 }

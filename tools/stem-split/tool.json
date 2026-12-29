@@ -2,10 +2,10 @@
  "id": "stem-split",
  "name": "Stems",
  "group": "Split",
- "pick": "Stems (Demucs)",
+ "pick": "Stems",
  "order": 10,
- "model_name": "HTDemucs",
- "summary": "Splits a song into its parts: drums, bass, vocals and the rest, or six parts with guitar and piano. Each part is a WAV the full length of the song, ready for LMMS, a DAW or the notes tool. Demucs on the Mac's GPU; about a minute per song.",
+ "model_name": "Stem Fission or HTDemucs",
+ "summary": "Splits a song into its parts: drums, bass, vocals and the rest (Stem Fission), or six parts with guitar and piano (Demucs). Each part is a WAV the full length of the song, ready for LMMS, a DAW or the notes tool. On the Mac's GPU, in about the song's own length; Demucs is quicker.",
  "category": "audio",
  "runtime": "music",
  "entry": "run.py",
@@ -28,9 +28,29 @@
     },
     {
      "value": "6",
-     "label": "Six: adds guitar and piano"
+     "label": "Six: adds guitar and piano (Demucs)"
     }
    ]
+  },
+  "model": {
+   "type": "choice",
+   "label": "Model",
+   "default": "fission",
+   "choices": [
+    {
+     "value": "fission",
+     "label": "Stem Fission: cleanest"
+    },
+    {
+     "value": "demucs",
+     "label": "Demucs: quickest"
+    }
+   ],
+   "show_when": {
+    "stems": [
+     "4"
+    ]
+   }
   },
   "seconds": {
    "type": "number",
@@ -43,18 +63,18 @@
   },
   "shifts": {
    "type": "number",
-   "label": "Passes",
+   "label": "Demucs passes",
    "default": 1,
    "min": 1,
    "max": 5,
    "step": 1,
-   "help": "More passes average out artefacts, at that many times the time."
+   "help": "More passes average out artefacts, at that many times the time. Demucs only."
   }
  },
  "outputs": [
   "audio"
  ],
- "model": "adefossez/HTDemucs and HTDemucs-6s (demucs 4.1.0)",
- "licence": "Demucs MIT (repository LICENSE, GitHub API, read 2026-11-16); the weights repositories on Hugging Face state no licence of their own.",
- "source": "https://github.com/adefossez/demucs"
+ "model": "facebook/stem-fission v1-Small; adefossez/HTDemucs and HTDemucs-6s (demucs 4.1.0)",
+ "licence": "Stem Fission: MIT, code and weights (repository and model card, read 2026-12-29). Demucs MIT (repository LICENSE, GitHub API, read 2026-11-16); the weights repositories on Hugging Face state no licence of their own.",
+ "source": "https://github.com/facebookresearch/stem-fission"
 }

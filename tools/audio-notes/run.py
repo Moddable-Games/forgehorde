@@ -1,4 +1,5 @@
-"""Audio to notes: a sound in, a MIDI file and its notes out, with Spotify's
+"""Audio to notes: a sound in, a MIDI file and its notes out, with Dettato
+(dettato.py: one instrument or a whole mix, a track per instrument) or Spotify's
 Basic Pitch (Apache 2.0) run through its ONNX model on the CPU (its TensorFlow
 pin has no build for our Python, so the package is installed without it).
 Reads {"inputs", "outdir"} on stdin (see docs/PLUGINS.md).
@@ -12,9 +13,6 @@ import json
 import sys
 import time
 from pathlib import Path
-
-from basic_pitch import FilenameSuffix, build_icassp_2022_model_path
-from basic_pitch.inference import predict
 
 NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 
@@ -82,12 +80,50 @@ def drum_main(inputs, outdir, started):
         "pitches": {name: spec[0] for name, spec in __import__("drums").DRUMS.items()}}}))
 
 
+def dettato_main(inputs, outdir, started):
+    """Pitched notes from Dettato. Its drum track is left out: it misses hi-hats, our drum pass finds them."""
+    import dettato
+    import pretty_midi
+    if not dettato.installed():
+        raise SystemExit("Dettato is not installed in ~/.local/share/forge/ears; choose Basic Pitch")
+    low, high = float(inputs.get("low_hz") or 0), float(inputs.get("high_hz") or 0)
+    hz = lambda p: 440 * 2 ** ((p - 69) / 12)
+    midi, notes, tracks = pretty_midi.PrettyMIDI(initial_tempo=float(inputs.get("bpm") or 120)), [], []
+    for t in dettato.transcribe(inputs["audio"]):
+        kept = [n for n in t["notes"] if hz(n["pitch"]) >= low and (not high or hz(n["pitch"]) <= high)]
+        if t["is_drum"] or not kept:
+            continue
+        part = pretty_midi.Instrument(program=t["program"], name=t["name"])
+        part.notes = [pretty_midi.Note(velocity=max(1, int(n["velocity"] * 127)), pitch=n["pitch"], start=n["start"], end=n["end"]) for n in kept]
+        midi.instruments.append(part)
+        tracks.append({"name": t["name"], "program": t["program"], "notes": len(kept)})
+        notes += [{**n, "name": f"{NAMES[n['pitch'] % 12]}{n['pitch'] // 12 - 1}", "instrument": t["name"]} for n in kept]
+    notes.sort(key=lambda n: (n["start"], n["pitch"]))
+    midi.write(str(outdir / "notes.mid"))
+    (outdir / "notes.json").write_text(json.dumps(notes, indent=0))
+    sample, took = instrument_sample(inputs["audio"], notes, outdir), round(time.time() - started, 1)
+    counts = {}
+    for n in notes:
+        counts[NAMES[n["pitch"] % 12]] = counts.get(NAMES[n["pitch"] % 12], 0) + 1
+    say(f"{len(notes)} notes in {took} s: " + (", ".join(f"{t['name']} ({t['notes']})" for t in tracks) or "none"))
+    print(json.dumps({"files": ["notes.mid", "notes.json", *([sample["file"]] if sample else [])], "data": {
+        "sample": sample, "level_db": level_db(inputs["audio"]), "tracks": tracks,
+        "model": "Dettato", "model_licence": "Apache 2.0", "kind": "pitched", "notes": len(notes), "seconds": took,
+        "lowest": min(notes, key=lambda n: n["pitch"])["name"] if notes else None,
+        "highest": max(notes, key=lambda n: n["pitch"])["name"] if notes else None,
+        "pitch_classes": dict(sorted(counts.items(), key=lambda kv: -kv[1]))}}))
+
+
 def main():
     job = json.loads(sys.stdin.read())
     inputs, outdir = job["inputs"], Path(job["outdir"])
     started = time.time()
     if inputs.get("kind") == "drums":
         return drum_main(inputs, outdir, started)
+    if inputs.get("engine", "dettato") == "dettato":
+        return dettato_main(inputs, outdir, started)
+    from basic_pitch import FilenameSuffix, build_icassp_2022_model_path
+    from basic_pitch.inference import predict
     _, midi, events = predict(
         inputs["audio"], build_icassp_2022_model_path(FilenameSuffix.onnx),
         onset_threshold=float(inputs.get("onset", 0.5)), frame_threshold=float(inputs.get("frame", 0.3)),
@@ -113,5 +149,5 @@ def main():
         "highest": max(notes, key=lambda n: n["pitch"])["name"] if notes else None,
         "pitch_classes": dict(sorted(counts.items(), key=lambda kv: -kv[1]))}}))
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))   # run with -I: drums.py sits beside this file
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # run with -I: drums.py and dettato.py sit beside this file
 main()

@@ -1,7 +1,7 @@
 """A finished sound turned into an Audio editor song that can be edited note by note.
 
-The stem split tool (Demucs) splits it; the To notes tool turns each stem into notes
-(Basic Pitch for pitched stems, the drum pass for drums), and cuts a sample of each
+The stem split tool splits it; the To notes tool turns each stem into notes
+(Dettato for pitched stems, the drum pass for drums), and cuts a sample of each
 stem's own sound: one clean note for a pitched stem, one hit per drum. The song gets
 one notes track per stem that has notes, played by that sample, with the stem itself
 kept as the track's stem (off: switch it on to hear the original part in place of the

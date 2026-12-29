@@ -31,7 +31,8 @@ NON_COMMERCIAL = {
     "talking-rig": ({"model": {"flux2-klein-9b", "9b"}}, KLEIN_9B, "allowed"),
     "expressive-speech": ({"model": {"higgs3"}}, "Higgs Audio v3: research and non-commercial licence", "check"),
     "depth-map": ({"model": {"large"}}, "Depth Anything V2 Large: CC BY-NC 4.0", "check"),
-    "yue2-song": (None, "YuE2: weights CC BY-NC 4.0", "check"),
+    "yue2-song": (None, "YuE2: weights CC BY-NC 4.0; the maker's MODEL_LICENSE (read 2026-12-29) lets individuals "
+                  "sell the songs they make, companies need a licence", "check"),
 }
 
 

@@ -1,10 +1,42 @@
 # Research
 
-Every model, repository and dataset ForgeHorde has looked at: what it is, its licence, how well it fits (1 to 5), what it took, and the verdict. Trials not yet run are tracked in [issue #42](https://github.com/msmalley/forgehorde/issues/42); write-ups of runs are in `docs/trials/`.
+Every model, repository and dataset ForgeHorde has looked at: what it is, its licence, how well it fits (1 to 5), what it took, and the verdict. Trials not yet run are tracked in the open issues: music in [#58](https://github.com/Moddable-Games/forgehorde/issues/58), 3D in [#40](https://github.com/Moddable-Games/forgehorde/issues/40), sprites in [#12](https://github.com/Moddable-Games/forgehorde/issues/12); write-ups of runs are in `docs/trials/`.
 
 Licences were checked on the date given; check again before shipping anything built on them.
 
-## Latest round (2026-11-30): talking heads, expressive speech, layers
+## Latest round (2026-12-29): music, 3D and effects
+
+Licences read from each repository or model card on the day. "To try" means tracked in an issue, nothing run yet.
+
+| Name | Licence | Result |
+|---|---|---|
+| [ACE-Step 1.5](https://github.com/ACE-Music/ACE-Step-1.5) | MIT | Already installed; upstream has only a README change since our commit. LoRA training supports Apple GPUs, but its guide asks for 16 GB of GPU memory and typically uses 17 |
+| [ACE Music v1 Flash](https://github.com/ACE-Music/ACE-Music-V1-Flash) | Apache 2.0 | To try (#58): songs with vocals on MLX, voice and style from a reference song, takes LoRAs |
+| [Dettato](https://github.com/kobimusic/dettato) | Apache 2.0 (code and weights) | In use: default of the To notes tool. Note F1 0.82 to 0.99 on three of our songs, Basic Pitch 0.26 to 0.64 (`trials/dettato-stem-fission.md`) |
+| [Stem Fission](https://github.com/facebookresearch/stem-fission) | MIT (code and weights) | In use: default of the Stems tool, 5 to 12 dB cleaner than Demucs on our test song. Its reverb remover for vocals is untried (#58) |
+| [YuE2-RS-FTW 4.6B](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2) | CC BY-NC-SA 4.0; individuals may sell their songs | To try (#58) |
+| [Neume Singer Flash](https://github.com/neumosys/neume-singer-flash) | Code GPL 3.0, weights CC BY-NC 4.0 | To try (#58), private use: a melody and lyrics in a chosen voice |
+| [Overtone](https://github.com/fakerybakery/overtone) | Apache 2.0 | To try (#58): bandwidth back from low-bitrate audio; experimental |
+| [DeFormer](https://github.com/facebookresearch/DeFormer) | CC BY-NC 4.0 | Rejected: non-commercial, set up for CUDA only |
+| [GNM Body](https://github.com/google/GNM) | Apache 2.0 | To try (#33): a poseable human with 64 joints |
+| [Mazat](https://github.com/maravillalabs/mazat) | MIT | To try (#33): rigged VRM characters, MCP server |
+| [ProceduralBuildingsThreeJS](https://github.com/achrefelouafi/ProceduralBuildingsThreeJS), [citygen](https://github.com/hxtnv/citygen) | MIT | To try (#40): city scenes |
+| [PBR Surface Library](https://github.com/corysimmons/pbr) | MIT | To try (#40): 667 tileable materials |
+| [cozywater](https://github.com/LeanEntropy/cozywater), [Facade Crafter](https://github.com/achrefelouafi/Facade-crafter-threejs), [hypbr](https://github.com/wrong-nebula/hypbr), [Bloodshot](https://github.com/anomalyco/bloodshot) | MIT | Optional extras (#40) |
+| [slashfx](https://github.com/KanghyuckMoon/slashfx), [pixelfx-extended](https://github.com/hanhandi-git/pixelfx-extended) | MIT | To try (#12): sprite effects |
+| [xsheet-studio](https://github.com/lovemage/xsheet-studio) | MIT | To try (#36): layered stills animated to a voice |
+| [vfx-forge](https://github.com/kevintngo/vfx-forge) | MIT | Optional: 15 heavy WebGL2 effect scenes, possible video plates |
+| [llama.cpp MoE cache](https://llama.app/docs/moe-cache) | MIT (llama.cpp) | To try (#46): models bigger than memory, experts streamed from disk |
+| [FLiTo](https://huggingface.co/apple/FLiTo) | Apple ML Research licence | Rejected: runs on Apple silicon, but research only, no product use |
+| [ActionMeshV2](https://huggingface.co/facebook/ActionMeshV2) | FAIR non-commercial research | Rejected: also needs NVIDIA |
+| [SUPRA-Tex](https://github.com/Supra-3D/SUPRA-Tex) | MIT | Rejected: Linux and NVIDIA only |
+| [Qwen-SVG](https://github.com/QwenLM/Qwen-SVG) | None stated | Nothing to run: paper only, no weights |
+| [img2threejs](https://github.com/img2threejs/img2threejs) | Apache 2.0 | Rejected again at 2.6.0: it needs a hosted coding agent |
+| [comfy-sprite-lab](https://github.com/themessie/comfy-sprite-lab) | MIT code | Rejected as a tool (needs ComfyUI); its clean-up rules are noted in #12 |
+| [Patinel](https://github.com/egenbearo1986/patinel-shader) | GPL 3.0 | Rejected: its release targets Windows |
+| [MikuDanceStudio](https://github.com/jstzwj/MikuDanceStudio) | MIT | Rejected: Windows and DirectX only |
+
+## Round of 2026-11-30: talking heads, expressive speech, layers
 
 Asked for: talking heads that run locally, and speech that can laugh, whisper and act in the same voice. Licences read from each repository's LICENSE file and model card on the day.
 
@@ -58,7 +90,7 @@ Asked for: talking heads that run locally, and speech that can laugh, whisper an
 - Licence: Apache 2.0 (GitHub API)
 - Fit: Notes from samples, stems or a hum into lmms-song.py plans and a future DAW.
 - Effort: basic-pitch 0.4.0 installed without its TensorFlow pin (no build for Python 3.12 on macOS) and run on onnxruntime; needs setuptools<81 for resampy. Needs: The music venv.
-- Next: Done: audio-notes tool. Checked: the bass stem of APARTMENT_01 against MUS_APT_01, 48 of 49 notes the chord root or fifth.
+- Next: Done: audio-notes tool, the quick choice since Dettato became its default (2026-12-29). Checked: the bass stem of APARTMENT_01 against MUS_APT_01, 48 of 49 notes the chord root or fifth.
 - Checked: 2026-11-16: licence from the GitHub API; used
 
 ### [BiRefNet](https://huggingface.co/ZhengPeng7/BiRefNet)
@@ -90,7 +122,7 @@ Asked for: talking heads that run locally, and speech that can laugh, whisper an
 - Licence: MIT (GitHub API); the weights repositories on Hugging Face (adefossez/HTDemucs, HTDemucs-6s) state none of their own
 - Fit: Stems are the editable form of a mix: our renders, library samples and generated songs split for LMMS or a DAW, and single instruments for Basic Pitch.
 - Effort: pip install demucs 4.1.0 in the music venv; weights fetched once. Needs: ~/.local/share/forge/music-venv (torch 2.15, MPS).
-- Next: Done: stem-split tool. Time a full song through the queue (a direct test beside a 15 GB image job took 469 s for 30 s of audio).
+- Next: Done: stem-split tool, used for six parts and quick runs since Stem Fission became its default (2026-12-29). Time a full song through the queue (a direct test beside a 15 GB image job took 469 s for 30 s of audio).
 - Checked: 2026-11-16: licence from the GitHub API; used
 
 ### [Depth Anything V2](https://github.com/DepthAnything/Depth-Anything-V2)
@@ -312,7 +344,7 @@ Asked for: talking heads that run locally, and speech that can laugh, whisper an
 - Fit: A second opinion beside ACE-Step for songs with vocals; non-commercial weights, so comparison only.
 - Effort: Several models (MERT2, SheetSage2, VAE) in the pipeline; Mac support unconfirmed. Needs: A runtime for the GGUF build or PyTorch on MPS.
 - Result: 2026-12-04, yue2-infer 0.1.6 in PyTorch on MPS with --low-vram: the same lyrics as the ACE-Step test sung word for word (Whisper check), 137 s of song in about 13 minutes at 8.5 GB peak (ACE-Step: 60 s in under 3 minutes at 25 GB). Mark rated it exceptional, so it became the Song tool (tools/yue2-song), non-commercial like Anima.
-- Checked: 2026-11-16: weights licence read from the Hugging Face tags (cc-by-nc-4.0); code licence from the GitHub API (Apache 2.0). 2026-12-04: MODEL_LICENSE in the repository read (CC BY-NC 4.0)
+- Checked: 2026-11-16: weights licence read from the Hugging Face tags (cc-by-nc-4.0); code licence from the GitHub API (Apache 2.0). 2026-12-04: MODEL_LICENSE in the repository read (CC BY-NC 4.0). 2026-12-29: read again; since 2026-09-16 it also lets individual creators publish and sell the songs they make, while companies need a commercial licence
 
 ### [Z-Image-Turbo Fun ControlNet Union 2.1](https://huggingface.co/alibaba-pai/Z-Image-Turbo-Fun-Controlnet-Union-2.1)
 
