@@ -47,6 +47,12 @@ No key: 401. Missing scope: 403 with the scope named. Every call, allowed or not
 | `POST /api/uploads` | run-tools | the image's bytes as the body (PNG, JPEG, WebP, GIF, up to 25 MB) -> `{id}` for an image input |
 | `GET /api/uploads/{id}` | read-outputs | an uploaded image |
 | `POST /api/tools/{id}/run` | run-tools | `{inputs: {...}, collection?, label?}` -> the queued job; image and audio inputs take an upload id or `job:<job id>/<file>`; `collection` (a trial, a batch) and `label` (this run's place in it) group runs on the Gallery page; `person` (a People id, on tools with `"people": true`) records who the run draws and refuses inputs that break their rules (gendered words for a neutral character, a hidden face guarded neither in the prompt nor in Avoid) |
+| `GET /api/recipes` | any key | recipes: chains of tools for a batch, with steps and `needs` (what each item must have: `file` kind, `text`, `person`) |
+| `PUT /api/recipes`, `DELETE /api/recipes/{id}` | run-tools | `{recipe: {id?, name, description, steps}}`; a step is `{tool, name?, inputs?, takes?, result?, approve?, person_media?, hidden_face?}` (all explained in `server/forge/recipes.py`). Shipped recipes stay; saving one under its id makes your own copy |
+| `POST /api/recipes/{id}/run` | run-tools | `{items: [{label?, file?, text?, person?}], collection?, priority?}` -> the run; every step is an ordinary job, queued when the step before it is settled |
+| `GET /api/recipe-runs`, `GET /api/recipe-runs/{id}` | read-outputs | runs and their cells (item by step: `state`, `job`, `files`, `pick`, `error`); `?waiting=true`: only runs with something to approve |
+| `POST /api/recipe-runs/{id}/decide` | admin | `{item, step, action: approve\|reject\|again, pick?}`, counted from 0; with run-tools a failed step can be tried again, nothing else |
+| `POST /api/recipe-runs/{id}/stop`, `DELETE /api/recipe-runs/{id}` | run-tools | cancel what is queued and running; forget a finished run (its files stay) |
 | `GET /api/sprites` | read-outputs | Sprite editor documents, newest first: `{id, name, width, height, fps, frames, layers, rev, by, updated}` |
 | `GET /api/sprites/{id}` | read-outputs | one sprite: `layers` (bottom to top: `{id, name, visible, opacity}`), `frames` (`{cels: {<layer id>: PNG data URL}, ms?}`, a missing cel is empty; `ms` 10-10000 overrides fps), `tags` (`[{name, from, to}]` frame indexes), `palette`, `rev`, `sheet` (frames flattened in one row) |
 | `GET /api/sprites/{id}/sheet.png` | read-outputs | that sheet as a PNG |

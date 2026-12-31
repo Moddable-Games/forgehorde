@@ -1,0 +1,29 @@
+[
+ {"id": "faceset-talking-head", "name": "Faceset and talking head",
+  "description": "For everyone on the People page: a photoreal faceset from their kept picture, then, once you approve it, a talking head from its neutral face and their own voice. People whose face is never shown get the hidden-face version and no talking head.",
+  "steps": [
+   {"tool": "faceset", "name": "Faceset", "inputs": {"words": "{words}", "style": "photo", "model": "flux2-klein-9b"},
+    "takes": {"character": "person.picture"}, "result": "01-neutral.png", "approve": true, "person_media": "reference", "hidden_face": {"face": "hidden"}},
+   {"tool": "talking-head", "name": "Talking head", "takes": {"portrait": "step.1", "speech": "person.voice"},
+    "person_media": "clip", "hidden_face": "skip"}]},
+ {"id": "props-from-a-list", "name": "Cut-out props from a list",
+  "description": "One line each: a picture of the thing on a plain background, you pick the best of two, then it is cut out.",
+  "steps": [
+   {"tool": "image-models", "name": "Picture", "inputs": {"prompt": "{text}, one single object, centred, plain light grey background, soft even light", "model": "z-image-turbo", "shape": "square", "count": 2}, "approve": true},
+   {"tool": "birefnet-cutout", "name": "Cut out", "inputs": {"trim": "trim"}, "takes": {"image": "step.1"}, "result": "cutout.png"}]},
+ {"id": "cut-out-vectorise", "name": "Cut out and vectorise",
+  "description": "Pictures to clean vector artwork without their background.",
+  "steps": [
+   {"tool": "birefnet-cutout", "name": "Cut out", "inputs": {"trim": "trim"}, "takes": {"image": "item"}, "result": "cutout.png"},
+   {"tool": "vectorise", "name": "Vectorise", "inputs": {"engine": "vtracer"}, "takes": {"image": "step.1"}, "result": "vector.svg"}]},
+ {"id": "cut-out-print", "name": "Cut out and upscale for print",
+  "description": "Pictures cut out, checked by you, then enlarged with new fine detail for print.",
+  "steps": [
+   {"tool": "birefnet-cutout", "name": "Cut out", "inputs": {"trim": "trim"}, "takes": {"image": "item"}, "result": "cutout.png", "approve": true},
+   {"tool": "print-upscale", "name": "Upscale", "takes": {"image": "step.1"}}]},
+ {"id": "stems-notes", "name": "Melody notes from songs",
+  "description": "Splits each song into stems, then reads the notes of the melody stem (everything but voice, bass and drums) as MIDI.",
+  "steps": [
+   {"tool": "stem-split", "name": "Stems", "takes": {"audio": "item"}},
+   {"tool": "audio-notes", "name": "Notes", "takes": {"audio": "step.1:other.wav"}}]}
+]

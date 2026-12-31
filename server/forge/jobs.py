@@ -56,6 +56,7 @@ _start_lock = threading.Lock()   # an edit and the worker starting that job neve
 _runners = {}   # kind -> async function(job, outdir) returning a result dict
 _stoppers = {}  # running job id -> function that stops its work (set by the runner)
 _cancelled = {}  # job id -> who cancelled it
+_enders = []     # called with every job that ends (recipes move on to their next step)
 
 
 # While any job runs, the Mac must not idle-sleep: sleep pauses every process,
@@ -78,6 +79,19 @@ def _hold_awake(on):
         _awake["busy"] = 0
         proc.terminate()
         _awake["proc"] = None
+
+
+def on_end(fn):
+    """fn(job) runs after each job ends: done, failed or cancelled."""
+    _enders.append(fn)
+
+
+def _ended(job):
+    for fn in _enders:
+        try:
+            fn(job)
+        except Exception as e:   # a listener must never stop the queue
+            events.record("error", job["kind"], f"after the job ended: {e}", detail=traceback.format_exc(limit=5), job=job["id"])
 
 
 def register(kind, runner):
@@ -386,6 +400,8 @@ def cancel(job_id, who):
     elif stop := _stoppers.get(job_id):
         stop()
     events.record("info", job["kind"], f"cancelled by {who}", job=job_id)
+    if job["status"] == "cancelled":   # a running one ends in its worker
+        _ended(job)
     return job
 
 
@@ -454,6 +470,7 @@ async def worker(lane):
         elif job["status"] == "failed":
             events.record("error", job["kind"], f"failed after {took}: {job['error'][:200]}",
                           detail="\n".join(job["log"][-40:]) + "\n\n" + job.get("trace", ""), job=job_id)
+        await asyncio.to_thread(_ended, job)
 
 
 def start():

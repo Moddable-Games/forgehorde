@@ -97,6 +97,12 @@ def _filed():
     return out
 
 
+def _results(tool, result):
+    """The patterns naming a run's own results: the run's ("items" in its data, as a design's
+    layers for a film say), else its tool's."""
+    return (result.get("data") or {}).get("items") or (tool or {}).get("results")
+
+
 def _items_and_parts(files, results):
     """_split, then a result with no item kind of its own (a GLB kept beside a picture) moves
     to the parts, so it is listed with that item and goes with it when the item is deleted."""
@@ -126,7 +132,7 @@ def listing(job_id=None):
         editor = EDITOR_RESULTS.get(job["params"]["tool"])
         if editor and not tool:
             tool = {"id": job["params"]["tool"], "name": editor[0], "results": editor[1]}
-        shown, extra = _items_and_parts(result.get("files", []), (tool or {}).get("results"))
+        shown, extra = _items_and_parts(result.get("files", []), _results(tool, result))
         parts = [{"file": f, "kind": PART_KINDS.get(Path(f).suffix.lower(), "file"), "url": f"/api/outputs/{job['id']}/{f}",
                   "thumb": f"/api/thumbs/{job['id']}/{f}" if KINDS.get(Path(f).suffix.lower()) == "image" else None}
                  for f in extra if output_path(job["id"], f)]
@@ -184,7 +190,7 @@ def delete_plan(keys):
         editor = EDITOR_RESULTS.get(job["params"]["tool"])
         if editor and not tool:
             tool = {"results": editor[1]}
-        shown, extra = _items_and_parts((job.get("result") or {}).get("files", []), (tool or {}).get("results"))
+        shown, extra = _items_and_parts((job.get("result") or {}).get("files", []), _results(tool, job.get("result") or {}))
         if not [f for f in shown if f not in going and output_path(job_id, f)]:
             parts += [f"{job_id}/{f}" for f in extra if output_path(job_id, f)]
     return list(keys), parts

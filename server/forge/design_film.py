@@ -77,6 +77,7 @@ def _draw(doc, page, who):
     kept = renders.keep("design-editor", f"{doc['name']}: layers for a film", "page.png", page_picture, None, None,
                         {"design": doc["id"], "rev": doc.get("rev"), "page": page["id"], "format": "film"},
                         {"design": doc["id"], "rev": doc.get("rev"), "page": page["id"], "sources": sources,
+                         "items": ["page.png"],   # the layers are its parts in the Gallery
                          "licences": licences.report(sources)}, who, doc.get("set") or "Designs", files)
     return frame, found, kept["job"]
 

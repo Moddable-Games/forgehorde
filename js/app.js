@@ -7,6 +7,7 @@ import * as chat from "./chat.js";
 import * as compare from "./compare.js";
 import * as bench from "./bench.js";
 import * as tools from "./tools.js";
+import * as recipes from "./recipes.js";
 import * as jobs from "./jobs.js";
 import * as keys from "./keys.js";
 import * as logs from "./logs.js";
@@ -24,14 +25,14 @@ import * as cast from "./cast.js";
 import * as places from "./places.js";
 import * as scripts from "./scripts.js";
 
-const PAGES = { chat, compare, bench, tools, gallery, cast, places, scripts, sprite, audio, video, design, scene, jobs, corpus, evals, keys, logs, docs, search };
+const PAGES = { chat, compare, bench, tools, recipes, gallery, cast, places, scripts, sprite, audio, video, design, scene, jobs, corpus, evals, keys, logs, docs, search };
 
 // section -> its pages, in tab order, with each page's tab label. Sections are named
 // for the work done there (Plan, Define, Ideate...; the Ideate section keeps its old key "design"); page addresses stay as they were.
 const SECTIONS = {
   plan: [["chat", "Chat"], ["compare", "Compare"]],   // Chat is also the guide to ForgeHorde (Uses ForgeHorde: assistant.py runs its tools); Chat and Compare are the model test bench
   define: [["cast", "People"], ["places", "Places"], ["scripts", "Scripts"]],   // who, where and what happens: characters and locations as their own objects (roadmap 9), stories as Markdown
-  design: [["tools", "Tools"]],    // second row: tool types (toolTypes below)
+  design: [["tools", "Tools"], ["recipes", "Recipes"]],    // second row: tool types (toolTypes below)
   edit: [["sprite", "Sprite"], ["audio", "Audio"], ["video", "Video"], ["design", "Design"], ["scene", "Scene"]],   // our own editors for tool outputs, agents edit the same documents (roadmap 7)
   curate: [["gallery", "Gallery"]],
   analyze: [["jobs", "Jobs"], ["evals", "Evals"], ["bench", "Bench"], ["corpus", "Corpus"]],   // Jobs keeps its filters on its own page and the reviews waiting on you; roadmap and research live in docs/ and GitHub issues
@@ -45,8 +46,9 @@ const SECTION_OF = Object.fromEntries(Object.entries(SECTIONS).flatMap(([s, page
 async function secondRow(section, name, rest) {
   if (section === "design") {
     const all = await toolList();
-    const current = all.find((t) => t.id === rest[0])?.category || rest[0] || tools.types(all)[0];
-    return tools.types(all).map((type) => [`#tools/${type}`, tools.typeLabel(type), type === current]);
+    const current = name === "recipes" ? null : all.find((t) => t.id === rest[0])?.category || rest[0] || tools.types(all)[0];
+    return [...tools.types(all).map((type) => [`#tools/${type}`, tools.typeLabel(type), type === current]),
+      ["#recipes", "Recipes", name === "recipes"]];   // chains of those tools
   }
   return SECTIONS[section].map(([p, label]) => [`#${p}`, label, p === name]);
 }

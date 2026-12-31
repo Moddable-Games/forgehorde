@@ -43,6 +43,7 @@ A tool is a folder in `tools/` with a manifest and a script. ForgeHorde finds it
 - `"people": true` marks a tool that draws characters (Generate, Redraw, video): its form gets a Person box that fills the prompt, tags, Avoid list and a kept picture from the People page, and the run records the person (`person` in the run request). A run naming a person is refused when its inputs break that person's rules: gendered words for a neutral character, or a hidden face guarded neither in the prompt ("The face is always hidden") nor in an `avoid` or `negative` input.
 - Inputs are checked against the manifest before a job is queued: unknown names, out-of-range numbers and values not in the choices are refused.
 - `licence` and `source` show on the tool's page. Fill them in from the source, not from memory.
+- Add each model the tool offers to `catalog/hosting.json`: may its outputs be used commercially, and may it be run as a hosted service for others? The tool's page shows the answer, and `tests/test_hosting.py` fails for a tool without one. A model served by a provider also falls under that provider's own terms, which can differ from the model's licence: [Cloudflare's developer platform terms](https://www.cloudflare.com/service-specific-terms-developer-platform/) for Workers AI, [fal's terms of service](https://fal.ai/legal/terms-of-service) for fal. Read both before offering anything.
 
 ## run.py
 

@@ -7,13 +7,16 @@ import { el, get, send } from "./api.js";
 const when = (t) => new Date(t * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export async function reviewsPanel() {
-  const items = await get("/api/reviews").catch(() => []);
+  const [items, batches] = await Promise.all([get("/api/reviews").catch(() => []),
+    get("/api/recipe-runs?waiting=true").catch(() => [])]);   // recipes with results to approve
   const open = items.filter((r) => r.status === "waiting");
   const done = items.filter((r) => r.status !== "waiting");
   const panel = el("section.panel.panel-pad.reviews", {},
     el("div.panel-head", {}, el("h2", {}, "Waiting on you"),
-      el("span.pill" + (open.length ? ".warn" : ".ok"), {}, open.length ? `${open.length} open` : "nothing open")),
-    open.length ? el("ul.plain.review-list", {}, open.map(card)) : el("p.empty.small", {}, "No reviews or decisions waiting."),
+      el("span.pill" + (open.length + batches.length ? ".warn" : ".ok"), {}, open.length + batches.length ? `${open.length + batches.length} open` : "nothing open")),
+    batches.length ? el("ul.plain.review-list", {}, batches.map((b) => el("li.review", {},
+      el("strong", {}, `${b.recipe}: ${b.count} to approve`), el("p.small", {}, el("a", { href: `#recipes/run/${b.id}` }, b.collection))))) : null,
+    open.length ? el("ul.plain.review-list", {}, open.map(card)) : batches.length ? null : el("p.empty.small", {}, "No reviews or decisions waiting."),
     done.length ? el("details", {}, el("summary.small", {}, `Decided (${done.length})`),
       el("ul.plain.review-list", {}, done.map(decided))) : null);
   return panel;

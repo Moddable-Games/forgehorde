@@ -26,6 +26,7 @@ PAGES = [
     ("Define", "#places", "Places", "locations, kept the same way as People"),
     ("Define", "#scripts", "Scripts", "stories in Markdown (comic issues, scenes, lore)"),
     ("Ideate", "#tools/<tool id>", "Tools", "every model wrapped as a form: image, audio, video, 3D, map tools; a run waits its turn on the queue"),
+    ("Ideate", "#recipes", "Recipes", "saved chains of tools run on a batch of files, texts or people, with approval steps"),
     ("Edit", "#sprite", "Sprite", "pixel editor: layers, frames, motion and shape tweens, effects, GIF/WebP export"),
     ("Edit", "#audio", "Audio", "our own DAW: clips, notes, drum machine, LMMS both ways"),
     ("Edit", "#video", "Video", "timeline editor: clips, ISF effects, captions, render to MP4"),

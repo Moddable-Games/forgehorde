@@ -13,7 +13,7 @@ import time
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-from . import audit, backends, bench, brands, cast, locations, conversations, design_film, design_layers, design_trace, design_out, design_psd, design_render, designs, events, films, fonts, jobs, lmms, songs, sprites, tools, uploads
+from . import audit, backends, bench, brands, cast, locations, conversations, design_film, design_layers, design_trace, design_out, design_psd, design_render, designs, events, films, fonts, jobs, lmms, recipes, songs, sprites, tools, uploads
 from . import bake as bake_fx
 from .auth import current, identify
 from . import codemode, mcp_skills, mcp_tasks
@@ -271,6 +271,43 @@ async def queue() -> dict:
     (an overnight job outside the overnight window is marked held). overnight: the window, whether it
     is open, and the last morning summary of what ran and what failed."""
     return jobs.queue() | {"overnight": jobs.overnight()}
+
+
+@server.tool()
+@_logged("list_recipes", "read-outputs")
+async def list_recipes() -> list[dict]:
+    """Recipes: saved chains of tools for a batch, with their steps and what each item needs
+    (needs: file kind, text, person)."""
+    return recipes.listing()
+
+
+@server.tool()
+@_logged("save_recipe", "run-tools")
+async def save_recipe(recipe_json: str) -> dict:
+    """Create (no "id") or replace a saved recipe: {name, description, steps: [{tool, name, inputs, takes:
+    {file input: "item" | "step.1" | "step.1:<file>" | "person.picture" | "person.voice"}, result, approve,
+    person_media, hidden_face}]}. {text} in a text input is the item's text, {words} the person's description."""
+    return recipes.save(json.loads(recipe_json), current.get().name)
+
+
+@server.tool()
+@_logged("run_recipe", "run-tools")
+async def run_recipe(recipe_id: str, items_json: str, collection: str = "", priority: str = "normal") -> dict:
+    """Run a recipe on a batch: items_json is a list of {label?, file?, text?, person?}. Each step is an
+    ordinary job in the queue. Steps marked approve wait for the owner (#recipes/run/<id>). Returns the run."""
+    return await asyncio.to_thread(recipes.start, recipe_id, json.loads(items_json), current.get().name, collection or None, priority)
+
+
+@server.tool()
+@_logged("recipe_run", "read-outputs")
+async def recipe_run(run_id: str = "") -> dict | list:
+    """One recipe run with every item's state per step, its jobs and files; without an id, all runs."""
+    if not run_id:
+        return recipes.runs()
+    run = recipes.run_get(run_id)
+    if not run:
+        raise ValueError("no such run")
+    return run
 
 
 @server.tool()

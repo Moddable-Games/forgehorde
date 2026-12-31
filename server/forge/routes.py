@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 
 from . import bake as bake_fx
 from . import token_count
-from . import assistant, audit, backends, brands, cast, curation, drumkits, scripts, usage, locations, isf, bench, design_film, design_layers, design_out, design_trace, design_psd, design_render, designs, fonts, gallery, conversations, corpus, evals, films, events, history, jobs, keys, lmms, lmms_export, lmms_import, memory, ladder, pages, pixelfx, places, retrieve, reviews, scene_editor, scenes, search, song_from_audio, songs, sprites, tools, uploads, wam
+from . import assistant, audit, backends, brands, cast, curation, drumkits, scripts, usage, locations, isf, bench, design_film, design_layers, design_out, design_trace, design_psd, design_render, designs, fonts, gallery, conversations, corpus, evals, films, events, history, jobs, keys, lmms, lmms_export, lmms_import, memory, ladder, pages, pixelfx, places, recipes, retrieve, reviews, scene_editor, scenes, search, song_from_audio, songs, sprites, tools, uploads, wam
 from .auth import Caller, caller, scoped
 from .config import CATALOG, DATA, VERSION
 
@@ -30,7 +30,7 @@ async def status(c: Caller = Depends(caller)):
             "ollama": any(m["backend"] == "ollama" for m in models),
             "models": len(models), "tools": len(tools.listing()),
             "queue": [{"id": j["id"], "kind": j["kind"], "status": j["status"]} for j in queue],
-            "waiting": len(reviews.listing(True)),   # reviews waiting on the owner: the badge by the logo
+            "waiting": len(reviews.listing(True)) + len(recipes.waiting()),   # reviews waiting on the owner: the badge by the logo
             "memory": await memory.now()}
 
 
@@ -256,6 +256,91 @@ def tool_run(tool_id: str, body: ToolRun, c: Caller = Depends(scoped("run-tools"
         return tools.submit(tool_id, body.inputs, c.name, body.collection, body.label, body.priority, body.person)
     except ValueError as e:
         raise HTTPException(400, str(e))
+
+
+# ---- recipes: chains of tools on a batch (server/forge/recipes.py) ------------------
+
+def _said(fn, *args):
+    try:
+        return fn(*args)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@api.get("/recipes")
+def recipe_list(c: Caller = Depends(caller)):
+    """Every recipe with its steps and what each item of a batch needs (file, text, person)."""
+    return recipes.listing()
+
+
+class RecipeIn(BaseModel):
+    recipe: dict
+
+
+@api.put("/recipes")
+def recipe_save(body: RecipeIn, c: Caller = Depends(scoped("run-tools"))):
+    return _said(recipes.save, body.recipe, c.name)
+
+
+@api.delete("/recipes/{rid}")
+def recipe_delete(rid: str, c: Caller = Depends(scoped("run-tools"))):
+    return {"deleted": _said(recipes.delete, rid)}
+
+
+class RecipeRun(BaseModel):
+    items: list[dict]                 # {label?, file?, text?, person?}
+    collection: str | None = None     # default: the recipe's name and the date
+    priority: str = "normal"
+
+
+@api.post("/recipes/{rid}/run")
+def recipe_run(rid: str, body: RecipeRun, c: Caller = Depends(scoped("run-tools"))):
+    """Run a recipe on a batch: every step is an ordinary tool run in the queue. Returns the run."""
+    return _said(recipes.start, rid, body.items, c.name, body.collection, body.priority)
+
+
+@api.get("/recipe-runs")
+def recipe_runs(waiting: bool = False, c: Caller = Depends(scoped("read-outputs"))):
+    """Runs, newest first; waiting=true: only those with something for the owner to approve."""
+    return recipes.waiting() if waiting else recipes.runs()
+
+
+@api.get("/recipe-runs/{run_id}")
+def recipe_run_get(run_id: str, c: Caller = Depends(scoped("read-outputs"))):
+    run = _said(recipes.run_get, run_id)
+    if not run:
+        raise HTTPException(404, "no such run")
+    return run
+
+
+class CellIn(BaseModel):
+    item: int
+    step: int                  # both counted from 0
+    action: str                # approve, reject or again
+    pick: str | None = None    # approve: which of its files goes on
+
+
+@api.post("/recipe-runs/{run_id}/decide")
+def recipe_decide(run_id: str, body: CellIn, c: Caller = Depends(scoped("run-tools"))):
+    """Approve, reject or try again. Approving and rejecting are the owner's (admin); an agent
+    may only try a failed step again."""
+    run = _said(recipes.run_get, run_id)
+    failed = run and 0 <= body.item < len(run["cells"]) and 0 <= body.step < len(run["cells"][body.item]) \
+        and run["cells"][body.item][body.step]["state"] == "failed"
+    if not (body.action == "again" and failed) and "admin" not in c.scopes:
+        raise HTTPException(403, "only the owner decides on a result")
+    return _said(recipes.decide, run_id, body.item, body.step, body.action, c.name, body.pick)
+
+
+@api.post("/recipe-runs/{run_id}/stop")
+def recipe_stop(run_id: str, c: Caller = Depends(scoped("run-tools"))):
+    return _said(recipes.stop, run_id, c.name)
+
+
+@api.delete("/recipe-runs/{run_id}")
+def recipe_run_delete(run_id: str, c: Caller = Depends(scoped("run-tools"))):
+    """Forget a finished run; its jobs and files stay."""
+    return {"deleted": _said(recipes.run_delete, run_id)}
 
 
 class TokenCount(BaseModel):

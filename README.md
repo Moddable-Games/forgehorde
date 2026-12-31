@@ -87,6 +87,11 @@ MIT, see [LICENSE](LICENSE). Models and bundled third-party code keep their own 
 ## Changelog
 
 #### 2026-12-31
+- Recipes: chains of tools run on a batch of files, texts or people, stage by stage, with approval steps where nothing goes on until you have picked; five to start with (faceset then talking head for everyone on the People page, props from a list, cut out and vectorise) and a builder for your own
+- Animate a design: each layer becomes a clip in the Video editor, moved and exported as a video or a GIF, and later changes to the design come in without losing the movement. Clips have blend modes
+- Video editor: effects made to react to sound (spectrums, waveforms) now listen to the film's sound, or to one track of it
+- Tool pages say whether each model may be offered as a hosted service, and on what conditions
+- Faceset and Talking head runs record who they are for, and accept people whose face is never shown when it is drawn hidden
 - Films and songs reach their loudness target: a true-peak limiter holds the peaks at -1 dBTP while the rest comes up (a music video that stalled at -19.3 LUFS now lands at -14.1), and each film's render checks say how hard it worked
 - Video editor: comic panels have controls (layouts with a gutter, border, colours, a pop-in, corners and edges to drag in the picture), and text can have a band behind it and pop in and out
 - Redraw as vector: previews draw gradients on ovals properly instead of solid black
