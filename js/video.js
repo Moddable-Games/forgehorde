@@ -841,8 +841,9 @@ function effectControls(c) {
   const shown = animated ? K.paramsAt(c, c.plugin, local) : c.params;
   return [
     FX.effectPicker(c.plugin, (id) => change(() => { c.plugin = id; c.params = {}; delete c.keys; }),
-      transition ? { kinds: ["transition"], label: "Transition" } : {}),
+      transition ? { kinds: ["transition"], label: "Transition" } : { sound: true }),
     FX.kindNote(c.plugin),
+    ...listenControl(c),
     ...FX.effectInputs(c.plugin, shown, (params, final) => {
       const apply = () => { if (animated) K.setAt(c, c.plugin, local, params, frame); else c.params = params; };
       if (final) change(apply, false);
@@ -854,6 +855,15 @@ function effectControls(c) {
       ? "Put its middle on the cut: it goes from the picture before the middle to the picture after it, over the clip's length. Its progress runs by itself; the other settings can be animated."
       : "The clip's opacity sets how strongly it shows; it works on every track below it."),
   ];
+}
+
+// Which sound an effect with sound inputs listens to.
+function listenControl(c) {
+  if (!ISF.hears(c.plugin)) return [];
+  const tracks = s.doc.tracks.filter((t) => t.kind === "audio");
+  if (!tracks.length) return [el("p.video-hint", {}, "This effect listens to a sound: add a sound track for it to follow.")];
+  return [field("Listens to", choice(c.sound || "", [["", "All the film's sound"], ...tracks.map((t) => [t.id, t.name])],
+    (v) => { if (v) c.sound = v; else delete c.sound; }))];
 }
 
 // The clip's animation: start it, or list its keys (go to one, how it moves on to the

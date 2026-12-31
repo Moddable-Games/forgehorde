@@ -21,7 +21,9 @@ what is under it), a **generator** (no picture input: makes its own) or a **tran
 (`startImage`, `endImage`, `progress`: from one picture to another). The Video editor offers
 filters and generators as effect clips and transitions as transition clips; the Design editor
 offers filters and generators, leaving out feedback effects (persistent buffers), which only
-show anything after many frames. Effects with sound inputs (`audio`, `audioFFT`) are not offered yet.
+show anything after many frames. Effects with sound inputs (`audio`: 1024 samples
+of waveform; `audioFFT`: 512 bins, -100 to -30 dB; left and right as two rows) are offered in the Video
+editor, where they follow the whole film or one sound track (`js/fx/sound.js`).
 
 Not every ISF file runs in a browser: some use desktop GLSL that WebGL 1 refuses (mixing
 ints and floats, array constructors). `check.js` compiles and draws every effect in the
@@ -36,7 +38,7 @@ Packs here:
 
 - `forgehorde/`: written for ForgeHorde: Rain, Snow, Fog, Motion; Halftone (one ink, duotone or CMYK screens, round, line or square dots), Bloom (bright parts glow out: threshold, quarter-size blur, screen mix), Feedback (each frame over the last, zoomed, turned, shifted, colour-turned; persistent, so video only) and Reaction Diffusion (Gray-Scott in four float buffers, four steps a frame, seeded from the picture's edges and reseeded when time goes back; coral, spots, mazes, worms; video only). The renderer's `IMG_` macros split their arguments at commas: put a computed coordinate in a variable first.
 - `vidvox/`: VIDVOX's whole ISF collection (MIT, unchanged): 207 filters, 52 generators,
-  68 transitions; 34 listed in `browser.json` as not running in WebGL, 7 need sound.
+  68 transitions; 34 listed in `browser.json` as not running in WebGL, 7 listen to the sound.
 
 ## Packs we do not bundle
 

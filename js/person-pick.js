@@ -45,10 +45,11 @@ export function personBox(fields, collection, startWith, fillNow) {
         get(`/api/cast/${id}/reference?pose=${encodeURIComponent(pose.value)}`)]);
       const name = who.selectedOptions[0].textContent;
       const done = [];
-      const prompt = fields.prompt?.input;
+      const words_in = fields.prompt || fields.words;   // Faceset asks who they are, not for a prompt
+      const prompt = words_in?.input;
       if (prompt) {
         // A prompt read in CLIP's 77 tokens (SDXL, Redraw: max_tokens) takes their tags alone; longer readers get the words too.
-        const parts = fields.prompt.spec.max_tokens && words.tags ? [words.tags] : [words.tags, words.prompt];
+        const parts = words_in.spec.max_tokens && words.tags ? [words.tags] : [words.tags, words.prompt];
         const block = parts.map((t) => (t || "").trim().replace(/[.,]$/, "")).filter(Boolean).join(". ") + ".";
         let rest = prompt.value;
         if (added.prompt && rest.startsWith(added.prompt)) rest = rest.slice(added.prompt.length);
@@ -71,6 +72,8 @@ export function personBox(fields, collection, startWith, fillNow) {
       const slot = fields.reference?.set ? fields.reference
         : Object.values(fields).find((f) => f.spec.type === "image" && f.set && !f.value());
       if (picture && slot) { slot.set(picture.src); done.push(pose.value ? `the ${pose.value} pose` : "their kept picture"); }
+      const face = fields.face?.input;   // Faceset: a face that is never shown is drawn that way
+      if (face && /face is always hidden/i.test(words.prompt || "")) { face.value = "hidden"; face.dispatchEvent(new Event("change")); done.push("Face never shown"); }
       if (!collection.value.trim()) collection.value = name;
       chosen = id;
       status.textContent = `${name}: ${done.join(", ") || "nothing to fill"}. Their rules are checked when the run is queued.`;

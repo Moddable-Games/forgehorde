@@ -31,7 +31,7 @@ import time
 from pathlib import Path
 
 from . import children, jobs, uploads
-from .config import SETTINGS
+from .config import ROOT, SETTINGS
 
 
 def _manifests():
@@ -50,7 +50,19 @@ def _manifests():
 def listing():
     """Every tool, in each tab row's own order ("order" in tool.json), then by name."""
     tools = sorted(_manifests().values(), key=lambda t: (t.get("order", 99), t["name"].lower()))
-    return [{k: v for k, v in t.items() if k != "dir"} for t in tools]
+    hosting = _hosting()
+    return [{k: v for k, v in t.items() if k != "dir"} | {"hosting": hosting.get(t["id"], [])} for t in tools]
+
+
+def _hosting():
+    """tool id -> its models' terms (catalog/hosting.json): [{model, licence, outputs, hosting, note}],
+    outputs and hosting (as a service for other people) being yes, conditions, no or unknown."""
+    found = {}
+    for e in json.loads((ROOT / "catalog" / "hosting.json").read_text())["entries"]:
+        for model, tool_ids in e["models"].items():
+            for tool_id in tool_ids:
+                found.setdefault(tool_id, []).append({"model": model} | {k: e[k] for k in ("licence", "outputs", "hosting", "note")})
+    return found
 
 
 def get(tool_id):

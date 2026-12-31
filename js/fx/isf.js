@@ -8,6 +8,7 @@
 // ready callback when it is, so the editor can draw again.
 
 import { get } from "../api.js";
+import { silence } from "./sound.js";
 
 let lib = null, libLoading = null;
 let list = null, listLoading = null;
@@ -39,6 +40,7 @@ export function catalogue() {
 }
 
 export const listing = () => list || [];
+export const hears = (id) => !!info(id)?.audio;   // has sound inputs
 export const info = (id) => (list || []).find((p) => p.id === id) || null;
 
 // The controls an effect shows, with defaults filled in (inputImage left out).
@@ -199,10 +201,15 @@ export async function prepare(id) {
 }
 
 // The renderer's JSON parser refuses headers other ISF hosts read (a key given twice,
-// trailing commas): parse leniently and write the header back as plain JSON.
+// trailing commas): parse leniently and write the header back as plain JSON. It has no sound
+// inputs either: those are declared as pictures, which is how they arrive (sound.js).
 function cleanHeader(fs) {
   return fs.replace(/^\s*\/\*([\s\S]*?)\*\//, (whole, h) => {
-    try { return "/*" + JSON.stringify(JSON.parse(h.replace(/,(\s*[}\]])/g, "$1")), null, 1) + "*/"; } catch { return whole; }
+    try {
+      const head = JSON.parse(h.replace(/,(\s*[}\]])/g, "$1"));
+      for (const i of head.INPUTS || []) if (i.TYPE === "audio" || i.TYPE === "audioFFT") i.TYPE = "image";
+      return "/*" + JSON.stringify(head, null, 1) + "*/";
+    } catch { return whole; }
   });
 }
 
@@ -269,8 +276,9 @@ export const problem = (id) => renderers.get(id)?.error || null;
 // The effect drawn at w x h, at `time` seconds, from `input`: a canvas or picture (a
 // filter's inputImage) or { inputImage, startImage, endImage } (a transition gets both
 // pictures and params.progress). Returns a canvas to draw from right away (reused by the
-// next call), or null while it loads.
-export function apply(id, params, input, time, w, h) {
+// next call), or null while it loads. sound: what an effect with sound inputs hears then
+// ({audio, audioFFT}, sound.js); silence without it.
+export function apply(id, params, input, time, w, h, sound) {
   const pictures = input && !input.tagName && !(input instanceof ImageBitmap) ? input : { inputImage: input };
   const r = renderers.get(id);
   if (!r) { prepare(id).catch(() => {}); return null; }
@@ -281,6 +289,11 @@ export function apply(id, params, input, time, w, h) {
     if (i.TYPE === "image") {   // uploaded by draw() itself (see prepare)
       const u = r.uniforms[i.NAME];
       if (u && pictures[i.NAME]) { u.value = pictures[i.NAME]; u.textureLoaded = false; }
+      continue;
+    }
+    if (i.TYPE === "audio" || i.TYPE === "audioFFT") {
+      const u = r.uniforms[i.NAME];
+      if (u) { u.value = (sound || silence())[i.TYPE]; u.textureLoaded = false; }
       continue;
     }
     if (!(i.NAME in r.uniforms)) continue;

@@ -103,7 +103,9 @@ AVOID_INPUTS = ("avoid", "negative")   # inputs that list what a picture must no
 def check_run(cid, tool, inputs):
     """A run that names a character (Generate or Redraw with a person picked) keeps their
     rules: a neutral character's prompt holds no gendered word or tag, and a hidden face is
-    guarded in words (the rule sentence in the prompt) or in the Avoid list ("face").
+    guarded in words (the rule sentence in the prompt), in the Avoid list ("face"), by a
+    faceset drawn with the face never shown or both mouth and eyes covered, or, where a tool
+    takes only a picture of them (Talking head), by using one from their own page.
     Raises ValueError saying what to change; returns the character's name."""
     d = get(cid)
     if not d:
@@ -118,7 +120,14 @@ def check_run(cid, tool, inputs):
     if rules.get("hide_face"):
         in_words = any("face is always hidden" in v.lower() or "face hidden" in v.lower() for v in said.values())
         in_avoid = any(re.search(r"\bface\b", str(inputs.get(name, "")), re.I) for name in AVOID_INPUTS)
-        if not (in_words or in_avoid):
+        covered = inputs.get("face") == "hidden" or inputs.get("covered") == "both"
+        if "portrait" in (tool.get("inputs") or {}):   # a picture and no words: only one already on their page
+            covered = str(inputs.get("portrait", "")) in {m["src"] for m in d.get("media") or [] if m.get("status") == "kept"}
+            if not covered:
+                raise ValueError(f"{d['name']}'s face is never shown: use a kept picture from their page as the portrait")
+        elif not (in_words or in_avoid or covered) and "face" in (tool.get("inputs") or {}):
+            raise ValueError(f"{d['name']}'s face is never shown: set Face to never shown, or cover mouth and eyes")
+        if not (in_words or in_avoid or covered):
             where = " or put face in Avoid" if any(n in (tool.get("inputs") or {}) for n in AVOID_INPUTS) else ""
             raise ValueError(f"{d['name']}'s face is never shown: keep \"The face is always hidden\" in the prompt{where}")
     return d["name"]

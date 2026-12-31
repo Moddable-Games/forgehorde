@@ -29,11 +29,12 @@ export function kindNote(id) {
 export const animatable = (id) => ISF.controls(id).length > 0;
 
 // kinds: which of filter, generator, transition to offer; still: leave out feedback effects
-// (they build up over many frames, so a still picture shows nothing of them). Grouped by
+// (they build up over many frames, so a still picture shows nothing of them); sound: offer
+// effects that listen to a sound too (the Video editor has one to give them). Grouped by
 // kind, then pack: "Filters from vidvox".
-export function effectPicker(plugin, onPick, { kinds = ["filter", "generator"], still = false, label = "Effect" } = {}) {
+export function effectPicker(plugin, onPick, { kinds = ["filter", "generator"], still = false, sound = false, label = "Effect" } = {}) {
   const packs = {};
-  const items = ISF.listing().filter((p) => !p.audio && kinds.includes(p.kind) && !(still && p.persistent))
+  const items = ISF.listing().filter((p) => (sound || !p.audio) && kinds.includes(p.kind) && !(still && p.persistent))
     .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
   for (const p of items) (packs[`${KINDS[p.kind].name}s from ${p.pack}`] ||= []).push(p);
   return el("label.fx-field", {}, label,

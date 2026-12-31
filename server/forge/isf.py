@@ -47,7 +47,7 @@ def listing():
                 "filter": "inputImage" in names,
                 # feedback effects build up over many frames: fine in video, blank on a still
                 "persistent": any(p.get("PERSISTENT") for p in h.get("PASSES") or [] if isinstance(p, dict)),
-                "audio": any(i.get("TYPE") in ("audio", "audioFFT") for i in inputs),   # needs live sound: not offered yet
+                "audio": any(i.get("TYPE") in ("audio", "audioFFT") for i in inputs),   # listens to the film's sound (js/fx/sound.js): Video editor only
                 "imports": {k: v.get("PATH") for k, v in (h.get("IMPORTED") or {}).items() if isinstance(v, dict)},
                 "vertex": fs.with_suffix(".vs").exists(),
                 # "300 es": a WebGL2 shader (uResolution, uTime), drawn by isf.js's own runner

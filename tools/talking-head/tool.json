@@ -10,6 +10,7 @@
  "results": [
   "*.mp4"
  ],
+ "people": true,
  "inputs": {
   "portrait": {
    "type": "image",

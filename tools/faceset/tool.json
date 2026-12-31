@@ -10,6 +10,7 @@
  "outputs": [
   "image"
  ],
+ "people": true,
  "inputs": {
   "character": {
    "type": "image",
@@ -21,7 +22,7 @@
    "type": "text",
    "label": "Who they are",
    "multiline": true,
-   "max_length": 600,
+   "max_length": 1000,
    "help": "Optional: how they look, in words (hair, eyes, make-up, what they wear). Helps when the picture is small, such as a pixel sprite."
   },
   "model": {

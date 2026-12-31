@@ -22,7 +22,8 @@ length (a still picture panned and zoomed: parallax, Ken Burns, a title rising).
     video: "src", "fit", "offset" (seconds into the video), "loop", "rate"
     text:  "text", "font", "size", "weight", "colour", "align", "spacing", "shadow"
     effect: "plugin" (an ISF effect id, plugins/isf), "params" {input: value}; drawn over
-           everything on the tracks below it, its opacity as the effect's strength
+           everything on the tracks below it, its opacity as the effect's strength;
+           "sound": the sound track an effect with sound inputs listens to (none: all of them)
     transition: "plugin" (an ISF transition), "params": across a cut on the tracks below:
            the picture before the clip's middle into the picture after it (no movement)
     effect and transition clips may animate their settings with "keys":
@@ -170,6 +171,8 @@ def _check(doc):
                         if k.get("ease", "linear") not in KEY_EASES:
                             raise ValueError(f"{what}: a key's ease is one of {', '.join(KEY_EASES)}")
                 _check_mods(c.get("mods"), what, audio_tracks)
+                if c.get("sound") is not None and c["sound"] not in audio_tracks:
+                    raise ValueError(f"{what}: sound is the id of the sound track an effect listens to")
             elif c["type"] != "text" and not SRC.match(str(c.get("src", ""))):
                 raise ValueError(f"{what}: src is job:<job>/<file> or upload:<id>, not {c.get('src')!r}")
             if c["type"] == "text" and len(str(c.get("text", ""))) > 2000:

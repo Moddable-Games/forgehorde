@@ -1,0 +1,111 @@
+{
+ "about": "May a model be run as a hosted service for other people, and may what it makes be used commercially? One entry per licence, read from the licence text or the model card on the day given. outputs and hosting: yes, conditions, no or unknown. Tools name the models they offer; tests/test_hosting.py checks that every tool is covered. A model served by a provider (Workers AI, fal) also falls under that provider's terms.",
+ "read": "2026-12-31",
+ "entries": [
+  {
+   "licence": "Apache 2.0, MIT or CC0", "outputs": "yes", "hosting": "yes",
+   "note": "Keep the licence and copyright notices with the software.",
+   "models": {
+    "FLUX.2 Klein 4B": ["image-models", "faceset", "talking-rig", "turn-object", "design-layers", "parallax"],
+    "Pixel art LoRA for Klein 4B": ["image-models"],
+    "Z-Image-Turbo": ["image-models"],
+    "Kokoro 82M": ["kokoro-voices"],
+    "Whisper large-v3-turbo": ["captions", "voice-check"],
+    "BiRefNet": ["birefnet-cutout", "design-layers"],
+    "SAM 2.1 large": ["sam-cutout"],
+    "Depth Anything V2 Small": ["depth-map", "parallax"],
+    "TripoSR": ["turn-object"],
+    "ControlNet Tile (SDXL)": ["print-upscale", "sdxl-image"],
+    "MOSS-SoundEffect v2.0": ["ambience-beds"],
+    "MOSS-TTS-Nano": ["voice-clone"],
+    "MOSS-Audio 4B Thinking (weights)": ["sound-check", "ambience-beds"],
+    "CLAP": ["sound-check", "ambience-beds"],
+    "VoxCPM2, Qwen3-TTS, Dia, Chatterbox": ["expressive-speech"],
+    "ACE-Step 1.5": ["music-sketch"],
+    "Dettato, Basic Pitch": ["audio-notes"],
+    "Stem Fission": ["stem-split"],
+    "Ampixa talkinghead": ["talking-head"],
+    "Catchlight": ["talking-clip", "talking-rig"],
+    "Unlimited-SVG": ["unlimited-svg"],
+    "Wan 2.2 TI2V 5B, Wan 2.1 T2V 1.3B": ["video-models"],
+    "Qwen3.5 9B and 4B, Qwen2.5-VL 7B": ["vision", "rd-flow"],
+    "GLB 3D Coder 4B": ["glb-coder"],
+    "PBRify Remix, MatFuse": ["pbr-maps"]
+   }
+  },
+  {
+   "licence": "No model weights", "outputs": "yes", "hosting": "yes",
+   "note": "Our own code and open-source programs. Blender (GPL 3) runs as a separate program.",
+   "models": {
+    "Our own code": ["art-check", "sprite-sheet", "wfc-layout", "parallax-weather"],
+    "OpenBone (MIT)": ["rig-walk"],
+    "OpenVector, VTracer (MIT)": ["vectorise"],
+    "Blender with QuadriFlow": ["mesh-cleanup"]
+   }
+  },
+  {
+   "licence": "CreativeML OpenRAIL-M, OpenRAIL++-M and OpenRAIL", "outputs": "yes", "hosting": "conditions",
+   "note": "Hosting for others is allowed (section 4) if the use restrictions are written into the service's terms and users get a copy of the licence.",
+   "models": {
+    "SDXL base": ["sdxl-image", "print-upscale"],
+    "pixel-art-xl, Pixel Party XL": ["sdxl-image"],
+    "Animagine XL 4.0, Illustrious XL v2.0": ["anime-redraw"],
+    "See-through v0.0.2": ["see-through"],
+    "Marigold v1-1, StableMaterials": ["pbr-maps"]
+   }
+  },
+  {
+   "licence": "Stability AI Community License", "outputs": "yes", "hosting": "conditions",
+   "note": "Commercial use, hosted services included, needs registration with Stability AI and stops at USD 1,000,000 of total yearly revenue. A service must show \"Powered by Stability AI\". Stable Audio Open's own licence page needs a login: its terms here are from our reading of 2026-11-12.",
+   "models": {
+    "Stable Audio 3 Medium": ["music-sketch"],
+    "Stable Audio Open 1.0": ["ambience-beds"]
+   }
+  },
+  {
+   "licence": "Fixed Seed Open License 1.0", "outputs": "yes", "hosting": "conditions",
+   "note": "Commercial use, hosted services included, is free up to USD 2,000,000 of revenue from it in any twelve months.",
+   "models": { "Robin 3.6B": ["robin-voices"] }
+  },
+  {
+   "licence": "SAM License (Meta)", "outputs": "yes", "hosting": "conditions",
+   "note": "The licence does not name hosted services. Anyone the model is made available to must get it under the same agreement, with a copy: ask before a paid service relies on it.",
+   "models": { "SAM 3": ["sam3-cutout"] }
+  },
+  {
+   "licence": "FLUX Non-Commercial License v2.1", "outputs": "yes", "hosting": "no",
+   "note": "Only on your own machine. Offering it to others needs a licence from Black Forest Labs. Read 2026-12-09.",
+   "models": { "FLUX.2 Klein 9B": ["image-models", "faceset", "talking-rig"] }
+  },
+  {
+   "licence": "CircleStone Labs Non-Commercial License v1.0", "outputs": "yes", "hosting": "no",
+   "note": "Hosting for others counts as distribution, allowed only without any payment. A commercial service needs CircleStone's licence.",
+   "models": { "Anima": ["anima", "anime-redraw"] }
+  },
+  {
+   "licence": "RD Flow 64 Model License 1.0", "outputs": "yes", "hosting": "no",
+   "note": "No paid access and no commercial product may include or call it. Its pictures may not train other models.",
+   "models": { "RD Flow 64": ["rd-flow"] }
+  },
+  {
+   "licence": "Boson Higgs TTS 3 Research and Non-Commercial License", "outputs": "conditions", "hosting": "no",
+   "note": "Creators may publish and earn from what they make, with attribution. Hosting it, or building it into a product, needs a licence from Boson.",
+   "models": { "Higgs TTS 3": ["expressive-speech"] }
+  },
+  {
+   "licence": "CC BY-NC 4.0, with YuE2's permission for individuals", "outputs": "conditions", "hosting": "no",
+   "note": "People acting as individuals may publish and sell their songs. Companies need a licence, for a service as well.",
+   "models": { "YuE2 3B": ["yue2-song"] }
+  },
+  {
+   "licence": "CC BY-NC 4.0", "outputs": "no", "hosting": "no",
+   "note": "Non-commercial use only. Use the Small model instead.",
+   "models": { "Depth Anything V2 Large": ["depth-map"] }
+  },
+  {
+   "licence": "None stated for the weights", "outputs": "unknown", "hosting": "unknown",
+   "note": "The code is MIT; the weights' own page states no licence. Stem Fission (MIT) does the same work.",
+   "models": { "HTDemucs": ["stem-split"] }
+  }
+ ]
+}

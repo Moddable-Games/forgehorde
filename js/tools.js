@@ -163,11 +163,17 @@ export async function render(view, [arg]) {
       el("h2", {}, tool.name), el("p", {}, tool.summary),
       el("dl", {},
         el("dt", {}, "Licence"), el("dd", {}, tool.licence || "not recorded"),
+        tool.hosting?.length ? [el("dt", {}, "As a hosted service"), el("dd", {}, tool.hosting.map((h) =>
+          el("div", { title: `${h.licence}. ${h.note}` }, `${h.model}: ${HOSTING[h.hosting]}`,
+            h.hosting === "yes" ? null : el("div.hint", {}, h.note))))] : null,
         tool.source ? [el("dt", {}, "Source"), el("dd", {}, tool.source.split(/,\s*/).map((src) =>
           el("div", {}, link(src, src.replace(/^https?:\/\//, "")))))] : null,
         el("dt", {}, "Runs in"), el("dd", {}, `the ${tool.runtime || "forge"} Python environment`),
         lastRun(recent, tool.id)))));
 }
+
+// May other people be given a model over a service of ours (catalog/hosting.json)?
+const HOSTING = { yes: "allowed", conditions: "allowed with conditions", no: "not allowed", unknown: "not known" };
 
 // What the last finished run of this tool cost, to plan the next one.
 function lastRun(jobs, toolId) {

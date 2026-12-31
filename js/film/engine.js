@@ -7,6 +7,7 @@ import * as D from "./doc.js";
 import * as K from "../fx/keys.js";
 import * as ISF from "../fx/isf.js";
 import * as M from "../fx/mods.js";
+import * as Sound from "../fx/sound.js";
 import { sidechain } from "../audio/engine.js";
 
 export class Engine {
@@ -175,7 +176,8 @@ export class Engine {
       // everything drawn so far (the tracks below) goes through the effect; the result
       // replaces it, mixed by the clip's opacity. Time is the film's, so an effect runs on
       // smoothly across cuts and renders the same every time.
-      const out = ISF.apply(c.plugin, M.apply(K.paramsAt(c, c.plugin, t - c.at), c, c.plugin, doc, t, this.loaded), g.canvas, t, g.canvas.width, g.canvas.height);
+      const out = ISF.apply(c.plugin, M.apply(K.paramsAt(c, c.plugin, t - c.at), c, c.plugin, doc, t, this.loaded), g.canvas, t, g.canvas.width, g.canvas.height,
+        ISF.hears(c.plugin) ? Sound.heard(doc, t, this.loaded, c.sound) : null);
       if (!out) return;
       g.save();
       g.setTransform(1, 0, 0, 1, 0, 0);
