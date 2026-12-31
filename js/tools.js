@@ -46,6 +46,62 @@ export async function render(view, [arg]) {
   const editing = pre?.edit || null;   // a queued job's id: Save changes edits it instead of running anew
   if (editing) view.append(el("p.lede.tool-editing", {}, "Editing a run that is waiting in the queue. Save changes keeps its place; it can no longer change once it starts."));
 
+  const { form, fields, collect } = buildForm(tool, given);
+  // Optional grouping for the Gallery page: a collection (a trial, a batch) and
+  // this run's label in it, so a collection can be compared prompt by model.
+  const collection = el("input", { type: "text", maxlength: 80, placeholder: "for example Title screens", value: pre?.collection || "" });
+  const label = el("input", { type: "text", maxlength: 80, placeholder: "for example rooftop", value: pre?.label || "" });
+  form.append(el("div.tool-group", {},
+    el("label.field", {}, el("span.label", {}, "Gallery collection"), collection),
+    el("label.field", {}, el("span.label", {}, "Label in it"), label),
+    el("span.hint", {}, "Optional. Runs in one collection can be compared prompt against model on the Gallery page.")));
+  const result = el("div.tool-result", {});
+  // tool.json "people": a Person box first, filling the form from the People page (js/person-pick.js).
+  const person = tool.people ? personBox(fields, collection, pre?.person, !given.prompt) : null;
+  if (person) form.prepend(person.node);
+  const personId = () => person?.value() || (editing ? pre?.person : null) || null;
+  if (!editing) form.append(compareBoard(tool, fields, collect, collection, label, result, personId));
+  const run = el("button.primary", { onclick: async () => {
+    const inputs = collect();
+    // Inputs the form does not show (hidden ones a script set) stay as the waiting job had them.
+    if (editing) Object.entries(given).forEach(([name, v]) => { if (!(name in fields)) inputs[name] = v; });
+    run.disabled = true;
+    result.replaceChildren(el("span.pill.warn", {}, "queued"));
+    try {
+      const body = { inputs, collection: collection.value.trim() || null, label: label.value.trim() || null, person: personId() };
+      const job = editing ? await send("PUT", `/api/jobs/${editing}`, body) : await send("POST", `/api/tools/${tool.id}/run`, body);
+      if (editing) {   // the same job, still waiting: say so and go back to the queue
+        sessionStorage.removeItem("forge-rerun");
+        result.replaceChildren(el("p", {}, "Changes saved. The run keeps its place in the queue. ", el("a", { href: "#jobs" }, "Back to the queue")));
+        run.disabled = false;
+        return;
+      }
+      follow(job.id, result, () => (run.disabled = false));
+    } catch (e) {
+      result.replaceChildren(el("p.error", {}, e.message));
+      run.disabled = false;
+    }
+  } }, editing ? "Save changes" : "Run");
+  form.append(el("div.row", {}, run, editing ? el("a.small", { href: "#jobs" }, "Back to the queue, unchanged") : null));
+
+  view.append(el("div.tool-layout", {},
+    el("section.panel.stack", {}, form, result),
+    el("aside.panel.tool-about", {},
+      el("h2", {}, tool.name), el("p", {}, tool.summary),
+      el("dl", {},
+        el("dt", {}, "Licence"), el("dd", {}, tool.licence || "not recorded"),
+        tool.hosting?.length ? [el("dt", {}, "As a hosted service"), el("dd", {}, tool.hosting.map((h) =>
+          el("div", { title: `${h.licence}. ${h.note}` }, `${h.model}: ${HOSTING[h.hosting]}`,
+            h.hosting === "yes" ? null : el("div.hint", {}, h.note))))] : null,
+        tool.source ? [el("dt", {}, "Source"), el("dd", {}, tool.source.split(/,\s*/).map((src) =>
+          el("div", {}, link(src, src.replace(/^https?:\/\//, "")))))] : null,
+        el("dt", {}, "Runs in"), el("dd", {}, `the ${tool.runtime || "forge"} Python environment`),
+        lastRun(recent, tool.id)))));
+}
+
+// A tool's form, built from its tool.json inputs and starting from `given`: the Tools page's and
+// the editors' (js/use-tool.js). Returns {form, fields, collect}: collect() is what a run sends.
+export function buildForm(tool, given = {}) {
   const fields = {};
   const form = el("div.tool-form", {});
   const pickers = {};   // image input name -> its click stage (for a points input)
@@ -111,15 +167,6 @@ export async function render(view, [arg]) {
   const refresh = () => Object.values(fields).forEach((f) => { if (f.node) f.node.hidden = !showing(f.spec); });
   Object.values(fields).forEach((f) => f.input?.addEventListener("change", refresh));
   refresh();
-  // Optional grouping for the Gallery page: a collection (a trial, a batch) and
-  // this run's label in it, so a collection can be compared prompt by model.
-  const collection = el("input", { type: "text", maxlength: 80, placeholder: "for example Title screens", value: pre?.collection || "" });
-  const label = el("input", { type: "text", maxlength: 80, placeholder: "for example rooftop", value: pre?.label || "" });
-  form.append(el("div.tool-group", {},
-    el("label.field", {}, el("span.label", {}, "Gallery collection"), collection),
-    el("label.field", {}, el("span.label", {}, "Label in it"), label),
-    el("span.hint", {}, "Optional. Runs in one collection can be compared prompt against model on the Gallery page.")));
-  const result = el("div.tool-result", {});
   const collect = () => {
     const inputs = {};
     for (const [name, { value, node }] of Object.entries(fields)) {
@@ -129,47 +176,7 @@ export async function render(view, [arg]) {
     }
     return inputs;
   };
-  // tool.json "people": a Person box first, filling the form from the People page (js/person-pick.js).
-  const person = tool.people ? personBox(fields, collection, pre?.person, !given.prompt) : null;
-  if (person) form.prepend(person.node);
-  const personId = () => person?.value() || (editing ? pre?.person : null) || null;
-  if (!editing) form.append(compareBoard(tool, fields, collect, collection, label, result, personId));
-  const run = el("button.primary", { onclick: async () => {
-    const inputs = collect();
-    // Inputs the form does not show (hidden ones a script set) stay as the waiting job had them.
-    if (editing) Object.entries(given).forEach(([name, v]) => { if (!(name in fields)) inputs[name] = v; });
-    run.disabled = true;
-    result.replaceChildren(el("span.pill.warn", {}, "queued"));
-    try {
-      const body = { inputs, collection: collection.value.trim() || null, label: label.value.trim() || null, person: personId() };
-      const job = editing ? await send("PUT", `/api/jobs/${editing}`, body) : await send("POST", `/api/tools/${tool.id}/run`, body);
-      if (editing) {   // the same job, still waiting: say so and go back to the queue
-        sessionStorage.removeItem("forge-rerun");
-        result.replaceChildren(el("p", {}, "Changes saved. The run keeps its place in the queue. ", el("a", { href: "#jobs" }, "Back to the queue")));
-        run.disabled = false;
-        return;
-      }
-      follow(job.id, result, () => (run.disabled = false));
-    } catch (e) {
-      result.replaceChildren(el("p.error", {}, e.message));
-      run.disabled = false;
-    }
-  } }, editing ? "Save changes" : "Run");
-  form.append(el("div.row", {}, run, editing ? el("a.small", { href: "#jobs" }, "Back to the queue, unchanged") : null));
-
-  view.append(el("div.tool-layout", {},
-    el("section.panel.stack", {}, form, result),
-    el("aside.panel.tool-about", {},
-      el("h2", {}, tool.name), el("p", {}, tool.summary),
-      el("dl", {},
-        el("dt", {}, "Licence"), el("dd", {}, tool.licence || "not recorded"),
-        tool.hosting?.length ? [el("dt", {}, "As a hosted service"), el("dd", {}, tool.hosting.map((h) =>
-          el("div", { title: `${h.licence}. ${h.note}` }, `${h.model}: ${HOSTING[h.hosting]}`,
-            h.hosting === "yes" ? null : el("div.hint", {}, h.note))))] : null,
-        tool.source ? [el("dt", {}, "Source"), el("dd", {}, tool.source.split(/,\s*/).map((src) =>
-          el("div", {}, link(src, src.replace(/^https?:\/\//, "")))))] : null,
-        el("dt", {}, "Runs in"), el("dd", {}, `the ${tool.runtime || "forge"} Python environment`),
-        lastRun(recent, tool.id)))));
+  return { form, fields, collect };
 }
 
 // May other people be given a model over a service of ours (catalog/hosting.json)?

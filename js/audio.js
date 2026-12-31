@@ -15,6 +15,7 @@ import { openLmms } from "./audio/lmms-panel.js";
 import * as Wam from "./audio/wam.js";
 import * as Drums from "./audio/drums.js";
 import * as Loud from "./audio/loudness.js";
+import { toolButton } from "./use-tool.js";
 
 const IMPORT_KEY = "forge-audio-import";   // the Gallery leaves {src, name} here
 const POLL_MS = 4000;
@@ -314,6 +315,7 @@ function trackHead(t, i) {
         : t.drum ? el("span.audio-kind", { title: `${t.drum.patterns.length} pattern(s), ${t.notes.length} hits` }, "Drums")
         : el("span.audio-kind" + (D.sourceOf(t).kind === "missing" ? ".bad" : ""), { title: `${t.notes.length} notes, played by: ${D.sourceOf(t).label}` },
           D.sourceOf(t).short),
+      t.kind === "audio" && t.clips.length ? toolOn(t) : null,
       el("button.small", { type: "button", title: "Move up", onclick: () => moveTrack(t, -1) }, "Up"),
       el("button.small", { type: "button", title: "Move down", onclick: () => moveTrack(t, 1) }, "Down"),
       el("button.small.danger", { type: "button", onclick: () => change(() => {
@@ -1173,6 +1175,21 @@ async function notesOf(t) {
     note(e.message, true);
   }
 }
+
+// Any tool on the track's sound (the chosen clip's, else its first): the result as a track of its
+// own at the same place, or in the clip.
+const toolOn = (t) => toolButton(() => {
+  const clip = t.clips.find((c) => c.id === s.clip) || t.clips[0];
+  return { src: clip.src, kind: "audio", name: t.name, collection: s.doc.name || "Audio editor",
+    add: (src, kind, name) => addSound(src, name, { at: clip.at }),
+    replace: async (src) => {
+      note("Loading the new sound...");
+      const sound = await engine.load(src);
+      (engine.loaded = engine.loaded || new Map()).set(src, sound);
+      change(() => { clip.src = src; });
+      note("Swapped in.");
+    } };
+}, note);
 
 function addNotesFor(t, clip, found) {
   const notes = D.notesFromSound(found.notes, clip, s.doc.bpm);

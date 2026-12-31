@@ -12,6 +12,7 @@ import * as C from "./design/comic.js";
 import * as BL from "./design/balloon.js";
 import * as ISF from "./fx/isf.js";
 import * as FX from "./fx/controls.js";
+import { toolButton } from "./use-tool.js";
 
 const POLL_MS = 4000;
 const IMPORT_KEY = "forge-design-import";
@@ -865,6 +866,20 @@ async function traceLayer(l, button) {
 
 // A picture layer swapped for a print upscale of its picture (tool print-upscale), once the
 // job is done; the layer's place, size and look stay. The job is followed while the page is open.
+// Any tool on a layer's picture: the result over it at the same width, or in its place.
+const toolOn = (l) => toolButton(() => ({ src: l.src, kind: "image", name: l.name || "Picture", collection: s.doc.set || "Designs",
+  add: async (src, kind, name) => {
+    const [iw, ih] = await sizeOf(src);
+    add("image", { src, name, x: l.x, y: l.y, w: l.w, h: l.w * ih / iw });
+    note("Added over the original. Save to keep it.");
+  },
+  replace: (src) => {
+    const now = D.find(page(), l.id);
+    if (!now) return note("That layer is no longer on this page; the result is in the Gallery.", true);
+    change(() => { if (now.type === "panel") C.setPicture(now, src); else now.src = src; });
+    note("Swapped in. Save to keep it.");
+  } }), note);
+
 async function upscaleLayer(l, button) {
   button.disabled = true;
   const id = l.id, from = l.src;
@@ -1307,7 +1322,7 @@ function layerPanel(l) {
     out.push(field("Fit", pick([["fill", "Stretch to the box"], ["cover", "Fill the box (crop)"], ["contain", "Fit inside the box"]], l.fit || "fill", (v) => { l.fit = v; })),
       el("label.design-check", {}, el("input", { type: "checkbox", checked: !!l.flip, onchange: (e) => change(() => { l.flip = e.target.checked; }) }), "Mirror"),
       el("div.design-row", {}, el("button.small", { type: "button", title: "Back to the picture's own proportions",
-        onclick: async () => { const [iw, ih] = await sizeOf(l.src); change(() => { l.h = l.w * ih / iw; }); } }, "Own proportions")),
+        onclick: async () => { const [iw, ih] = await sizeOf(l.src); change(() => { l.h = l.w * ih / iw; }); } }, "Own proportions"), toolOn(l)),
       el("h3.design-head", {}, "Trace to vector"),
       el("p.design-hint", {}, "Paths instead of pixels: sharp at any size, in SVG and in print. Best for flat colour (logos, icons, flat illustration); a photo makes thousands of shapes."),
       el("div.design-row", {},
@@ -1326,7 +1341,7 @@ function layerPanel(l) {
         k.logos = [l.src, ...k.logos.filter((x) => x !== l.src)].slice(0, 12);
         saveKit(k); } }, "Use as the kit's logo")) : null);
   }
-  if (l.type === "panel") out.push(...panelControls(l));
+  if (l.type === "panel") out.push(...panelControls(l), l.src ? el("div.design-row", {}, toolOn(l)) : null);
   if (l.type === "balloon") out.push(...balloonControls(l));
   if (!group) {
     out.push(el("h3.design-head", {}, "Position"),

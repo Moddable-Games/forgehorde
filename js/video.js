@@ -18,6 +18,7 @@ import * as F from "./film/frames.js";
 import * as Loud from "./audio/loudness.js";
 import * as Panels from "./film/panels.js";
 import * as M from "./fx/mods.js";
+import { toolButton } from "./use-tool.js";
 
 const IMPORT_KEY = "forge-video-import";   // the Gallery leaves {src, kind, name} here
 const POLL_MS = 4000;
@@ -749,8 +750,8 @@ async function addMedia(src, kind, name, where = {}) {
   try { length = await mediaLength(src, kind); } catch (e) { note(e.message, true); return; }
   if (kind === "video") length = Math.min(length, 30);
   change(() => {
-    let t = [where.track, selectedTrack()].find((x) => x?.kind === tk);
-    if (!t) t = D.addTrack(s.doc, tk, kind === "audio" ? "Sound" : "Visual");
+    let t = where.own ? null : [where.track, selectedTrack()].find((x) => x?.kind === tk);   // own: a track of its own
+    if (!t) t = D.addTrack(s.doc, tk, where.own ? name.slice(0, 40) : kind === "audio" ? "Sound" : "Visual");
     let at = where.at ?? s.time;
     if (where.at === undefined && t.clips.some((c) => at < c.at + c.length && at + length > c.at)) {
       at = Math.max(...t.clips.map((c) => c.at + c.length));
@@ -1004,6 +1005,7 @@ function drawInspector() {
   }
   if (["image", "video", "text"].includes(c.type) && !c.panel) parts.push(field("Blend", choice(c.blend || "normal",
     D.BLENDS.map((b) => [b, b[0].toUpperCase() + b.slice(1).replace("color", "colour").replace("-", " ")]), (v) => { if (v === "normal") delete c.blend; else c.blend = v; })));
+  if (["image", "video", "audio"].includes(c.type)) parts.push(el("div.video-row", {}, toolOn(c)));
   if (c.type === "video") {
     parts.push(el("div.video-grid2", {},
       field("From second", num(c.offset, (v) => { c.offset = Math.max(0, v); }, { min: 0 })),
@@ -1131,6 +1133,16 @@ async function captionsFor(c) {
     note(e.message, true);
   }
 }
+
+// Any tool on a clip's file: the result as a clip at the same moment, or in its place.
+const toolOn = (c) => toolButton(() => ({ src: c.src, kind: c.type, name: D.nameOf(c.src), collection: s.doc.name || "Video editor",
+  takes: ["image", "video", "audio"],
+  add: (src, kind, name) => addMedia(src, kind, name, { at: c.at, own: true }),
+  replace: (src) => {
+    if (!s.doc.tracks.some((t) => t.clips.includes(c))) return note("That clip is gone; the result is in the Gallery.", true);
+    change(() => { c.src = src; });
+    note("Swapped in.");
+  } }), note);
 
 // A sound track's ducking (as in the Audio editor): it drops while another sound track plays,
 // so music sits under a voice-over.

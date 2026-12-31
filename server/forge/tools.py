@@ -100,6 +100,7 @@ def validate(tool, inputs):
             if "min" in spec and value < spec["min"] or "max" in spec and value > spec["max"]:
                 raise ValueError(f"{name} must be between {spec.get('min')} and {spec.get('max')}")
         elif spec["type"] in ("image", "audio", "video", "model"):
+            value = str(value).removeprefix("upload:")   # as the editors' documents name an upload
             uploads.resolve(value, spec["type"])   # raises if missing or the wrong kind of file
             value = str(value)
         elif spec["type"] == "points":

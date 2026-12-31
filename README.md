@@ -87,6 +87,7 @@ MIT, see [LICENSE](LICENSE). Models and bundled third-party code keep their own 
 ## Changelog
 
 #### 2026-12-31
+- Use a tool from inside the Design, Video and Audio editors: any tool that takes the selected picture, clip or sound, with its own form, and the result added or swapped in. Upscale for print also works on uploaded pictures now
 - Rig walk: a pixel art version of the walk, on one grid so everything moves in whole pixels, with one palette for all frames
 - Comic scripts and their pages stay linked: a script lays out its own pages with every line lettered, and lines changed in either place are brought together (a line changed in both is left for you). Panels show beside the script, and any line goes to the voice tool in its speaker's voice
 - Recipes: chains of tools run on a batch of files, texts or people, stage by stage, with approval steps where nothing goes on until you have picked; five to start with (faceset then talking head for everyone on the People page, props from a list, cut out and vectorise) and a builder for your own
