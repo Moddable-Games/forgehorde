@@ -64,6 +64,45 @@
    "min": 0,
    "max": 10,
    "step": 0.5
+  },
+  "pixels": {
+   "type": "choice",
+   "label": "Pixel art version",
+   "default": "0",
+   "choices": [
+    {
+     "value": "0",
+     "label": "No"
+    },
+    {
+     "value": "2",
+     "label": "Fine: 256 x 192 cells"
+    },
+    {
+     "value": "4",
+     "label": "Medium: 128 x 96 cells"
+    },
+    {
+     "value": "8",
+     "label": "Coarse: 64 x 48 cells"
+    }
+   ],
+   "help": "Also the walk as pixel art: hard edges, one palette for every frame, and every movement in whole pixels. At its true size and enlarged to Studio's layout."
+  },
+  "colours": {
+   "type": "number",
+   "label": "Colours in the pixel art",
+   "default": 32,
+   "min": 4,
+   "max": 64,
+   "step": 1,
+   "show_when": {
+    "pixels": [
+     "2",
+     "4",
+     "8"
+    ]
+   }
   }
  },
  "outputs": [

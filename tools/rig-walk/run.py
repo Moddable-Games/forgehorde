@@ -10,7 +10,7 @@ OpenBone's editor), and the sheet beside the character's current layered walk.
 
   run.py --list    rewrite characters.json from the characters that have leg cut-outs
 
-stdin:  {"inputs": {"character", "stride", "step", "swing", "bob", "front_step", "sway"}, "outdir": "..."}
+stdin:  {"inputs": {"character", "stride", "step", "swing", "bob", "front_step", "sway", "pixels", "colours"}, "outdir": "..."}
 stdout: last line {"files": [...], "text": "...", "data": {...}}
 """
 import json
@@ -104,6 +104,31 @@ def compare_gif(sheet_path, npc, out):
     return True
 
 
+def pixel_walk(sheet_path, size, colours, outdir):
+    """The finished sheet as pixel art. One grid lies over the whole sheet (its cells divide by
+    2, 4 and 8), so the figure moves in whole pixels, and one palette serves every frame."""
+    import numpy as np
+    from PIL import Image
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sprite-sheet"))
+    import sprite
+    sheet = np.array(Image.open(sheet_path).convert("RGBA"))
+    palette = sprite.make_palette([sheet], colours)
+    small = Image.fromarray(sprite.pixelate(sheet, size, palette))
+    small.save(outdir / "walk-pixel.png")
+    small.resize((small.width * size, small.height * size), Image.NEAREST).save(outdir / "walk-sheet-pixel.png")
+    w, h = 512 // size, 384 // size
+    zoom = max(1, 384 // h)
+    frames = []
+    for i in range(8):
+        f = Image.new("RGBA", (4 * w, h), (34, 36, 52, 255))
+        for k, view in enumerate(["down", "left", "right", "up"]):
+            r = ROWS.index(view)
+            f.alpha_composite(small.crop((i * w, r * h, (i + 1) * w, (r + 1) * h)), (k * w, 0))
+        frames.append(f.resize((f.width * zoom // 2, f.height * zoom // 2), Image.NEAREST).convert("RGB"))
+    frames[0].save(outdir / "walk-pixel.gif", save_all=True, append_images=frames[1:], duration=125, loop=0)
+    return ["walk-pixel.gif", "walk-pixel.png", "walk-sheet-pixel.png"], len(palette)
+
+
 def main():
     if "--list" in sys.argv:
         (Path(__file__).parent / "characters.json").write_text(json.dumps(characters(), indent=1))
@@ -117,8 +142,11 @@ def main():
     if not (OB / "node_modules").exists():
         raise SystemExit(f"OpenBone is not installed in {OB} (pnpm install --frozen-lockfile there)")
     started = time.time()
-    side = f"--stride={i.get('stride', 0.19)} --step={i.get('step', 0.095)} --swing={i.get('swing', 14)} --bob={i.get('bob', 3)}"
-    front = f"--step={i.get('front_step', 0.07)} --bob={i.get('bob', 3)} --sway={i.get('sway', 2.5)}"
+    size = int(i.get("pixels") or 0)
+    whole = lambda v: round(v / size) * size if size else v   # body moves that small would only flicker on the grid
+    bob, sway = whole(i.get("bob", 3)), whole(i.get("sway", 2.5))
+    side = f"--stride={i.get('stride', 0.19)} --step={i.get('step', 0.095)} --swing={i.get('swing', 14)} --bob={bob}"
+    front = f"--step={i.get('front_step', 0.07)} --bob={bob} --sway={sway}"
     work = outdir / "work"
     log(f"rigging {npc}: four views, 8 frames each")
     run([PY, str(SCRIPTS / "walk-sheet.py"), npc, str(work), str(outdir / "walk-sheet.png"),
@@ -126,6 +154,11 @@ def main():
     files = ["walk-sheet.png", "walk.gif"]
     if compare_gif(outdir / "walk-sheet.png", npc, outdir / "compare.gif"):
         files.append("compare.gif")
+    colours = None
+    if size:
+        log(f"pixel art: {512 // size} x {384 // size} cells")
+        made, colours = pixel_walk(outdir / "walk-sheet.png", size, int(i.get("colours", 32)), outdir)
+        files += made
     parts_sheet(work, outdir / "parts.png")
     files.append("parts.png")
     log("packing the rigs")
@@ -138,7 +171,7 @@ def main():
     mirrored = [v for v in ROWS if json.loads((work / v / "rig.json").read_text()).get("mirror")]
     shutil.rmtree(work)
     print(json.dumps({"files": files, "text": f"{npc}: walk sheet 4096 x 1536 (up, left, down, right; 8 frames each)", "data": {
-        "character": npc, "took_seconds": round(time.time() - started, 1), "rigged_flipped": mirrored,
+        "character": npc, "took_seconds": round(time.time() - started, 1), "rigged_flipped": mirrored, "pixel_size": size or None, "colours": colours,
         "settings": {"side": side, "front": front}}}))
 
 
