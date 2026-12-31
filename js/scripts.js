@@ -37,13 +37,75 @@ export async function render(view, [id]) {
       : el("p.small.muted", {}, "No scripts yet."));
 
   view.append(pageHead("Scripts", "The stories in words: comic issues, scenes, the world's history. Write as formatted text with the toolbar, or switch to Markdown. The People and Places pages hold who and where; this is what happens."),
-    el("div.script-layout", {}, side, doc ? editor(doc) : el("p.empty", {}, id ? "No such script." : "Start a script with New script.")));
+    el("div.script-layout", {}, side, doc ? el("div.script-main", {}, editor(doc), pagesBox(doc)) : el("p.empty", {}, id ? "No such script." : "Start a script with New script.")));
   return () => { window.removeEventListener("beforeunload", guard); if (dirty && flush) flush(); };
 }
 
 let dirty = false;
 let flush = null;   // saves the open script; run when leaving the page with changes
 const guard = (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } };
+
+let saveOpen = async () => true;   // saves the open script if it has changes; false when that failed
+
+// A comic issue's pages (server/forge/comic_script.py): the script read as panels and lines,
+// the designs built from it with their pictures, and every spoken line a click from a voice.
+function pagesBox(doc) {
+  if (doc.kind !== "comic issue") return "";
+  const box = el("section.panel.panel-pad.stack.script-pages", {});
+  const status = el("div.small", { role: "status" });
+  const said = (notes, first) => status.replaceChildren(first, notes.length ? el("ul", {}, notes.map((n) => el("li", {}, n))) : "");
+  const run = (words, fn) => async (e) => {
+    e.target.disabled = true;
+    try {
+      if (!(await saveOpen())) throw new Error("Save the script first.");
+      status.textContent = words;
+      await fn();
+    } catch (err) { status.replaceChildren(el("span.error", {}, err.message)); }
+    e.target.disabled = false;
+  };
+  const voice = async (line) => {   // the line, in its speaker's own voice when People has one
+    const people = await get("/api/cast").catch(() => []);
+    const plain = (t) => t.toLowerCase().replace(/^the /, "");
+    const found = people.find((p) => plain(p.name) === plain(line.who));
+    const person = found && await get(`/api/cast/${found.id}`);
+    const sample = person?.voice?.sample || person?.media.find((m) => m.kind === "voice" && m.status === "kept")?.src;
+    sessionStorage.setItem("forge-rerun", JSON.stringify({ tool: "expressive-speech", collection: doc.name.slice(0, 80), label: line.text.slice(0, 80),
+      inputs: { text: line.text, ...(sample ? { voice: sample } : {}) } }));
+    location.hash = "#tools/expressive-speech";
+  };
+  const draw = async () => {
+    let plan;
+    try { plan = await get(`/api/scripts/${doc.id}/plan`); } catch (e) { box.replaceChildren(el("h2", {}, "Pages"), el("p.error", {}, e.message)); return; }
+    const { issue, designs } = plan;
+    const pictures = designs[0]?.panels || {};
+    const src = (s) => (s.startsWith("job:") ? `/api/thumbs/${s.slice(4)}` : `/api/uploads/${s.replace(/^upload:/, "")}`);
+    box.replaceChildren(el("div.row", {}, el("h2", {}, "Pages"),
+      el("button.small" + (designs.length ? "" : ".primary"), { type: "button", title: "Lay the pages out as a new design: a panel for each panel, every line lettered", onclick: run("Laying out the pages...", async () => {
+        const made = await send("POST", `/api/scripts/${doc.id}/pages`, {});
+        said(made.notes, el("span", {}, "Made: ", el("a", { href: `#design/${made.id}` }, "open the pages"), "."));
+        await draw();
+      }) }, designs.length ? "Build again as a new design" : "Build the pages")), status,
+    ...designs.map((d) => el("div.row", {}, el("a", { href: `#design/${d.id}` }, d.name),
+      el("button.small", { type: "button", title: "Changed lines go both ways: script to page and page to script", onclick: run("Comparing lines...", async () => {
+        const out = await send("POST", `/api/designs/${d.id}/script`, {});
+        if (out.script_rev !== doc.rev && out.notes.some((n) => n.includes("script now says"))) {   // the text beside us is now the old one
+          said(out.notes, el("span", {}, "The script has changed too: ", el("button.small", { type: "button", onclick: () => location.reload() }, "Show it")));
+          return;
+        }
+        said(out.notes, out.notes.length ? "Brought together:" : "Script and page already say the same.");
+        await draw();
+      }) }, "Bring lines together"))),
+    ...(issue.pages.length ? issue.pages.map((pg) => el("details", {}, el("summary", {}, `Page ${pg.number}${pg.title ? `: ${pg.title}` : ""}`, el("span.small.muted", {}, `  ${pg.panels.length} panels`)),
+      el("ol.plain.script-panels", {}, pg.panels.map((p) => el("li", {},
+        pictures[p.id] ? el("img", { src: src(pictures[p.id]), alt: "", loading: "lazy" }) : el("span.script-nopic", {}, p.id),
+        el("div", {}, el("p", {}, el("strong", {}, p.id), p.notes ? ` (${p.notes}). ` : ". ", p.description),
+          p.lines.map((l) => el("p.small.script-line", {}, el("span.muted", {}, `${l.who}: `), l.text,
+            l.kind === "sfx" ? null : el("button.small.ghost", { type: "button", onclick: () => voice(l) }, "Voice it")))))))))
+      : [el("p.small.muted", {}, "No pages found yet. A page starts with \"## Page 1: its title\", a panel with \"**Panel 1** (wide). What it shows.\", and its lines are \"- CAPTION: ...\" or \"- NAME: ...\".")]));
+  };
+  draw();
+  return box;
+}
 
 async function newScript() {
   const made = await send("PUT", "/api/scripts", { script: { name: "Untitled script", kind: "notes", text: "# Untitled script\n" } });
@@ -115,6 +177,7 @@ function editor(doc) {
     } finally { saveBtn.disabled = false; }
   }
   flush = save;
+  saveOpen = async () => { if (dirty) await save(); return !dirty; };
   const section = el("section.script-editor", {},
     el("div.script-bar", {}, name, kind, el("div.script-modes", { role: "group", "aria-label": "Show the script as" }, modeButtons), saveBtn, status),
     doc.source ? el("p.small.muted", {}, `Imported from ${doc.source}. This copy is the one to edit now.`) : null,

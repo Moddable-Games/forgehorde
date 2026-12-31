@@ -1134,3 +1134,15 @@ a.button { text-decoration: none; }
 .recipe-pick { display: grid; gap: 6px; font-size: var(--fs-s); }
 .recipe-grid td > a { display: block; width: fit-content; }
 ol.recipe-build { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--gap); }
+
+/* ---- a comic script's pages (js/scripts.js) ---- */
+.script-main { display: grid; gap: var(--gap); min-width: 0; }
+.script-pages h2 { margin: 0; }
+.script-pages summary { cursor: pointer; padding: 4px 0; }
+.script-pages summary .muted { white-space: pre; }
+ol.script-panels { list-style: none; padding: 0; display: grid; gap: 14px; margin: 8px 0 14px; }
+.script-panels li { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 14px; align-items: start; }
+.script-panels p { margin: 0 0 4px; }
+.script-panels img, .script-nopic { width: 120px; height: 84px; object-fit: cover; border-radius: var(--radius-s); background: var(--field); }
+.script-nopic { display: grid; place-items: center; color: var(--muted); }
+.script-line button { margin-left: 8px; }

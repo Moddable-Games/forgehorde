@@ -1520,10 +1520,32 @@ async function redrawPanel(l, button) {
   }
 }
 
+// The script these pages letter (server/forge/comic_script.py): lines changed here or there
+// are brought together; a design without one can be tied to a script.
+function scriptControls() {
+  const sid = s.doc.comic?.script_id;
+  const sync = async (script) => {
+    if (s.dirty || !s.doc.id) { if (!(await save())) return; }
+    try {
+      note("Comparing lines with the script...");
+      const out = await send("POST", `/api/designs/${s.doc.id}/script`, { script });
+      setDoc(D.fromJson(await get(`/api/designs/${s.doc.id}`)), true);
+      note(out.notes.length ? out.notes.join("; ") : "Script and pages already say the same.");
+    } catch (e) { note(e.message, true); }
+  };
+  if (sid) return [el("div.design-row", {}, el("a.small", { href: `#scripts/${sid}` }, "Open its script"),
+    el("button.small", { type: "button", title: "Lines changed here go to the script, lines changed there come here", onclick: () => sync(null) }, "Bring lines together"))];
+  if (!s.doc.pages.some((p) => p.layers.some((l) => l.type === "panel"))) return [];
+  const pick = el("select", { "aria-label": "Link a script", onchange: () => { if (pick.value) sync(pick.value); } }, el("option", { value: "" }, "Link its script..."));
+  get("/api/scripts").then((list) => pick.append(...list.filter((x) => x.kind === "comic issue").map((x) => el("option", { value: x.id }, x.name)))).catch(() => {});
+  return [el("div.design-row", {}, pick)];
+}
+
 function comicPagePanel(pg) {
   const st = { ...C.DEFAULT_STYLE, ...(s.doc.comic?.style || {}) };
   return [
     el("h3.design-head", {}, "Comic"),
+    ...scriptControls(),
     el("div.design-row", {},
       el("select", { "aria-label": "Panel layout", onchange: (e) => {
         const id = e.target.value; e.target.value = "";

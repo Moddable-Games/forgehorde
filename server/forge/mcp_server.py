@@ -13,7 +13,7 @@ import time
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-from . import audit, backends, bench, brands, cast, locations, conversations, design_film, design_layers, design_trace, design_out, design_psd, design_render, designs, events, films, fonts, jobs, lmms, recipes, songs, sprites, tools, uploads
+from . import audit, backends, bench, brands, cast, comic_script, scripts, locations, conversations, design_film, design_layers, design_trace, design_out, design_psd, design_render, designs, events, films, fonts, jobs, lmms, recipes, songs, sprites, tools, uploads
 from . import bake as bake_fx
 from .auth import current, identify
 from . import codemode, mcp_skills, mcp_tasks
@@ -523,6 +523,21 @@ async def export_design(design_id: str, format: str = "png", page: str = "", sca
         raise ValueError("no such design")
     return await asyncio.to_thread(design_out.keep, doc, format, current.get().name, page, scale or None, dpi or None,
                                    True, all_pages)
+
+
+@server.tool()
+@_logged("script_pages", "run-tools")
+async def script_pages(script_id: str = "", design_id: str = "") -> dict:
+    """Comic scripts and their pages. script_id alone: its pages as a new design, every line lettered.
+    design_id: bring the design and its script together both ways, line by line (add script_id to link a design
+    that has no script yet). Returns notes on every change; a line changed in both places is left alone."""
+    who = current.get().name
+    if design_id:
+        return await asyncio.to_thread(comic_script.sync, design_id, who, script_id or None)
+    script = scripts.get(script_id)
+    if not script:
+        raise ValueError("no such script")
+    return await asyncio.to_thread(comic_script.build, script, who)
 
 
 @server.tool()

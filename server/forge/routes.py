@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 
 from . import bake as bake_fx
 from . import token_count
-from . import assistant, audit, backends, brands, cast, curation, drumkits, scripts, usage, locations, isf, bench, design_film, design_layers, design_out, design_trace, design_psd, design_render, designs, fonts, gallery, conversations, corpus, evals, films, events, history, jobs, keys, lmms, lmms_export, lmms_import, memory, ladder, pages, pixelfx, places, recipes, retrieve, reviews, scene_editor, scenes, search, song_from_audio, songs, sprites, tools, uploads, wam
+from . import assistant, audit, backends, brands, cast, comic_script, curation, drumkits, scripts, usage, locations, isf, bench, design_film, design_layers, design_out, design_trace, design_psd, design_render, designs, fonts, gallery, conversations, corpus, evals, films, events, history, jobs, keys, lmms, lmms_export, lmms_import, memory, ladder, pages, pixelfx, places, recipes, retrieve, reviews, scene_editor, scenes, search, song_from_audio, songs, sprites, tools, uploads, wam
 from .auth import Caller, caller, scoped
 from .config import CATALOG, DATA, VERSION
 
@@ -1103,6 +1103,42 @@ def design_from_script(body: FromScriptIn, c: Caller = Depends(scoped("run-tools
     except (ValueError, KeyError, TypeError) as e:
         raise HTTPException(400, f"bad script: {e}")
     return {"id": saved["id"], "rev": saved["rev"], "notes": notes}
+
+
+class ScriptPagesIn(BaseModel):
+    caps: bool = True
+
+
+@api.get("/scripts/{sid}/plan")
+def script_plan(sid: str, c: Caller = Depends(scoped("read-outputs"))):
+    """A comic script read as pages, panels and lines, and the designs built from it (comic_script.py)."""
+    script = _said(scripts.get, sid)
+    if not script:
+        raise HTTPException(404, "no such script")
+    return _said(comic_script.plan, script)
+
+
+@api.post("/scripts/{sid}/pages")
+def script_pages(sid: str, body: ScriptPagesIn, c: Caller = Depends(scoped("run-tools"))):
+    """A comic script's pages as a new design, every line lettered and linked to the script: {id, rev, notes}."""
+    script = _said(scripts.get, sid)
+    if not script:
+        raise HTTPException(404, "no such script")
+    return _said(comic_script.build, script, c.name, body.caps)
+
+
+class ScriptSyncIn(BaseModel):
+    script: str | None = None   # links a design that has no script yet
+
+
+@api.post("/designs/{did}/script")
+def design_script_sync(did: str, body: ScriptSyncIn, c: Caller = Depends(scoped("run-tools"))):
+    """Bring a comic design and its script together, line by line, both ways: {notes, design_rev,
+    script_rev, script_id}. A line changed in both places is left alone and named in notes."""
+    try:
+        return _said(comic_script.sync, did, c.name, body.script)
+    except (designs.Conflict, scripts.Conflict) as e:
+        raise HTTPException(409, {"message": str(e)})
 
 
 # ---- brand kits (colours, fonts and logos applied to designs; server/forge/brands.py) ----
