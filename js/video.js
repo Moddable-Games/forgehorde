@@ -24,6 +24,7 @@ const POLL_MS = 4000;
 const SNAP_PX = 8;
 const SIZES = [["1280x720", "1280 x 720 (16:9)"], ["1920x1080", "1920 x 1080 (16:9)"],
   ["720x1280", "720 x 1280 (9:16)"], ["1080x1080", "1080 x 1080 (square)"], ["1344x768", "1344 x 768 (parallax scenes)"]];
+const GIFS = [["0", "None"], ["480", "480 px wide"], ["640", "640 px wide"], ["800", "800 px wide"], ["1080", "1080 px wide"]];   // up to 30 s
 const FONTS = [["Inter, system-ui, sans-serif", "Sans"], ["'Bebas Neue', Impact, 'Arial Narrow', sans-serif", "Condensed"],
   ["Georgia, 'Times New Roman', serif", "Serif"], ["'JetBrains Mono', ui-monospace, monospace", "Mono"]];
 // Movement presets: what the clip does over its length (x, y in frame pixels from centre).
@@ -970,6 +971,8 @@ function drawInspector() {
       field("Loudness of renders", choice(String(s.doc.master?.lufs || 0), [["0", "As mixed"], ...Loud.TARGETS.map(([v, l]) => [String(v), l])], (v) => {
         if (+v) s.doc.master = { ...(s.doc.master || {}), lufs: +v }; else delete s.doc.master;
       })),
+      field("GIF beside the video", choice(String(s.doc.gif || 0), GIFS, (v) => { if (+v) s.doc.gif = +v; else delete s.doc.gif; })),
+      ...designControls(),
       ...tempoControls(),
       versionPick(),
       el("p.video-hint", {}, "Click anything in the picture, or a clip on the timeline, to change it here."),
@@ -999,6 +1002,8 @@ function drawInspector() {
   if (c.type === "image" || c.type === "video") {
     parts.push(field("Fit", choice(c.fit, [["cover", "Fill the frame"], ["contain", "Whole picture"], ["none", "Actual size"]], (v) => { c.fit = v; })), ...panelControls(c));
   }
+  if (["image", "video", "text"].includes(c.type) && !c.panel) parts.push(field("Blend", choice(c.blend || "normal",
+    D.BLENDS.map((b) => [b, b[0].toUpperCase() + b.slice(1).replace("color", "colour").replace("-", " ")]), (v) => { if (v === "normal") delete c.blend; else c.blend = v; })));
   if (c.type === "video") {
     parts.push(el("div.video-grid2", {},
       field("From second", num(c.offset, (v) => { c.offset = Math.max(0, v); }, { min: 0 })),
@@ -1055,6 +1060,23 @@ function panelControls(c) {
     colour("colour", "Border colour", "#f2f0ff"), colour("fill", "Behind it", "#05070f")),
   el("div.video-row", {}, el("button.small", { type: "button", onclick: () => change(() => { delete c.panel; }, false) }, "Remove panel")),
   el("p.video-hint", {}, "In the picture: drag a corner to resize the panel, its edge to move it, and inside it to move the picture.")];
+}
+
+// A film made from a design: open it, or bring in what has changed in it since.
+function designControls() {
+  const from = s.doc.design;
+  if (!from) return [];
+  return [el("div.video-row", {},
+    el("a.small", { href: `#design/${from.id}` }, "Open its design"),
+    el("button.small", { type: "button", title: "Draw the design's layers again as they are now; the movement you gave them stays", onclick: async () => {
+      if (s.dirty && !(await save())) return;
+      try {
+        note("Drawing the design's layers...");
+        const got = await send("POST", `/api/films/${s.doc.id}/from-design`, { base_rev: s.doc.rev });
+        await open(s.doc.id, gen);
+        note(`Up to date with the design${got.notes.length ? ` (${got.notes.join("; ")})` : ""}.`);
+      } catch (e) { note(e.message, true); }
+    } }, "Update from the design"))];
 }
 
 // ---- captions -------------------------------------------------------------------------

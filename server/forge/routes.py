@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 
 from . import bake as bake_fx
 from . import token_count
-from . import assistant, audit, backends, brands, cast, curation, drumkits, scripts, usage, locations, isf, bench, design_layers, design_out, design_trace, design_psd, design_render, designs, fonts, gallery, conversations, corpus, evals, films, events, history, jobs, keys, lmms, lmms_export, lmms_import, memory, ladder, pages, pixelfx, places, retrieve, reviews, scene_editor, scenes, search, song_from_audio, songs, sprites, tools, uploads, wam
+from . import assistant, audit, backends, brands, cast, curation, drumkits, scripts, usage, locations, isf, bench, design_film, design_layers, design_out, design_trace, design_psd, design_render, designs, fonts, gallery, conversations, corpus, evals, films, events, history, jobs, keys, lmms, lmms_export, lmms_import, memory, ladder, pages, pixelfx, places, retrieve, reviews, scene_editor, scenes, search, song_from_audio, songs, sprites, tools, uploads, wam
 from .auth import Caller, caller, scoped
 from .config import CATALOG, DATA, VERSION
 
@@ -1180,6 +1180,36 @@ def design_keep(did: str, body: DesignKeep, c: Caller = Depends(scoped("run-tool
     """The export kept in the Gallery (collection Designs): returns {job, files, notes}."""
     try:
         return design_out.keep(_design(did), body.format, c.name, body.page, body.scale, body.dpi, body.marks, body.all)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+class DesignFilm(BaseModel):
+    page: str = ""
+    seconds: float = 6
+
+
+@api.post("/designs/{did}/film")
+def design_to_film(did: str, body: DesignFilm, c: Caller = Depends(scoped("run-tools"))):
+    """A design's page as a new film, one clip per layer in place, to animate and export in the
+    Video editor: returns the film."""
+    try:
+        return design_film.make(did, c.name, body.page, body.seconds)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+class FilmUpdate(BaseModel):
+    base_rev: int | None = None
+
+
+@api.post("/films/{fid}/from-design")
+def film_from_design(fid: str, body: FilmUpdate, c: Caller = Depends(scoped("run-tools"))):
+    """Brings the current design into the film made from it, keeping the film's movement: {film, notes}."""
+    try:
+        return design_film.update(fid, c.name, body.base_rev)
+    except films.Conflict as e:
+        raise HTTPException(409, {"message": str(e), "rev": e.stored.get("rev"), "by": e.stored.get("by")})
     except ValueError as e:
         raise HTTPException(400, str(e))
 

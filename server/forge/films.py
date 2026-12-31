@@ -54,6 +54,10 @@ PLUGIN = re.compile(r"^[A-Za-z0-9 _.+()-]{1,80}/[A-Za-z0-9 _.+()-]{1,80}$")
 FITS = ("cover", "contain", "none")
 EASES = ("linear", "in", "out", "in-out")
 MAX_TRACKS = 32
+GIF_SECONDS = 30      # a longer film as a GIF would be hundreds of MB
+GIF_FPS = 15
+BLENDS = ("normal", "multiply", "screen", "overlay", "darken", "lighten", "color-dodge", "color-burn", "hard-light",
+          "soft-light", "difference", "exclusion", "hue", "saturation", "color", "luminosity")   # as designs.py
 MAX_CLIPS = 2000
 
 
@@ -133,6 +137,13 @@ def _check(doc):
     if doc.get("bpm") is not None:
         _num(doc["bpm"], 20, 300, "the tempo (bpm)")
         _num(doc.get("beat0", 0), 0, 3600, "the first beat (s)")
+    if doc.get("gif") is not None:
+        _num(doc["gif"], 64, 1920, "the GIF's width")
+        if doc.get("length", 10) > GIF_SECONDS:
+            raise ValueError(f"a GIF is for films up to {GIF_SECONDS} seconds: shorten the film or turn the GIF off")
+    made_from = doc.get("design")
+    if made_from is not None and not (isinstance(made_from, dict) and made_from.get("id") and made_from.get("page")):
+        raise ValueError("design is {id, page, rev}: the design page this film was made from (design_film.py)")
     audio_tracks = {t.get("id") for t in tracks if t.get("kind") == "audio"}
     for t in tracks:
         kind = t.get("kind")
@@ -181,6 +192,8 @@ def _check(doc):
                 raise ValueError(f"{what}: fit is one of {', '.join(FITS)}")
             if c.get("ease", "linear") not in EASES:
                 raise ValueError(f"{what}: ease is one of {', '.join(EASES)}")
+            if c.get("blend", "normal") not in BLENDS:
+                raise ValueError(f"{what}: blend is one of {', '.join(BLENDS)}")
             _move(c.get("from"), f"{what} from")
             _move(c.get("to"), f"{what} to")
             path = c.get("path")
@@ -225,7 +238,7 @@ def save(doc, who, base_rev=None):
     stored = get(fid) if doc.get("id") else None
     if stored and base_rev is not None and int(base_rev) != stored.get("rev", 0):
         raise Conflict(stored)
-    out = {k: doc[k] for k in ("width", "height", "fps", "length", "background", "tracks", "master", "bpm", "beat0") if k in doc} | {
+    out = {k: doc[k] for k in ("width", "height", "fps", "length", "background", "tracks", "master", "bpm", "beat0", "gif", "design") if k in doc} | {
         "id": fid, "name": (doc.get("name") or "Untitled film")[:80],
         "updated": round(time.time(), 3), "by": who, "rev": (stored or {}).get("rev", 0) + 1}
     if stored:   # the version this one replaces, kept (versions())
@@ -426,6 +439,27 @@ def keep_frames(fid, body, who):
                         {"film": fid, "rev": doc.get("rev"), "frames": times, "sources": sources(doc)}, who, "Films", extra)
 
 
+def _gif(path, width):
+    """A looping GIF of a render, `width` pixels wide, with a palette made for its own moving
+    colours. None when ffmpeg is missing."""
+    import subprocess
+    import tempfile
+    from .renders import ffmpeg
+    exe = ffmpeg()
+    if not exe:
+        return None
+    look = (f"fps={GIF_FPS},scale={width}:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];"
+            "[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle")
+    with tempfile.TemporaryDirectory() as folder:
+        out = f"{folder}/film.gif"
+        run = subprocess.run([exe, "-y", "-loglevel", "error", "-i", str(path), "-filter_complex", look, "-loop", "0", out],
+                             capture_output=True, timeout=600)
+        if run.returncode:
+            raise ValueError(f"the GIF could not be made: {run.stderr.decode(errors='replace')[-300:]}")
+        with open(out, "rb") as f:
+            return f.read()
+
+
 def publish(fid, data, who, limiter=None):
     """A recording of a film (WebM bytes from the editor) into the Gallery as a finished
     job (renders.keep): the WebM, plus an H.264 MP4 copy so tools that take an MP4 can
@@ -443,10 +477,12 @@ def publish(fid, data, who, limiter=None):
         tmp.write(data)
         tmp.flush()
         checks = check_render(tmp.name, doc, limiter)
+        gif = _gif(tmp.name, int(doc["gif"])) if doc.get("gif") else None
     kept = renders.keep("video-editor", doc["name"], f"{name}.webm", data,
                         ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-r", str(doc.get("fps", 30)),
                          "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"], "mp4",
                         {"film": fid, "rev": doc.get("rev")},
                         {"film": fid, "rev": doc.get("rev"), "sources": sources(doc), "checks": checks}, who, "Films",
-                        {f"{name}.{k}": v.encode() for k, v in (subtitles(doc) or {}).items()})
+                        {f"{name}.{k}": v.encode() for k, v in (subtitles(doc) or {}).items()}
+                        | ({f"{name}.gif": gif} if gif else {}))
     return {**kept, "checks": checks}

@@ -218,6 +218,7 @@ export class Engine {
     }
     g.save();
     g.globalAlpha = Math.min(1, m.opacity);
+    if (c.blend && c.blend !== "normal") g.globalCompositeOperation = c.blend;
     g.translate(W / 2 + m.x, H / 2 + m.y);
     g.rotate((m.rotate * Math.PI) / 180);
     g.scale(m.scale, m.scale);

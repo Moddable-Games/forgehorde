@@ -13,7 +13,7 @@ import time
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-from . import audit, backends, bench, brands, cast, locations, conversations, design_layers, design_trace, design_out, design_psd, design_render, designs, events, films, fonts, jobs, lmms, songs, sprites, tools, uploads
+from . import audit, backends, bench, brands, cast, locations, conversations, design_film, design_layers, design_trace, design_out, design_psd, design_render, designs, events, films, fonts, jobs, lmms, songs, sprites, tools, uploads
 from . import bake as bake_fx
 from .auth import current, identify
 from . import codemode, mcp_skills, mcp_tasks
@@ -486,6 +486,15 @@ async def export_design(design_id: str, format: str = "png", page: str = "", sca
         raise ValueError("no such design")
     return await asyncio.to_thread(design_out.keep, doc, format, current.get().name, page, scale or None, dpi or None,
                                    True, all_pages)
+
+
+@server.tool()
+@_logged("animate_design", "run-tools")
+async def animate_design(design_id: str, page: str = "", seconds: float = 6) -> dict:
+    """A design's page as a new film, one clip per layer standing where it does in the design, to animate:
+    change the clips' from, to, path and ease (get_document and save_document, kind film), then
+    render_document. "gif" on the film (a width in pixels, films up to 30 s) adds a GIF. Returns the film."""
+    return await asyncio.to_thread(design_film.make, design_id, current.get().name, page, seconds)
 
 
 @server.tool()

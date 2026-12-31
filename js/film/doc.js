@@ -39,9 +39,11 @@ export function clipDefaults(c) {
 }
 
 export function toJson(doc) {
-  const { id, name, width, height, fps, length, background, tracks, master, bpm, beat0 } = doc;
+  const { id, name, width, height, fps, length, background, tracks, master, bpm, beat0, gif, design } = doc;
   const out = { id, name, width, height, fps, length, background, tracks: JSON.parse(JSON.stringify(tracks)) };
   if (master) out.master = { ...master };
+  if (gif) out.gif = gif;
+  if (design) out.design = { ...design };   // the design page it was made from (server/forge/design_film.py)
   if (bpm) { out.bpm = bpm; out.beat0 = beat0 || 0; }
   return out;
 }
@@ -62,6 +64,9 @@ const EASE = {
   out: (k) => 1 - (1 - k) * (1 - k),
   "in-out": (k) => (k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k)),
 };
+
+export const BLENDS = ["normal", "multiply", "screen", "overlay", "darken", "lighten", "color-dodge", "color-burn",
+  "hard-light", "soft-light", "difference", "exclusion", "hue", "saturation", "color", "luminosity"];
 
 export const EASES = Object.keys(EASE);
 

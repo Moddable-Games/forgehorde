@@ -324,6 +324,7 @@ function layout() {
       u.format,
       el("button.small", { type: "button", onclick: () => exportAs(false), title: "Save, then download the file" }, "Download"),
       el("button.small", { type: "button", onclick: () => exportAs(true), title: "Save, then keep the file in the Gallery, in the design's set (Designs when it has none)" }, "Keep in Gallery"),
+      el("button.small", { type: "button", onclick: animate, title: "Open this page in the Video editor, each layer a clip of its own, to move it and export a video or a GIF" }, "Animate"),
       el("button.small.primary", { type: "button", onclick: () => save(), title: "Save (Cmd-S)" }, "Save")),
     u.details,
     el("div.design-pagebar", {}, u.pages, u.addPage,
@@ -1434,6 +1435,16 @@ async function exportAs(keep) {
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
     note(`Downloaded ${name}${notes.length ? ` (${notes.join("; ")})` : ""}.`, warned(notes));
+  } catch (e) { note(e.message, true); }
+}
+
+// This page as a film, one clip per layer (server/forge/design_film.py).
+async function animate() {
+  if (s.dirty || !s.doc.id) { if (!(await save())) return; }
+  note("Drawing each layer for the Video editor...");
+  try {
+    const film = await send("POST", `/api/designs/${s.doc.id}/film`, { page: page().id });
+    location.hash = `#video/${film.id}`;
   } catch (e) { note(e.message, true); }
 }
 
