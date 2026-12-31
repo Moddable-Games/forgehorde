@@ -25,7 +25,7 @@ A track:
  "lmms": {"project", "file", "timesig", "master"}: the song came from LMMS (lmms_import.py)
 A track may duck under another: "duck": {"under": <track id>, "amount" dB, "threshold"
 (trigger level for the full drop, 0-1), "release" s}. "master": {"lufs"} normalises the render to
-that integrated loudness (BS.1770), its peak held at -1 dBFS.
+that integrated loudness (BS.1770), a limiter holding its true peak at -1 dBTP.
 A loop clip adds "loop" (seconds of the sound from offset that repeat), "span" (beats it
 fills), "fit" (optional: beats one pass lasts at the song's tempo, stretched to it) and "pitch"
 ("keep": stretched in time, "follow": played faster or slower). A drum machine track is a notes

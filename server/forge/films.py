@@ -204,6 +204,7 @@ def _check(doc):
                 for k in ("x", "y", "w", "h"):
                     _num(panel.get(k, 0), -4096, 4096, f"{what} panel {k}")
                 _num(panel.get("border", 8), 0, 64, f"{what} panel border")
+                _num(panel.get("pop", 0), 0, 2, f"{what} panel pop")
             box = c.get("box")
             if box is not None and (c["type"] != "text" or not isinstance(box, dict)):
                 raise ValueError(f"{what}: box is {{colour, pad, radius}} on a text clip")
@@ -303,10 +304,14 @@ def _sound_spans(doc):
     return out
 
 
-def check_render(path, doc):
+SQUASHED = 0.05   # part of a mix the limiter may turn down by over 3 dB (as js/audio/loudness.js)
+
+
+def check_render(path, doc, limiter=None):
     """What a render should be, checked on the file with ffmpeg: its length and frame count,
     black stretches, two seconds or more of silence where a sound clip plays, and loudness against the film's
-    target. [{check, ok, said}]; a check ffmpeg cannot run is left out."""
+    target, and how hard the limiter worked (`limiter`: {db, share}, from the browser that mixed
+    it). [{check, ok, said}]; a check ffmpeg cannot run is left out."""
     import re
     import subprocess
     from .renders import ffmpeg
@@ -350,6 +355,11 @@ def check_render(path, doc):
             ok = (target is None or abs(i - target) <= 1 or (p is not None and p > -1.6)) and (p is None or p <= 0)
             said = f"{i:.1f} LUFS" + (f" (target {target})" if target else "") + (f", true peak {p:.1f} dBTP" if p is not None else "")
             out.append({"check": "loudness", "ok": ok, "said": said})
+        if limiter:
+            squashed = limiter["share"] > SQUASHED
+            out.append({"check": "limiter", "ok": not squashed,
+                        "said": f"peaks turned down by up to {limiter['db']:.1f} dB, by over 3 dB for {limiter['share'] * 100:.1f} % of the time"
+                        + (": a lower loudness target would sound more open" if squashed else "")})
     return out
 
 
@@ -413,7 +423,7 @@ def keep_frames(fid, body, who):
                         {"film": fid, "rev": doc.get("rev"), "frames": times, "sources": sources(doc)}, who, "Films", extra)
 
 
-def publish(fid, data, who):
+def publish(fid, data, who, limiter=None):
     """A recording of a film (WebM bytes from the editor) into the Gallery as a finished
     job (renders.keep): the WebM, plus an H.264 MP4 copy so tools that take an MP4 can
     use it, and the caption tracks as SRT and VTT subtitles when it has any; checked
@@ -429,7 +439,7 @@ def publish(fid, data, who):
     with tempfile.NamedTemporaryFile(suffix=".webm") as tmp:
         tmp.write(data)
         tmp.flush()
-        checks = check_render(tmp.name, doc)
+        checks = check_render(tmp.name, doc, limiter)
     kept = renders.keep("video-editor", doc["name"], f"{name}.webm", data,
                         ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-r", str(doc.get("fps", 30)),
                          "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"], "mp4",

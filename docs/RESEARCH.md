@@ -11,7 +11,7 @@ Licences read from each repository or model card on the day. "To try" means trac
 | Name | Licence | Result |
 |---|---|---|
 | [ACE-Step 1.5](https://github.com/ACE-Music/ACE-Step-1.5) | MIT | Already installed; upstream has only a README change since our commit. LoRA training supports Apple GPUs, but its guide asks for 16 GB of GPU memory and typically uses 17 |
-| [ACE Music v1 Flash](https://github.com/ACE-Music/ACE-Music-V1-Flash) | Code Apache 2.0; weights under the ACE Music v1 Flash Community License: commercial use under USD 500,000 a year, an "ACE Music" link in any public product that uses it, no imitating a real singer without consent, outputs may not train other models | To try (#58): songs with vocals on MLX, voice and style from a reference song, takes LoRAs |
+| [ACE Music v1 Flash](https://github.com/ACE-Music/ACE-Music-V1-Flash) | Code Apache 2.0; weights under the ACE Music v1 Flash Community License: commercial use under USD 500,000 a year, an "ACE Music" link in any public product that uses it, no imitating a real singer without consent, outputs may not train other models | Works: backing voices of a finished song, about 7 minutes a song, best at sharing lines between voices (`trials/destinations-unknown.md`). Not a tool yet (#58) |
 | [Dettato](https://github.com/kobimusic/dettato) | Apache 2.0 (code and weights) | In use: default of the To notes tool. Note F1 0.82 to 0.99 on three of our songs, Basic Pitch 0.26 to 0.64 (`trials/dettato-stem-fission.md`) |
 | [Stem Fission](https://github.com/facebookresearch/stem-fission) | MIT (code and weights) | In use: default of the Stems tool, 5 to 12 dB cleaner than Demucs on our test song. Its reverb remover for vocals is untried (#58) |
 | [YuE2-RS-FTW 4.6B](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2) | CC BY-NC-SA 4.0; individuals may sell their songs | To try (#58) |
@@ -340,7 +340,7 @@ Asked for: talking heads that run locally, and speech that can laugh, whisper an
 
 - Area: music. Fit 3 of 5, effort 3 of 5.
 - What: Lyrics-to-song model (3.6B) with an editable score; GGUF builds exist (audio-cpp).
-- Licence: Code Apache 2.0 (multimodal-art-projection/YuE); weights CC BY-NC 4.0 (m-a-p/YuE2-3B and its VAE): non-commercial
+- Licence: Code Apache 2.0 (multimodal-art-projection/YuE); weights CC BY-NC 4.0 (m-a-p/YuE2-3B and its VAE): non-commercial for companies; individuals may publish and sell their songs (MODEL_LICENSE, 2026-09-16)
 - Fit: A second opinion beside ACE-Step for songs with vocals; non-commercial weights, so comparison only.
 - Effort: Several models (MERT2, SheetSage2, VAE) in the pipeline; Mac support unconfirmed. Needs: A runtime for the GGUF build or PyTorch on MPS.
 - Result: 2026-12-04, yue2-infer 0.1.6 in PyTorch on MPS with --low-vram: the same lyrics as the ACE-Step test sung word for word (Whisper check), 137 s of song in about 13 minutes at 8.5 GB peak (ACE-Step: 60 s in under 3 minutes at 25 GB). Mark rated it exceptional, so it became the Song tool (tools/yue2-song), non-commercial like Anima.

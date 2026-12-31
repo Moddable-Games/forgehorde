@@ -167,3 +167,6 @@ export async function exportFilm(engine, doc, onTick, signal) {
   const blob = write({ video: { codec: id, width: doc.width, height: doc.height, chunks }, audio, duration: doc.length * 1000 });
   return { blob, loudness: sound?.loudness || null, frames, seconds: (performance.now() - started) / 1000 };
 }
+
+// What the limiter did, sent along with the render so its checks can say so.
+export const limiterQuery = (l) => (l?.limited ? `?limiter_db=${l.reduction.toFixed(2)}&limiter_share=${l.share.toFixed(4)}` : "");

@@ -86,6 +86,12 @@ MIT, see [LICENSE](LICENSE). Models and bundled third-party code keep their own 
 
 ## Changelog
 
+#### 2026-12-31
+- Films and songs reach their loudness target: a true-peak limiter holds the peaks at -1 dBTP while the rest comes up (a music video that stalled at -19.3 LUFS now lands at -14.1), and each film's render checks say how hard it worked
+- Video editor: comic panels have controls (layouts with a gutter, border, colours, a pop-in, corners and edges to drag in the picture), and text can have a band behind it and pop in and out
+- Redraw as vector: previews draw gradients on ovals properly instead of solid black
+- Trial record of "Destinations Unknown", a song sung by local models: what each model was good for, what it cost and what to avoid
+
 #### 2026-12-29
 - Stems tool: Stem Fission splits songs into four parts far more cleanly than Demucs (5 to 12 dB on a song whose stems are known); Demucs stays for six parts and quick runs
 - To notes tool: Dettato turns a sound or a whole mix into notes with a track per instrument, scoring 0.82 to 0.99 on three songs with known notes where Basic Pitch scored 0.26 to 0.64; Basic Pitch stays as the quick choice

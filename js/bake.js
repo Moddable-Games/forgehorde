@@ -129,10 +129,10 @@ async function film(id) {
   // pictures load on first draw: draw the opening a few times so the recording starts with them
   for (let i = 0; i < 10; i++) { engine.draw(g, doc, 0); await new Promise((ok) => setTimeout(ok, 100)); }
   const X = await import("./film/export.js");
-  const blob = X.supported() ? (await X.exportFilm(engine, doc, (t) => { window.__bakeAt = t; })).blob
-    : await engine.record(doc, canvas, (t) => { window.__bakeAt = t; });   // frame by frame where WebCodecs exists
+  const made = X.supported() ? await X.exportFilm(engine, doc, (t) => { window.__bakeAt = t; }) : null;
+  const blob = made ? made.blob : await engine.record(doc, canvas, (t) => { window.__bakeAt = t; });   // frame by frame where WebCodecs exists
   if (!blob.size) throw new Error("the recording came out empty");
-  return post(`/api/films/${id}/render`, blob);
+  return post(`/api/films/${id}/render${X.limiterQuery(made?.loudness)}`, blob);
 }
 
 // frames/<id>/<s,s,...>: frames of a film and a contact sheet, kept in the Gallery

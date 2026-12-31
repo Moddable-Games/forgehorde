@@ -36,6 +36,8 @@ MODEL = ROOT / ".cache" / "models" / "unlimited-svg-mlx-8bit"
 SIZE = 2048          # the model's one view
 NS = "http://www.w3.org/2000/svg"
 COLOURS = {"white": (255, 255, 255), "grey": (127, 127, 127), "black": (0, 0, 0)}
+ET.register_namespace("", NS)   # written back without prefixes, which skia needs
+ET.register_namespace("xlink", "http://www.w3.org/1999/xlink")
 SHAPES = ("path", "rect", "circle", "ellipse", "polygon", "polyline", "line", "use")
 
 
@@ -164,10 +166,34 @@ def compose(base_svg, patch_svg, box, crop_size, tag):
     return ET.tostring(base, encoding="unicode")
 
 
+def ellipses_as_paths(svg_text):
+    """The SVG with every <ellipse> written as the same shape in a <path>, for previews only.
+    Skia's SVG reader fills an ellipse black when its fill is a gradient sized to the shape;
+    paths and circles come out right."""
+    if "ellipse" not in svg_text:
+        return svg_text
+    root = ET.fromstring(svg_text)
+    for e in root.iter():
+        if local(e.tag) != "ellipse":
+            continue
+        try:
+            cx, cy = float(e.get("cx", 0)), float(e.get("cy", 0))
+            rx, ry = (float(e.get(k, e.get(other, 0))) for k, other in (("rx", "ry"), ("ry", "rx")))
+        except ValueError:   # a unit or a percentage: left as it is
+            continue
+        if rx <= 0 or ry <= 0:
+            continue
+        for k in ("cx", "cy", "rx", "ry"):
+            e.attrib.pop(k, None)
+        e.tag = e.tag.replace("ellipse", "path")
+        e.set("d", f"M{cx + rx} {cy}A{rx} {ry} 0 0 1 {cx - rx} {cy}A{rx} {ry} 0 0 1 {cx + rx} {cy}Z")
+    return ET.tostring(root, encoding="unicode")
+
+
 def render(svg_text, w, h):
     """The SVG drawn at w x h (skia), as RGB on white."""
     import skia
-    dom = skia.SVGDOM.MakeFromStream(skia.MemoryStream(svg_text.encode()))
+    dom = skia.SVGDOM.MakeFromStream(skia.MemoryStream(ellipses_as_paths(svg_text).encode()))
     dom.setContainerSize(skia.Size(w, h))
     surface = skia.Surface.MakeRaster(skia.ImageInfo.Make(w, h, skia.kRGBA_8888_ColorType, skia.kUnpremul_AlphaType))
     surface.getCanvas().clear(skia.ColorWHITE)
@@ -205,8 +231,6 @@ def describe(svg_text):
 
 def part_sheet(svg_text, out, tile=256):
     """Every named part drawn alone (the defs kept), so what each group holds can be judged."""
-    ET.register_namespace("", NS)
-    ET.register_namespace("xlink", "http://www.w3.org/1999/xlink")
     names = [p["name"] for p in describe(svg_text)["parts"]]
     if not names:
         return 0

@@ -1222,7 +1222,7 @@ async function renderToGallery() {
 // The song's loudness target for renders (stored with the song, doc.master.lufs).
 function loudnessPick() {
   const now = s.doc?.master?.lufs || 0;
-  return el("select.audio-loudness", { "aria-label": "Loudness of renders", title: "Renders are measured (BS.1770) and brought to this loudness, never past -1 dBFS",
+  return el("select.audio-loudness", { "aria-label": "Loudness of renders", title: "Renders are measured (BS.1770) and brought to this loudness, a limiter holding the peaks at -1 dBTP",
     onchange: (e) => change(() => {
       const v = +e.target.value;
       if (v) s.doc.master = { ...(s.doc.master || {}), lufs: v }; else delete s.doc.master;
@@ -1237,7 +1237,7 @@ function loudnessSaid() {
   const n = (v) => v.toFixed(1).replace("-", "\u2212");
   if (!l.before) return `Loudness ${n(l.after.lufs)} LUFS, peak ${n(l.after.peak)} dBFS.`;
   return `Loudness ${n(l.before.lufs)} -> ${n(l.after.lufs)} LUFS (${l.gain >= 0 ? "+" : ""}${n(l.gain)} dB)`
-    + (l.limited ? `: held there so the peak stays at ${n(Loud.PEAK_CEILING)} dBFS (a limiter on the mix would let it go louder).` : ".");
+    + (l.limited ? `, peak ${n(l.after.peak)} dBTP: ${Loud.limiterSaid(l)}.` : ".");
 }
 
 // A track's ducking: it drops while another track plays (a voice over music, a kick over a bass).

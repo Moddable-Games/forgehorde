@@ -906,7 +906,8 @@ def film_save(body: FilmIn, c: Caller = Depends(scoped("run-tools"))):
 
 
 @api.post("/films/{fid}/render")
-async def film_render(fid: str, request: Request, c: Caller = Depends(scoped("run-tools"))):
+async def film_render(fid: str, request: Request, limiter_db: float | None = None, limiter_share: float | None = None,
+                      c: Caller = Depends(scoped("run-tools"))):
     """A render of the film made in the Video editor (WebM bytes as the body) into the
     Gallery: returns {job, files} (the WebM and an MP4 copy). No body: recorded on the
     server from the stored film, as the Video editor renders it (frame by frame: up to about the film's
@@ -915,7 +916,8 @@ async def film_render(fid: str, request: Request, c: Caller = Depends(scoped("ru
     if not body:
         return await _render_here("film", films, fid, request, c)
     try:
-        return films.publish(fid, body, c.name)
+        limiter = None if limiter_db is None else {"db": limiter_db, "share": limiter_share or 0}
+        return films.publish(fid, body, c.name, limiter)
     except ValueError as e:
         raise HTTPException(400, str(e))
 

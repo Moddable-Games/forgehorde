@@ -2,6 +2,7 @@
 // (pictures, videos and text, back track first, each clip moved, scaled and faded by
 // its movement), plays it with its sounds through Web Audio, and records it in real
 // time to a WebM (the canvas's stream plus the mix).
+import * as Panels from "./panels.js";
 import * as D from "./doc.js";
 import * as K from "../fx/keys.js";
 import * as ISF from "../fx/isf.js";
@@ -185,6 +186,13 @@ export class Engine {
     } else return;
     const P = c.panel;
     if (P) {   // the panel: its box clips the picture, which moves and zooms inside it
+      if (boxes) boxes.push({ clip: c, x: P.x, y: P.y, w: P.w, h: P.h });
+      const pop = Panels.popScale(t - c.at, c.length, P.pop);
+      if (pop <= 0) return;
+      g.save();
+      g.translate(P.x + P.w / 2, P.y + P.h / 2);
+      g.scale(pop, pop);
+      g.translate(-P.x - P.w / 2, -P.y - P.h / 2);
       g.save();
       g.globalAlpha = Math.min(1, m.opacity);
       g.fillStyle = P.fill || "#05070f";
@@ -203,7 +211,7 @@ export class Engine {
         g.strokeRect(P.x, P.y, P.w, P.h);
         g.restore();
       }
-      if (boxes) boxes.push({ clip: c, x: P.x, y: P.y, w: P.w, h: P.h });
+      g.restore();
       return;
     }
     g.save();

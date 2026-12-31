@@ -16,6 +16,7 @@ import * as K from "./fx/keys.js";
 import * as X from "./film/export.js";
 import * as F from "./film/frames.js";
 import * as Loud from "./audio/loudness.js";
+import * as Panels from "./film/panels.js";
 import * as M from "./fx/mods.js";
 
 const IMPORT_KEY = "forge-video-import";   // the Gallery leaves {src, kind, name} here
@@ -399,8 +400,22 @@ function drawFrame() {
     g.lineWidth = lw;
     g.setLineDash([lw * 4, lw * 3]);
     g.strokeRect(box.x, box.y, box.w, box.h);
+    if (box.clip.panel) {   // its corners, to drag
+      g.fillStyle = s.c.accent;
+      for (const [x, y] of Panels.corners(box.clip.panel)) g.fillRect(x - lw * 3, y - lw * 3, lw * 6, lw * 6);
+    }
     g.restore();
   }
+}
+
+const PANEL_REACH = 9;   // screen px round a panel's edge and corners that take hold of it
+
+// The chosen clip's panel edge or corner under the pointer, or null.
+function panelGrab(x, y) {
+  const c = selected();
+  if (!c?.panel || !D.covers(c, s.time)) return null;
+  const r = s.ui.preview.getBoundingClientRect();
+  return Panels.grabAt(c.panel, x, y, PANEL_REACH / Math.min(r.width / s.doc.width, r.height / s.doc.height));
 }
 
 // ---- playback ----------------------------------------------------------------------
@@ -468,6 +483,14 @@ function bindPreview() {
   c.addEventListener("pointerdown", (e) => {
     if (engine.play || s.recording) return;
     const [x, y] = framePoint(e);
+    const grab = panelGrab(x, y);
+    if (grab) {
+      const clip = selected();
+      remember();
+      s.drag = { kind: "panel", x, y, grab, clip, was: { ...clip.panel }, moved: false };
+      c.setPointerCapture(e.pointerId);
+      return;
+    }
     const hit = [...s.boxes].reverse().find((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
     if (!hit) { choose(null, null); return; }
     const [track, clip] = findClip(hit.clip.id);
@@ -478,11 +501,22 @@ function bindPreview() {
   });
   c.addEventListener("pointermove", (e) => {
     const d = s.drag;
-    if (d?.kind !== "frame") return;
     const [x, y] = framePoint(e);
+    if (!d) {
+      const g = panelGrab(x, y);
+      c.style.cursor = !g ? "" : g.edge ? "move" : g.corner % 2 ? "nesw-resize" : "nwse-resize";
+      return;
+    }
+    if (d.kind !== "frame" && d.kind !== "panel") return;
     const dx = x - d.x, dy = y - d.y;
     if (!d.moved && Math.hypot(dx, dy) < 3) return;
     d.moved = true;
+    if (d.kind === "panel") {
+      Object.assign(d.clip.panel, Panels.dragged(d.was, d.grab, dx, dy));
+      touch();
+      schedule();
+      return;
+    }
     d.clip.from.x = Math.round(d.from.x + dx); d.clip.from.y = Math.round(d.from.y + dy);
     d.clip.to.x = Math.round(d.to.x + dx); d.clip.to.y = Math.round(d.to.y + dy);
     (d.clip.path || []).forEach((q, i) => { q.x = Math.round(d.path[i].x + dx); q.y = Math.round(d.path[i].y + dy); });
@@ -491,7 +525,7 @@ function bindPreview() {
   });
   const end = () => {
     const d = s.drag;
-    if (d?.kind !== "frame") return;
+    if (d?.kind !== "frame" && d?.kind !== "panel") return;
     if (!d.moved) s.undo.pop();
     s.drag = null;
     drawInspector();
@@ -948,11 +982,12 @@ function drawInspector() {
         field("Colour", el("input", { type: "color", value: c.colour, onchange: (e) => change(() => { c.colour = e.target.value; }, false) })),
         field("Align", choice(c.align, [["left", "Left"], ["center", "Centre"], ["right", "Right"]], (v) => { c.align = v; })),
         field("Letter spacing", num(c.spacing || 0, (v) => { c.spacing = v; }, { step: 1 }))),
-      el("label.video-check", {}, el("input", { type: "checkbox", checked: !!c.shadow, onchange: (e) => change(() => { c.shadow = e.target.checked; }, false) }), "Shadow"));
+      el("label.video-check", {}, el("input", { type: "checkbox", checked: !!c.shadow, onchange: (e) => change(() => { c.shadow = e.target.checked; }, false) }), "Shadow"),
+      ...bandControls(c));
   }
   if (c.type === "effect" || c.type === "transition") parts.push(...effectControls(c));
   if (c.type === "image" || c.type === "video") {
-    parts.push(field("Fit", choice(c.fit, [["cover", "Fill the frame"], ["contain", "Whole picture"], ["none", "Actual size"]], (v) => { c.fit = v; })));
+    parts.push(field("Fit", choice(c.fit, [["cover", "Fill the frame"], ["contain", "Whole picture"], ["none", "Actual size"]], (v) => { c.fit = v; })), ...panelControls(c));
   }
   if (c.type === "video") {
     parts.push(el("div.video-grid2", {},
@@ -974,6 +1009,42 @@ function drawInspector() {
   if (c.from) parts.push(...movement(c));
   parts.push(el("div.video-row", {}, el("button.small.danger", { type: "button", onclick: deleteClip }, "Delete clip")));
   u.inspector.replaceChildren(...parts);
+}
+
+// A band behind a text clip's words.
+function bandControls(c) {
+  const on = el("label.video-check", { title: "A coloured band behind the words, so they read over any picture" },
+    el("input", { type: "checkbox", checked: !!c.box, onchange: (e) => change(() => { if (e.target.checked) c.box = { colour: Panels.toRgba("#000000", 0.72) }; else delete c.box; }, false) }), "Band behind the words");
+  if (!c.box) return [on];
+  const { hex, strength } = Panels.bandColour(c.box.colour), pad = c.box.pad ?? c.size * 0.45;
+  return [on, el("div.video-grid2", {},
+    field("Band colour", el("input", { type: "color", value: hex, onchange: (e) => change(() => { c.box.colour = Panels.toRgba(e.target.value, strength); }, false) })),
+    field("Band strength", num(strength, (v) => { c.box.colour = Panels.toRgba(hex, v); }, { step: 0.05, min: 0, max: 1 })),
+    field("Padding (px)", num(pad, (v) => { c.box.pad = Math.max(0, v); }, { step: 2, min: 0 })),
+    field("Rounding (px)", num(c.box.radius ?? pad * 0.5, (v) => { c.box.radius = Math.max(0, v); }, { step: 2, min: 0 })))];
+}
+
+// A picture's or video's comic panel: its own box in the frame, which the picture fits and moves inside.
+function panelControls(c) {
+  const gutter = s.gutter ?? 16, sets = Panels.layouts(s.doc, gutter), P = c.panel;
+  const place = el("select", { "aria-label": "Panel layout", onchange: (e) => {
+    const [set, i] = e.target.value.split("/");
+    if (sets[set]) change(() => { c.panel = { ...c.panel, ...sets[set][+i][1] }; }, false);
+  } }, el("option", { value: "" }, P ? "Move to..." : "None"),
+  ...Object.entries(sets).map(([name, list]) => el("optgroup", { label: name }, ...list.map(([label], i) => el("option", { value: `${name}/${i}` }, label)))));
+  const head = [el("h4", {}, "Comic panel"), el("div.video-grid2", {}, field("Layout", place),
+    field("Gutter (px)", el("input", { type: "number", min: 0, max: 200, step: 2, value: gutter, title: "The space round and between panels, for the layout picked next",
+      onchange: (e) => { s.gutter = Math.min(200, Math.max(0, +e.target.value || 0)); drawInspector(); } })))];
+  if (!P) return head;
+  const side = (k, label, min) => field(label, num(P[k], (v) => { P[k] = min === undefined ? v : Math.max(min, v); }, { step: 1, min }));
+  const colour = (k, label, value) => field(label, el("input", { type: "color", value: P[k] || value, onchange: (e) => change(() => { P[k] = e.target.value; }, false) }));
+  return [...head, el("div.video-grid2", {},
+    side("x", "Left (px)"), side("y", "Top (px)"), side("w", "Width (px)", 24), side("h", "Height (px)", 24),
+    field("Border (px)", num(P.border ?? 8, (v) => { P.border = Math.min(64, Math.max(0, v)); }, { step: 1, min: 0, max: 64 })),
+    field("Pop in (s)", num(P.pop || 0, (v) => { if (v > 0) P.pop = Math.min(2, v); else delete P.pop; }, { step: 0.05, min: 0, max: 2 })),
+    colour("colour", "Border colour", "#f2f0ff"), colour("fill", "Behind it", "#05070f")),
+  el("div.video-row", {}, el("button.small", { type: "button", onclick: () => change(() => { delete c.panel; }, false) }, "Remove panel")),
+  el("p.video-hint", {}, "In the picture: drag a corner to resize the panel, its edge to move it, and inside it to move the picture.")];
 }
 
 // ---- captions -------------------------------------------------------------------------
@@ -1133,11 +1204,13 @@ function movement(c) {
   const target = () => (pick === 0 ? c.from : pick === last ? c.to : c.path[pick - 1]);
   const pt = pts[pick];
   const preset = el("select", { "aria-label": "Movement preset", onchange: (e) => {
+    if (e.target.value === "pop") { change(() => { Object.assign(c, Panels.popMove(c)); }, false); return; }
     const make = MOVES[e.target.value];
     if (!make) return;
     const [a, b] = make(s.doc);
     change(() => { c.from = { ...D.MOVE, ...a }; c.to = { ...D.MOVE, ...b }; delete c.path; }, false);
-  } }, el("option", { value: "" }, "Movement preset..."), ...Object.keys(MOVES).map((k) => el("option", { value: k }, k[0].toUpperCase() + k.slice(1))));
+  } }, el("option", { value: "" }, "Movement preset..."), ...Object.keys(MOVES).map((k) => el("option", { value: k }, k[0].toUpperCase() + k.slice(1))),
+  c.type === "text" ? el("option", { value: "pop" }, "Pop in and out") : null);
   const name = (i) => (i === 0 ? "Start" : i === last ? "End" : `${pts[i].t.toFixed(2)} s`);
   const inside = local > frame / 2 && local < c.length - frame / 2 && atHead < 0;
   const easeOf = pick === last ? null : choice(pick === 0 ? c.ease : pt.ease || "linear",
@@ -1252,7 +1325,7 @@ async function renderToGallery() {
   canvas.height = s.doc.height;
   try {
     await Promise.all(s.doc.tracks.flatMap((t) => t.clips.filter((c) => c.type === "audio").map((c) => engine.sound(c.src))));
-    let blob, said = "";
+    let blob, said = "", sound = null;
     if (X.supported()) {
       note(`Rendering 0:00 of ${D.clock(s.doc.length)}...`);
       const r = await X.exportFilm(engine, s.doc, (t) => {
@@ -1261,8 +1334,8 @@ async function renderToGallery() {
       });
       blob = r.blob;
       said = ` Rendered in ${r.seconds.toFixed(1)} s (${(s.doc.length / r.seconds).toFixed(1)}x real time).`;
-      const l = r.loudness;
-      if (l?.after && Number.isFinite(l.after.lufs)) said += ` Sound ${l.after.lufs.toFixed(1)} LUFS, peak ${l.after.peak.toFixed(1)} dBFS${l.limited ? " (held below the target so the peak stays at -1 dBFS)" : ""}.`;
+      const l = sound = r.loudness;
+      if (l?.after && Number.isFinite(l.after.lufs)) said += ` Sound ${l.after.lufs.toFixed(1)} LUFS, peak ${l.after.peak.toFixed(1)} dBFS${l.limited ? `: ${Loud.limiterSaid(l)}` : ""}.`;
     } else {
       note(`Recording 0:00 of ${D.clock(s.doc.length)}. It plays through once, in real time.`);
       blob = await engine.record(s.doc, canvas, (t) => {
@@ -1271,7 +1344,7 @@ async function renderToGallery() {
       });
     }
     note("Saving to the Gallery...");
-    const r = await fetch(`/api/films/${s.doc.id}/render`, { method: "POST", credentials: "same-origin", body: blob });
+    const r = await fetch(`/api/films/${s.doc.id}/render${X.limiterQuery(sound)}`, { method: "POST", credentials: "same-origin", body: blob });
     if (!r.ok) throw new Error(`render not saved: ${await r.text()}`);
     const done = await r.json();
     const failed = (done.checks || []).filter((c) => !c.ok);

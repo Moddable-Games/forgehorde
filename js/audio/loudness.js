@@ -2,6 +2,7 @@
 // BS.1770-4 (K-weighting, 400 ms blocks overlapping by 75 %, gated at -70 LUFS and then 10 LU
 // under the ungated level). The filter coefficients are worked out for the buffer's own sample
 // rate, as pyloudnorm does, so 44.1 and 48 kHz renders read the same.
+import * as Limit from "./limiter.js";
 
 // Biquad coefficients [b0, b1, b2, a1, a2] (a0 = 1) for the K-weighting's two stages.
 function shelf(rate) {
@@ -64,20 +65,46 @@ export const TARGETS = [
   [-18, "-18 LUFS (game music under dialogue)"],
   [-23, "-23 LUFS (broadcast, EBU R128)"],
 ];
-export const PEAK_CEILING = -1;   // dBFS: the gain stops here rather than clip
+export const PEAK_CEILING = -1;   // dBTP: the limiter holds every peak here
+const PASSES = 5;                 // limiting costs a little loudness: turned up again at most this often
 
-// The buffer scaled toward `target` LUFS, its gain held so no sample passes the ceiling.
-// Returns {before, after, gain (dB), limited}; the buffer is changed in place.
+// The buffer brought to `target` LUFS, with a true-peak limiter (limiter.js) holding the peaks
+// at the ceiling. Changed in place. Returns {before, after ({lufs, peak}, dBTP), gain (dB),
+// limited, reduction (dB, the most the limiter turned down), share (part of the sound it
+// turned down by over 3 dB)}.
 export function normalise(buffer, target) {
-  const m = measure(buffer);
-  if (!Number.isFinite(m.lufs)) return { before: m, after: m, gain: 0, limited: false };
-  let gain = target - m.lufs;
-  const limited = m.peak + gain > PEAK_CEILING;
-  if (limited) gain = PEAK_CEILING - m.peak;
-  const k = 10 ** (gain / 20);
-  for (let c = 0; c < buffer.numberOfChannels; c++) {
-    const d = buffer.getChannelData(c);
-    for (let i = 0; i < d.length; i++) d[i] *= k;
+  const before = measure(buffer);
+  if (!Number.isFinite(before.lufs)) return { before, after: before, gain: 0, limited: false, reduction: 0, share: 0 };
+  const chans = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c));
+  const levels = Limit.peaks(chans), top = 20 * Math.log10(Limit.highest(levels) || 1e-9);
+  let gain = target - before.lufs;
+  if (top + gain <= PEAK_CEILING) {
+    scale(chans, 10 ** (gain / 20));
+    return { before, after: { lufs: target, peak: top + gain }, gain, limited: false, reduction: 0, share: 0 };
   }
-  return { before: m, after: { lufs: m.lufs + gain, peak: m.peak + gain }, gain, limited };
+  const ceiling = 10 ** (PEAK_CEILING / 20), rate = buffer.sampleRate;
+  let made = null, best = null;
+  for (let pass = 0; pass < PASSES; pass++) {
+    const env = Limit.envelope(levels, 10 ** (gain / 20), ceiling, rate);
+    made = chans.map((d) => { const k = 10 ** (gain / 20), y = new Float32Array(d.length); for (let i = 0; i < d.length; i++) y[i] = d[i] * k * env.gain[i]; return y; });
+    const lufs = measure({ sampleRate: rate, length: buffer.length, numberOfChannels: made.length, getChannelData: (c) => made[c] }).lufs;
+    best = { gain, lufs, reduction: env.reduction, share: env.share };
+    if (Math.abs(target - lufs) < 0.05) break;
+    if (pass < PASSES - 1) gain += target - lufs;
+  }
+  chans.forEach((d, c) => d.set(made[c]));
+  const peak = 20 * Math.log10(Limit.highest(Limit.peaks(made)) || 1e-9);
+  return { before, after: { lufs: best.lufs, peak }, gain: best.gain, limited: true, reduction: best.reduction, share: best.share };
 }
+
+function scale(chans, k) {
+  for (const d of chans) for (let i = 0; i < d.length; i++) d[i] *= k;
+}
+
+// What the limiter did, in words ("" when it had nothing to do).
+export function limiterSaid(l) {
+  if (!l?.limited) return "";
+  const most = `the limiter turned peaks down by up to ${l.reduction.toFixed(1)} dB`;
+  return l.share > SQUASHED ? `${most}, and by over 3 dB for ${Math.round(l.share * 100)} % of the time: a lower target would sound more open` : most;
+}
+export const SQUASHED = 0.05;
